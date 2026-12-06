@@ -23,7 +23,7 @@
     "gauntlet": "tsx bench/gauntlet/cli.ts",
     "quiet": "tsx bench/quiet/run.ts",
     "smoke": "node scripts/smoke.mjs",
-    "build": "pnpm --filter @repo-doctor/dashboard build && pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter @repo-doctor/cli build",
+    "build": "pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter @repo-doctor/cli build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm rules:check && pnpm bench && pnpm gauntlet && pnpm build",
     "dev": "pnpm --filter @repo-doctor/dashboard dev",
     "dev:worker": "pnpm --filter @repo-doctor/worker dev",

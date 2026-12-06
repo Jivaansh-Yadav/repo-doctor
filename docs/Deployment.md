@@ -2,11 +2,11 @@
 
 Three pieces of infrastructure, each optional in a different way:
 
-| Piece               | Needed for                              | Without it                                                                           |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| Supabase (Postgres) | dashboard history, `/repodoctor ignore` | reviews work, dashboard shows the demo dataset, `ignore` returns "store unavailable" |
-| Cloudflare Worker   | the GitHub App                          | use the Action instead                                                               |
-| Cloudflare Pages    | the dashboard                           | use the Action, or run the dashboard locally                                         |
+| Piece               | Needed for                                      | Without it                                                                           |
+| ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Supabase (Postgres) | dashboard history, `/repodoctor ignore`         | reviews work, dashboard shows the demo dataset, `ignore` returns "store unavailable" |
+| Cloudflare Worker   | the GitHub App and the dashboard                | use the Action, or run the dashboard locally                                         |
+| Cloudflare Pages    | nothing — an alternative host for the dashboard | serve the dashboard from the Worker, which is one deploy less                        |
 
 The deploy workflow is written so that a repository **without** these credentials still has a green
 `Deploy` job: every credential-dependent step is skipped, while install, typecheck and the dashboard
@@ -92,7 +92,35 @@ should get a green delivery and `{ "ok": true }`.
 Rotating a secret takes effect on the next request; no redeploy is needed. Rotating the GitHub App
 private key is `wrangler secret put GITHUB_PRIVATE_KEY` and nothing else.
 
-## 3. Dashboard (Cloudflare Pages)
+## 3. Dashboard (served by the Worker)
+
+The dashboard is a static build, and the Worker serves it from its own origin — `[assets]` in
+`wrangler.toml`. One deploy, one URL, and the dashboard's `/api/public/*` calls stay relative: no
+`VITE_API_BASE`, no CORS, nothing to keep in sync.
+
+```bash
+pnpm --filter @repo-doctor/worker build     # builds the dashboard, then the Worker
+cd apps/worker && pnpm exec wrangler deploy --var ENVIRONMENT:production
+```
+
+Open the Worker URL and the dashboard is there; `/` and `/acme/api` are answered with the single page
+shell, `/api/public/repos` and `/healthz` by the API.
+
+`run_worker_first = true` in `[assets]` is load-bearing. Without it the single-page fallback answers
+`/api/public/repos` with `index.html` and a 200, and the dashboard parses HTML as JSON — the failure
+looks like "no data" rather than a broken deploy. `apps/worker/test/assets.test.ts` fails if that line
+is removed, and also pins the `directory` to `apps/dashboard/dist`.
+
+Both variables are build-time and optional:
+
+| Variable         | Default                                     | What it changes                                |
+| ---------------- | ------------------------------------------- | ---------------------------------------------- |
+| `VITE_API_BASE`  | empty (same origin, proxied in `vite dev`)  | Where `/api/public/repos` is read from         |
+| `VITE_DOCS_BASE` | this repository's `docs/Rules.md` on `main` | Where a rule id links for the long explanation |
+
+### Using Cloudflare Pages instead
+
+Supported, at the cost of a second deploy and an exact-match CORS pair:
 
 ```bash
 cd apps/dashboard
@@ -100,33 +128,29 @@ VITE_API_BASE=https://<worker-host> pnpm build
 pnpm exec wrangler pages deploy dist --project-name prdoctor-dashboard
 ```
 
-Then set `DASHBOARD_ORIGIN` on the worker to the Pages URL so CORS matches, and redeploy the worker.
+Then set the Worker's `DASHBOARD_ORIGIN` to the Pages URL (`https://<project>.pages.dev`) and redeploy
+it. CORS there is exact-match (the code only honours `DASHBOARD_ORIGIN` or a literal `*`), and
+`*.pages.dev` and `*.workers.dev` are different origins, so leaving `VITE_API_BASE` empty in this
+setup makes every API call fall through to the sample estate. GitHub Actions does not deploy Pages;
+the `dashboard` job it had for that was removed when the dashboard moved into the Worker.
 
-Both variables are build-time and optional:
-
-| Variable         | Default                                  | What it changes                                |
-| ---------------- | ---------------------------------------- | ---------------------------------------------- |
-| `VITE_API_BASE`  | empty (same origin, proxied in `vite dev`) | Where `/api/public/repos` is read from          |
-| `VITE_DOCS_BASE` | this repository's `docs/Rules.md` on `main` | Where a rule id links for the long explanation |
-
-With no reachable API the dashboard shows its sample estate, so a Pages deploy without a Worker is a
-readable demo rather than a broken page. The sample data is compiled in, not fetched: nothing is
-written and no request leaves the browser.
+With no reachable API the dashboard shows its sample estate either way: the sample data is compiled
+in, not fetched, so nothing is written and no request leaves the browser.
 
 ## The `Deploy` workflow
 
-`.github/workflows/deploy.yml` runs on every push to `main` and on demand. Four jobs, each with a
+`.github/workflows/deploy.yml` runs on every push to `main` and on demand. Three jobs, each with a
 `production` environment:
 
-| Job                   | Steps                                    | Skips when                       |
-| --------------------- | ---------------------------------------- | -------------------------------- |
-| `database migrations` | `supabase/setup-cli`, `supabase db push` | `SUPABASE_ACCESS_TOKEN` is empty |
-| `worker`              | install, typecheck, `wrangler deploy`    | `CLOUDFLARE_API_TOKEN` is empty  |
-| `dashboard`           | install, build, `wrangler pages deploy`  | `CLOUDFLARE_API_TOKEN` is empty  |
-| `smoke test`          | `pnpm smoke` against `vars.API_BASE_URL` | the variable is unset            |
+| Job                   | Steps                                                      | Skips when                       |
+| --------------------- | ---------------------------------------------------------- | -------------------------------- |
+| `database migrations` | `supabase/setup-cli`, `supabase db push`                   | `SUPABASE_ACCESS_TOKEN` is empty |
+| `worker`              | install, typecheck, build the dashboard, `wrangler deploy` | `CLOUDFLARE_API_TOKEN` is empty  |
+| `smoke test`          | `pnpm smoke` against `vars.API_BASE_URL`                   | the variable is unset            |
 
 Repository secrets it reads: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_ACCESS_TOKEN`,
-`SUPABASE_DB_URL`. Repository variables: `API_BASE_URL` (used by the smoke job only).
+`SUPABASE_DB_URL`. Repository variables: `API_BASE_URL` (the Worker URL, used by the smoke job) and
+`DASHBOARD_ORIGIN` (only needed if the dashboard is on Pages).
 
 This is why a fork — or this repository before you configure anything — has a passing `Deploy`:
 nothing is skipped _silently_, each skipped step appears in the job log with its reason.
@@ -145,7 +169,7 @@ a deploy, and as a canary in the deploy workflow.
 | Piece      | Rollback                                                                                 |
 | ---------- | ---------------------------------------------------------------------------------------- |
 | Worker     | `wrangler deployments list` → `wrangler rollback <id>`                                   |
-| Dashboard  | Cloudflare Pages → Deployments → _Rollback to this deployment_                           |
+| Dashboard  | ships inside the Worker: the same `wrangler rollback <id>` restores the previous build   |
 | Migrations | additive only, by design; write a new migration rather than dropping a column            |
 | Action     | repoint consumers at the previous tag; the bundle is in git, so a tag is a full rollback |
 
@@ -156,7 +180,8 @@ a deploy, and as a canary in the deploy workflow.
 - [ ] webhook secret stored, and identical to the one in the App settings
 - [ ] KV namespace id in `wrangler.toml`, both queues created
 - [ ] migrations applied, or Supabase deliberately omitted
-- [ ] `DASHBOARD_ORIGIN` matches the deployed dashboard
+- [ ] the Worker URL serves both the dashboard and `/api/public/repos` (no CORS pair to keep in sync)
+- [ ] `DASHBOARD_ORIGIN` set only if the dashboard lives on Pages
 - [ ] ping delivery green
 - [ ] one real pull request reviewed, one inline comment applied
 - [ ] `/repodoctor rerun` and `/repodoctor ignore <id>` tested by a maintainer

@@ -169,6 +169,7 @@ fields it needs, and the private key it gives you becomes `GITHUB_PRIVATE_KEY`. 
 
 ```bash
 pnpm install
+pnpm --filter @repo-doctor/worker build   # builds the dashboard the Worker serves, then the Worker
 cd apps/worker
 wrangler kv namespace create DEDUPE       # paste the id into wrangler.toml
 wrangler queues create prdoctor-review
@@ -179,10 +180,11 @@ wrangler secret put GITHUB_WEBHOOK_SECRET
 wrangler secret put LLM_API_KEY           # optional
 wrangler secret put SUPABASE_URL          # optional, enables the dashboard
 wrangler secret put SUPABASE_SERVICE_KEY
-wrangler deploy
+wrangler deploy                           # one deploy: /webhook, /api/public/* and the dashboard
 ```
 
-Point the GitHub App's webhook at `https://<worker>/webhook` and subscribe to
+The dashboard is then at `https://<worker>/` — same origin as the API it reads, so there is no second
+host and no CORS pair to keep in sync. Point the GitHub App's webhook at `https://<worker>/webhook` and subscribe to
 _Pull request_, _Push_, _Issue comment_ and _Ping_. Repository permissions:
 
 | Permission                   | Why it is there                                                                                                        | Drop it and you lose                                        |
@@ -462,7 +464,7 @@ packages/core      rules, diff parsing, scoring, renderers — no I/O
 packages/github    Octokit wrappers: pulls, checks, reviews, permissions
 packages/action    the GitHub Action entry point + esbuild bundle
 apps/worker        Hono app, webhook, queue consumer, public API
-apps/dashboard     React + Vite dashboard
+apps/dashboard     React + Vite dashboard, served by the Worker (assets)
 bench/             the benchmark cases and the runner
 supabase/          migrations
 ```
