@@ -15,7 +15,7 @@
 import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expandCredentials } from "../../packages/rules/src/index.js";
 import { checkCommand } from "../../packages/cli/src/commands/check.js";

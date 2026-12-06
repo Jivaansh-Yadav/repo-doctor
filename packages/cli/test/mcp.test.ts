@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { memoryIo } from "../src/io.js";
 import { createMcpServer, serve } from "../src/mcp/server.js";
-import { TOOLS } from "../src/mcp/tools.js";
+import type { TOOLS } from "../src/mcp/tools.js";
 
 /**
  * The server is tested the way a client uses it: a JSON object in, a JSON object out. The tools run
@@ -198,7 +198,7 @@ describe("list_rules", () => {
   it("filters by family", async () => {
     const { text } = await call("list_rules", { family: "sba" });
     const listed = JSON.parse(text) as { count: number; rules: Array<{ id: string }> };
-    expect(listed.count).toBe(5);
+    expect(listed.count).toBe(9);
     expect(listed.rules.every((rule) => rule.id.startsWith("SBA-"))).toBe(true);
   });
 

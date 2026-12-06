@@ -11,7 +11,14 @@ import * as core from "@actions/core";
 import { createOctokitClient, createOctokitClientFrom } from "@repo-doctor/github";
 import { runCommitPass, loadCommitConfig } from "./commit.js";
 import { decideEvent } from "./events.js";
-import { applyInputs, createClients, readEventPayload, readPassInput, readRepo } from "./inputs.js";
+import {
+  applyInputs,
+  createClients,
+  readEventPayload,
+  readFixPrInput,
+  readPassInput,
+  readRepo,
+} from "./inputs.js";
 import { runPrPass, loadPrConfig } from "./pr.js";
 import { publishSkip } from "./publish.js";
 import { runScanPass, loadScanConfig } from "./scan.js";
@@ -81,7 +88,13 @@ async function main(): Promise<void> {
     configWarnings: [...loaded.warnings, ...warnings],
     clients,
     baseline: loaded.baseline,
+    ...(readFixPrInput() ? { fixPr: { base: defaultBranchName() } } : {}),
   });
+}
+
+/** The branch the fix pull request targets: the one the workflow checked out. */
+function defaultBranchName(): string {
+  return process.env.GITHUB_REF_NAME || "main";
 }
 
 main().catch((error: unknown) => {

@@ -17590,12 +17590,12 @@ var require_lib = __commonJS({
             throw new Error("Client has already been disposed.");
           }
           const parsedUrl = new URL(requestUrl);
-          let info7 = this._prepareRequest(verb, parsedUrl, headers);
+          let info8 = this._prepareRequest(verb, parsedUrl, headers);
           const maxTries = this._allowRetries && RetryableHttpVerbs.includes(verb) ? this._maxRetries + 1 : 1;
           let numTries = 0;
           let response;
           do {
-            response = yield this.requestRaw(info7, data);
+            response = yield this.requestRaw(info8, data);
             if (response && response.message && response.message.statusCode === HttpCodes.Unauthorized) {
               let authenticationHandler;
               for (const handler2 of this.handlers) {
@@ -17605,7 +17605,7 @@ var require_lib = __commonJS({
                 }
               }
               if (authenticationHandler) {
-                return authenticationHandler.handleAuthentication(this, info7, data);
+                return authenticationHandler.handleAuthentication(this, info8, data);
               } else {
                 return response;
               }
@@ -17628,8 +17628,8 @@ var require_lib = __commonJS({
                   }
                 }
               }
-              info7 = this._prepareRequest(verb, parsedRedirectUrl, headers);
-              response = yield this.requestRaw(info7, data);
+              info8 = this._prepareRequest(verb, parsedRedirectUrl, headers);
+              response = yield this.requestRaw(info8, data);
               redirectsRemaining--;
             }
             if (!response.message.statusCode || !HttpResponseRetryCodes.includes(response.message.statusCode)) {
@@ -17658,7 +17658,7 @@ var require_lib = __commonJS({
        * @param info
        * @param data
        */
-      requestRaw(info7, data) {
+      requestRaw(info8, data) {
         return __awaiter(this, void 0, void 0, function* () {
           return new Promise((resolve2, reject) => {
             function callbackForResult(err, res) {
@@ -17670,7 +17670,7 @@ var require_lib = __commonJS({
                 resolve2(res);
               }
             }
-            this.requestRawWithCallback(info7, data, callbackForResult);
+            this.requestRawWithCallback(info8, data, callbackForResult);
           });
         });
       }
@@ -17680,12 +17680,12 @@ var require_lib = __commonJS({
        * @param data
        * @param onResult
        */
-      requestRawWithCallback(info7, data, onResult) {
+      requestRawWithCallback(info8, data, onResult) {
         if (typeof data === "string") {
-          if (!info7.options.headers) {
-            info7.options.headers = {};
+          if (!info8.options.headers) {
+            info8.options.headers = {};
           }
-          info7.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
+          info8.options.headers["Content-Length"] = Buffer.byteLength(data, "utf8");
         }
         let callbackCalled = false;
         function handleResult2(err, res) {
@@ -17694,7 +17694,7 @@ var require_lib = __commonJS({
             onResult(err, res);
           }
         }
-        const req = info7.httpModule.request(info7.options, (msg) => {
+        const req = info8.httpModule.request(info8.options, (msg) => {
           const res = new HttpClientResponse(msg);
           handleResult2(void 0, res);
         });
@@ -17706,7 +17706,7 @@ var require_lib = __commonJS({
           if (socket) {
             socket.end();
           }
-          handleResult2(new Error(`Request timeout: ${info7.options.path}`));
+          handleResult2(new Error(`Request timeout: ${info8.options.path}`));
         });
         req.on("error", function(err) {
           handleResult2(err);
@@ -17742,27 +17742,27 @@ var require_lib = __commonJS({
         return this._getProxyAgentDispatcher(parsedUrl, proxyUrl);
       }
       _prepareRequest(method, requestUrl, headers) {
-        const info7 = {};
-        info7.parsedUrl = requestUrl;
-        const usingSsl = info7.parsedUrl.protocol === "https:";
-        info7.httpModule = usingSsl ? https : http;
+        const info8 = {};
+        info8.parsedUrl = requestUrl;
+        const usingSsl = info8.parsedUrl.protocol === "https:";
+        info8.httpModule = usingSsl ? https : http;
         const defaultPort = usingSsl ? 443 : 80;
-        info7.options = {};
-        info7.options.host = info7.parsedUrl.hostname;
-        info7.options.port = info7.parsedUrl.port ? parseInt(info7.parsedUrl.port) : defaultPort;
-        info7.options.path = (info7.parsedUrl.pathname || "") + (info7.parsedUrl.search || "");
-        info7.options.method = method;
-        info7.options.headers = this._mergeHeaders(headers);
+        info8.options = {};
+        info8.options.host = info8.parsedUrl.hostname;
+        info8.options.port = info8.parsedUrl.port ? parseInt(info8.parsedUrl.port) : defaultPort;
+        info8.options.path = (info8.parsedUrl.pathname || "") + (info8.parsedUrl.search || "");
+        info8.options.method = method;
+        info8.options.headers = this._mergeHeaders(headers);
         if (this.userAgent != null) {
-          info7.options.headers["user-agent"] = this.userAgent;
+          info8.options.headers["user-agent"] = this.userAgent;
         }
-        info7.options.agent = this._getAgent(info7.parsedUrl);
+        info8.options.agent = this._getAgent(info8.parsedUrl);
         if (this.handlers) {
           for (const handler2 of this.handlers) {
-            handler2.prepareRequest(info7.options);
+            handler2.prepareRequest(info8.options);
           }
         }
-        return info7;
+        return info8;
       }
       _mergeHeaders(headers) {
         if (this.requestOptions && this.requestOptions.headers) {
@@ -19714,7 +19714,7 @@ var require_core = __commonJS({
 Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
     }
     exports2.getBooleanInput = getBooleanInput;
-    function setOutput3(name, value) {
+    function setOutput4(name, value) {
       const filePath = process.env["GITHUB_OUTPUT"] || "";
       if (filePath) {
         return (0, file_command_1.issueFileCommand)("OUTPUT", (0, file_command_1.prepareKeyValueMessage)(name, value));
@@ -19722,7 +19722,7 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       process.stdout.write(os.EOL);
       (0, command_1.issueCommand)("set-output", { name }, (0, utils_1.toCommandValue)(value));
     }
-    exports2.setOutput = setOutput3;
+    exports2.setOutput = setOutput4;
     function setCommandEcho(enabled) {
       (0, command_1.issue)("echo", enabled ? "on" : "off");
     }
@@ -19752,10 +19752,10 @@ Support boolean input list: \`true | True | TRUE | false | False | FALSE\``);
       (0, command_1.issueCommand)("notice", (0, utils_1.toCommandProperties)(properties), message2 instanceof Error ? message2.toString() : message2);
     }
     exports2.notice = notice;
-    function info7(message2) {
+    function info8(message2) {
       process.stdout.write(message2 + os.EOL);
     }
-    exports2.info = info7;
+    exports2.info = info8;
     function startGroup(name) {
       (0, command_1.issue)("group", name);
     }
@@ -28563,7 +28563,7 @@ var require_dist = __commonJS({
 });
 
 // src/index.ts
-var core7 = __toESM(require_core(), 1);
+var core8 = __toESM(require_core(), 1);
 
 // ../../node_modules/.pnpm/universal-user-agent@7.0.3/node_modules/universal-user-agent/index.js
 function getUserAgent() {
@@ -33411,11 +33411,11 @@ async function errorRequest(state, octokit, error, options) {
 }
 async function wrapRequest(state, octokit, request2, options) {
   const limiter = new import_light.default();
-  limiter.on("failed", function(error, info7) {
+  limiter.on("failed", function(error, info8) {
     const maxRetries = ~~error.request.request.retries;
     const after = ~~error.request.request.retryAfter;
-    options.request.retryCount = info7.retryCount + 1;
-    if (maxRetries > info7.retryCount) {
+    options.request.retryCount = info8.retryCount + 1;
+    if (maxRetries > info8.retryCount) {
       return after * state.retryAfterBaseValue;
     }
   });
@@ -33625,8 +33625,8 @@ function throttling(octokit, octokitOptions) {
     "error",
     (e) => octokit.log.warn("Error in throttling-plugin limit handler", e)
   );
-  state.retryLimiter.on("failed", async function(error, info7) {
-    const [state2, request2, options] = info7.args;
+  state.retryLimiter.on("failed", async function(error, info8) {
+    const [state2, request2, options] = info8.args;
     const { pathname } = new URL(options.url, "http://github.test");
     const shouldRetryGraphQL = pathname.startsWith("/graphql") && error.status !== 401;
     if (!(shouldRetryGraphQL || error.status === 403 || error.status === 429)) {
@@ -40842,12 +40842,12 @@ async function numberedLines(view, path) {
 }
 async function collectIgnores(view) {
   const directives = [];
-  for (const info7 of await view.files()) {
-    for (const [line, text] of await numberedLines(view, info7.path)) {
+  for (const info8 of await view.files()) {
+    for (const [line, text] of await numberedLines(view, info8.path)) {
       const parsed = parseIgnoreLine(text);
       if (!parsed) continue;
       directives.push({
-        file: info7.path,
+        file: info8.path,
         line,
         rules: parsed.rules,
         raw: text.trim(),
@@ -41000,12 +41000,22 @@ function detectAgent(signals, detect) {
 }
 
 // ../core/src/view.ts
+function wholeFilePatch(additions) {
+  if (additions.length === 0) return null;
+  const sorted = [...additions].sort((left, right) => left.line - right.line);
+  if (sorted[0]?.line !== 1) return null;
+  for (const [index, addition] of sorted.entries()) {
+    if (addition.line !== index + 1) return null;
+  }
+  return `@@ -0,0 +1,${sorted.length} @@
+${sorted.map((addition) => "+" + addition.text).join("\n")}`;
+}
 async function diffFiles(view) {
   const files = [];
-  for (const info7 of await view.files()) {
-    const additions = await view.added(info7.path);
-    const file = { path: info7.path, status: info7.status, additions };
-    const patch = await view.patch(info7.path);
+  for (const info8 of await view.files()) {
+    const additions = await view.added(info8.path);
+    const file = { path: info8.path, status: info8.status, additions };
+    const patch = await view.patch(info8.path) ?? wholeFilePatch(additions);
     if (patch) file.patch = patch;
     files.push(file);
   }
@@ -41035,6 +41045,45 @@ function viewFromDiffFiles(files) {
       return byPath.get(path)?.patch ?? null;
     }
   };
+}
+
+// ../core/src/view-memory.ts
+var STATUSES2 = /* @__PURE__ */ new Set(["added", "modified", "removed", "renamed"]);
+function normalize(path) {
+  return path.replace(/^\.\//, "").replace(/^\/+/, "");
+}
+function memoryView(files, options = {}) {
+  const parsed = /* @__PURE__ */ new Map();
+  const contents = /* @__PURE__ */ new Map();
+  const infos = [];
+  for (const file of files) {
+    const path = normalize(file.path);
+    const status = file.status && STATUSES2.has(file.status) ? file.status : "modified";
+    parsed.set(path, parsePatch(path, status, file.patch));
+    if (file.content !== void 0) contents.set(path, file.content);
+    infos.push({ path, status });
+  }
+  const view = {
+    kind: "diff",
+    async files() {
+      return infos;
+    },
+    async read(path) {
+      return contents.get(normalize(path)) ?? null;
+    },
+    async added(path) {
+      return parsed.get(normalize(path))?.additions ?? [];
+    },
+    isChanged(path) {
+      return parsed.has(normalize(path));
+    },
+    async patch(path) {
+      return parsed.get(normalize(path))?.patch ?? null;
+    }
+  };
+  if (options.commit) view.commit = options.commit;
+  if (options.commits) view.listCommits = async () => options.commits ?? [];
+  return view;
 }
 
 // ../core/src/render.ts
@@ -41229,6 +41278,200 @@ function renderReviewBody(input) {
     "",
     input.commands === false ? "<sub>repo-doctor reviews the lines this pull request adds. Open the `repo-doctor` check for the full report and fixes.</sub>" : "<sub>repo-doctor reviews added lines only. `/repodoctor rerun`, `/repodoctor explain <id>` and `/repodoctor ignore <id>` are available to maintainers.</sub>"
   );
+  return lines.join("\n");
+}
+
+// ../core/src/autofix.ts
+var AUTO_FIX_RULES = /* @__PURE__ */ new Set(["DEP-001"]);
+var MAX_FIX_FILES = 10;
+function applyLineEdits(content, edits) {
+  const lines = content.split("\n");
+  const applied = [];
+  const skipped = [];
+  for (const edit of [...edits].sort((a, b) => b.line - a.line)) {
+    if (!Number.isInteger(edit.line) || edit.line < 1 || edit.line > lines.length) {
+      skipped.push(edit);
+      continue;
+    }
+    lines.splice(edit.line - 1, 1, ...edit.replacement.split("\n"));
+    applied.push(edit);
+  }
+  return { text: lines.join("\n"), applied, skipped };
+}
+function refuseReason(finding2) {
+  if (!AUTO_FIX_RULES.has(finding2.ruleId)) {
+    return "the fix needs a person to read it";
+  }
+  if (finding2.fix === void 0) return "the rule offered no fix";
+  if (finding2.fix.safety !== "safe") return "the rule marked the fix as needing review";
+  if (finding2.fix.edits.length === 0) return "the fix is empty";
+  if (finding2.fix.edits.length > 3) return "the fix touches more than three lines";
+  const paths = new Set(finding2.fix.edits.map((edit) => edit.file));
+  if (paths.size > 1) return "the fix spans more than one file";
+  return null;
+}
+async function planAutoFix(input) {
+  const applied = [];
+  const skipped = [];
+  const notes = [];
+  const editsByPath = /* @__PURE__ */ new Map();
+  for (const finding2 of input.findings) {
+    const reason = refuseReason(finding2);
+    if (reason !== null) {
+      skipped.push({ finding: finding2, reason });
+      continue;
+    }
+    for (const edit of finding2.fix?.edits ?? []) {
+      const list2 = editsByPath.get(edit.file) ?? [];
+      list2.push({ finding: finding2, edit });
+      editsByPath.set(edit.file, list2);
+    }
+  }
+  if (editsByPath.size === 0) {
+    return { changes: [], applied, skipped, refused: "no finding offered a mechanical fix", notes };
+  }
+  if (editsByPath.size > MAX_FIX_FILES) {
+    return {
+      changes: [],
+      applied,
+      skipped,
+      refused: `${editsByPath.size} files would change, more than the ${MAX_FIX_FILES} a mechanical fix may touch`,
+      notes
+    };
+  }
+  const candidates = [];
+  for (const [path, entries] of editsByPath) {
+    const before = input.read(path);
+    if (before === null) {
+      for (const entry of entries) {
+        skipped.push({ finding: entry.finding, reason: `${path} could not be read` });
+      }
+      continue;
+    }
+    const result = applyLineEdits(
+      before,
+      entries.map((entry) => entry.edit)
+    );
+    if (result.skipped.length > 0) {
+      notes.push(`${path}: ${result.skipped.length} line(s) the fix pointed at no longer exist`);
+    }
+    const landed = result.applied.map((edit) => edit.line);
+    const landedFindings = entries.filter((entry) => landed.includes(entry.edit.line)).map((entry) => entry.finding);
+    const missed = entries.filter((entry) => !landed.includes(entry.edit.line));
+    for (const entry of missed) {
+      skipped.push({ finding: entry.finding, reason: `line ${entry.edit.line} is not in ${path}` });
+    }
+    if (landedFindings.length === 0) continue;
+    if (result.text === before) {
+      for (const finding2 of landedFindings) {
+        skipped.push({ finding: finding2, reason: "the replacement is identical to the current line" });
+      }
+      continue;
+    }
+    candidates.push({ path, before, after: result.text, lines: landed });
+    applied.push(...landedFindings);
+  }
+  if (candidates.length === 0) {
+    return {
+      changes: [],
+      applied: [],
+      skipped,
+      refused: "no fix could be applied to the file as it is now",
+      notes
+    };
+  }
+  const patched = new Map(candidates.map((change) => [change.path, change.after]));
+  let verified;
+  try {
+    verified = await input.recheck(patched);
+  } catch (error) {
+    const message2 = error instanceof Error ? error.message : String(error);
+    return {
+      changes: [],
+      applied: [],
+      skipped: [
+        ...skipped,
+        ...applied.map((finding2) => ({ finding: finding2, reason: "the recheck failed" }))
+      ],
+      refused: `the engine could not re-check the patched files: ${message2}`,
+      notes
+    };
+  }
+  const touched = new Set(candidates.map((change) => change.path));
+  const beforeByRule = /* @__PURE__ */ new Map();
+  for (const finding2 of input.findings) {
+    const set3 = beforeByRule.get(finding2.file) ?? /* @__PURE__ */ new Set();
+    set3.add(finding2.ruleId);
+    beforeByRule.set(finding2.file, set3);
+  }
+  const changes = [];
+  for (const change of candidates) {
+    const remaining = verified.filter(
+      (finding2) => finding2.file === change.path && AUTO_FIX_RULES.has(finding2.ruleId)
+    );
+    if (remaining.length > 0) {
+      skipped.push({
+        finding: applied.find((finding2) => finding2.file === change.path),
+        reason: "the finding is still reported after the fix"
+      });
+      continue;
+    }
+    const introduced = verified.filter(
+      (finding2) => touched.has(finding2.file) && !(beforeByRule.get(finding2.file)?.has(finding2.ruleId) ?? false)
+    );
+    if (introduced.length > 0) {
+      skipped.push({
+        finding: applied.find((finding2) => finding2.file === change.path),
+        reason: `the fix introduced ${introduced[0]?.ruleId ?? "a finding"}`
+      });
+      continue;
+    }
+    changes.push(change);
+    notes.push(
+      `${change.path}: re-checked, ${change.lines.length} finding${change.lines.length === 1 ? "" : "s"} gone, nothing new`
+    );
+  }
+  if (changes.length === 0) {
+    return { changes, applied: [], skipped, refused: "no fix survived the re-check", notes };
+  }
+  const kept = new Set(changes.map((change) => change.path));
+  return {
+    changes,
+    applied: applied.filter((finding2) => kept.has(finding2.file)),
+    skipped,
+    notes
+  };
+}
+function describePlan(plan) {
+  const lines = [];
+  lines.push(
+    "Mechanical fixes only. Every patch below was re-checked by running repo-doctor again"
+  );
+  lines.push("over the patched files: the finding it targets is gone, and nothing new appeared.");
+  lines.push("");
+  lines.push("| File | Line | Rule | Fixed |");
+  lines.push("| --- | --- | --- | --- |");
+  for (const change of plan.changes) {
+    for (const finding2 of plan.applied.filter((item) => item.file === change.path)) {
+      lines.push(
+        `| \`${change.path}\` | ${finding2.line} | \`${finding2.ruleId}\` | ${finding2.title} |`
+      );
+    }
+  }
+  if (plan.skipped.length > 0) {
+    lines.push("");
+    lines.push("Left for a person:");
+    lines.push("");
+    const seen = /* @__PURE__ */ new Set();
+    for (const entry of plan.skipped) {
+      const key = `${entry.finding.ruleId}:${entry.reason}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push(`- \`${entry.finding.ruleId}\` \u2014 ${entry.reason}`);
+    }
+  }
+  lines.push("");
+  lines.push("This pull request is never merged automatically. Review it like any other change.");
   return lines.join("\n");
 }
 
@@ -42078,6 +42321,112 @@ async function writeFileToBranch(client, args) {
   return { changed: true, commitSha };
 }
 
+// ../github/src/fix-pr.ts
+var FIX_BRANCH_PREFIX = "repo-doctor/fix-";
+var createdSchema2 = external_exports.object({ sha: external_exports.string() }).passthrough();
+var commitSchema3 = external_exports.object({ sha: external_exports.string(), tree: external_exports.object({ sha: external_exports.string() }).passthrough() }).passthrough();
+var pullSchema2 = external_exports.object({
+  number: external_exports.number(),
+  html_url: external_exports.string().optional(),
+  head: external_exports.object({ sha: external_exports.string() }).passthrough().optional()
+}).passthrough();
+function fixBranchName(now = /* @__PURE__ */ new Date()) {
+  return FIX_BRANCH_PREFIX + now.toISOString().slice(0, 10);
+}
+async function openFixPullRequest(client, args) {
+  const branch = args.branch ?? fixBranchName(args.now);
+  if (args.files.length === 0)
+    return { kind: "skipped", reason: "there was nothing to fix", branch };
+  const parent = await client.request(
+    "GET /repos/{owner}/{repo}/git/commits/{commit_sha}",
+    { owner: args.owner, repo: args.repo, commit_sha: args.baseSha }
+  );
+  if (parent.status !== 200) {
+    return { kind: "skipped", reason: "the base commit could not be read", branch };
+  }
+  const parsedParent = commitSchema3.safeParse(parent.data);
+  if (!parsedParent.success) {
+    return { kind: "skipped", reason: "the base commit could not be read", branch };
+  }
+  const tree = [];
+  for (const file of args.files) {
+    const blob = await client.request("POST /repos/{owner}/{repo}/git/blobs", {
+      owner: args.owner,
+      repo: args.repo,
+      content: file.content,
+      encoding: "utf-8"
+    });
+    const parsedBlob = createdSchema2.safeParse(blob.data);
+    if (blob.status !== 201 || !parsedBlob.success) {
+      return { kind: "skipped", reason: `the blob for ${file.path} was rejected`, branch };
+    }
+    tree.push({ path: file.path, mode: "100644", type: "blob", sha: parsedBlob.data.sha });
+  }
+  const createdTree = await client.request("POST /repos/{owner}/{repo}/git/trees", {
+    owner: args.owner,
+    repo: args.repo,
+    base_tree: parsedParent.data.tree.sha,
+    tree
+  });
+  const parsedTree = createdSchema2.safeParse(createdTree.data);
+  if (createdTree.status !== 201 || !parsedTree.success) {
+    return { kind: "skipped", reason: "the tree was rejected", branch };
+  }
+  const commit = await client.request("POST /repos/{owner}/{repo}/git/commits", {
+    owner: args.owner,
+    repo: args.repo,
+    message: args.title,
+    tree: parsedTree.data.sha,
+    parents: [args.baseSha]
+  });
+  const parsedCommit = createdSchema2.safeParse(commit.data);
+  if (commit.status !== 201 || !parsedCommit.success) {
+    return { kind: "skipped", reason: "the commit was rejected", branch };
+  }
+  const ref = await client.request("POST /repos/{owner}/{repo}/git/refs", {
+    owner: args.owner,
+    repo: args.repo,
+    ref: "refs/heads/" + branch,
+    sha: parsedCommit.data.sha
+  });
+  if (ref.status === 422) {
+    return {
+      kind: "skipped",
+      reason: `a ${branch} branch already exists, so today's fixes are already proposed`,
+      branch
+    };
+  }
+  if (ref.status !== 201) return { kind: "skipped", reason: "the branch was rejected", branch };
+  const pull = await client.request("POST /repos/{owner}/{repo}/pulls", {
+    owner: args.owner,
+    repo: args.repo,
+    title: args.title,
+    body: args.body,
+    head: branch,
+    base: args.base,
+    draft: false
+  });
+  const parsedPull = pullSchema2.safeParse(pull.data);
+  if (pull.status !== 201 || !parsedPull.success) {
+    return { kind: "skipped", reason: "the pull request was rejected", branch };
+  }
+  if (args.label !== void 0) {
+    await client.request("POST /repos/{owner}/{repo}/issues/{issue_number}/labels", {
+      owner: args.owner,
+      repo: args.repo,
+      issue_number: parsedPull.data.number,
+      labels: [args.label]
+    });
+  }
+  return {
+    kind: "opened",
+    number: parsedPull.data.number,
+    url: parsedPull.data.html_url ?? "",
+    branch,
+    commitSha: parsedCommit.data.sha
+  };
+}
+
 // ../github/src/checks.ts
 var CHECK_NAMES = {
   commit: "repo-doctor / commit",
@@ -42457,9 +42806,9 @@ var cache = /* @__PURE__ */ new WeakMap();
 async function scan(ctx) {
   const hits = [];
   const files = await ctx.view.files();
-  for (const info7 of files) {
-    if (!isSecretScannableFile(info7.path, ctx.config.ignore.paths)) continue;
-    const additions = await ctx.view.added(info7.path);
+  for (const info8 of files) {
+    if (!isSecretScannableFile(info8.path, ctx.config.ignore.paths)) continue;
+    const additions = await ctx.view.added(info8.path);
     if (additions.length === 0) continue;
     const recent = [];
     const remember = (text) => {
@@ -42468,10 +42817,10 @@ async function scan(ctx) {
     };
     for (const addition of additions) {
       const line = addition.text;
-      const isExample = isExampleLine(info7.path, line, recent);
+      const isExample = isExampleLine(info8.path, line, recent);
       remember(line);
       if (isExample) continue;
-      const hit = matchLine(info7.path, addition, line);
+      const hit = matchLine(info8.path, addition, line);
       if (hit) hits.push(hit);
     }
   }
@@ -42582,11 +42931,19 @@ function isPublicTable(table, allowlist) {
     return normalized === table.name || normalized === table.key;
   });
 }
+var CREATE_FUNCTION = /\bcreate\s+(?:or\s+replace\s+)?function\s+([A-Za-z_][\w$.]*)/i;
+var SECURITY_DEFINER = /\bsecurity\s+definer\b/i;
+var SEARCH_PATH_PINNED = /\bset\s+search_path\s*(?:=|[\s\S]{0,4}?\bto\b)/i;
+var CREATE_VIEW = /\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?([A-Za-z_][\w$."]*)/i;
+var SECURITY_INVOKER = /\bsecurity_invoker\s*=\s*(?:true|on|'true'|'on')\b/i;
+var DISABLE_RLS = /\balter\s+table\s+(?:only\s+)?([A-Za-z_][\w$."]*)\s+disable\s+row\s+level\s+security/i;
+var FUNCTION_SECTION = /^\s*\[\s*functions\.([A-Za-z0-9_."-]+)\s*\]/;
+var VERIFY_JWT_OFF = /^\s*verify_jwt\s*=\s*false\b/i;
 var cache2 = /* @__PURE__ */ new WeakMap();
 async function scan2(ctx) {
   const hits = [];
   const files = await ctx.view.files();
-  const sqlPaths = files.map((info7) => info7.path).filter(
+  const sqlPaths = files.map((info8) => info8.path).filter(
     (path) => path.toLowerCase().endsWith(".sql") && !isIgnored(path, ctx.config.ignore.paths)
   );
   const rlsEnabled = /* @__PURE__ */ new Set();
@@ -42594,6 +42951,9 @@ async function scan2(ctx) {
   const openPolicies = [];
   const anonGrants = [];
   const publicBuckets = [];
+  const rlsDisabled = [];
+  const definers = [];
+  const views = [];
   for (const path of sqlPaths) {
     const additions = await ctx.view.added(path);
     if (additions.length === 0) continue;
@@ -42621,6 +42981,33 @@ async function scan2(ctx) {
           text
         });
       }
+      const disabled = DISABLE_RLS.exec(sql);
+      if (disabled?.[1]) {
+        rlsDisabled.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + disabled.index),
+          table: parseTableName(disabled[1]),
+          text
+        });
+      }
+      const fn = CREATE_FUNCTION.exec(sql);
+      if (fn && SECURITY_DEFINER.test(sql) && !SEARCH_PATH_PINNED.test(sql)) {
+        definers.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + fn.index),
+          fn: fn[1],
+          text
+        });
+      }
+      const view = CREATE_VIEW.exec(sql);
+      if (view?.[1] && !SECURITY_INVOKER.test(sql)) {
+        views.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + view.index),
+          table: parseTableName(view[1]),
+          text
+        });
+      }
       const grant = SQL_PATTERNS.grant.exec(sql);
       if (grant) {
         const privileges = grant[1] ?? "";
@@ -42636,14 +43023,26 @@ async function scan2(ctx) {
       }
     }
   }
+  const exposed = (table) => table !== void 0 && table.schema === "public";
   const seenTables = /* @__PURE__ */ new Set();
   for (const hit of createdTables) {
     const table = hit.table;
-    if (!table) continue;
+    if (!exposed(table)) continue;
     if (seenTables.has(table.key)) continue;
     seenTables.add(table.key);
     if (rlsEnabled.has(table.key)) continue;
     hits.push({ kind: "rls-missing", file: hit.file, line: hit.line, table });
+  }
+  for (const hit of rlsDisabled) {
+    if (!exposed(hit.table)) continue;
+    hits.push({ kind: "rls-disabled", file: hit.file, line: hit.line, table: hit.table });
+  }
+  for (const hit of definers) {
+    hits.push({ kind: "definer-search-path", file: hit.file, line: hit.line, fn: hit.fn });
+  }
+  for (const hit of views) {
+    if (!exposed(hit.table)) continue;
+    hits.push({ kind: "view-rls-bypass", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of openPolicies) {
     hits.push({ kind: "policy-open", file: hit.file, line: hit.line, table: hit.table });
@@ -42654,14 +43053,30 @@ async function scan2(ctx) {
   for (const hit of publicBuckets) {
     hits.push({ kind: "public-bucket", file: hit.file, line: hit.line });
   }
-  for (const info7 of files) {
-    if (isIgnored(info7.path, ctx.config.ignore.paths)) continue;
-    const additions = await ctx.view.added(info7.path);
+  for (const info8 of files) {
+    if (!info8.path.toLowerCase().endsWith(".toml")) continue;
+    if (isIgnored(info8.path, ctx.config.ignore.paths)) continue;
+    const additions = await ctx.view.added(info8.path);
+    let section;
+    for (const addition of additions) {
+      const header = FUNCTION_SECTION.exec(addition.text);
+      if (header?.[1]) {
+        section = header[1].replace(/^"|"$/g, "");
+        continue;
+      }
+      if (/^\s*\[/.test(addition.text)) section = void 0;
+      if (!VERIFY_JWT_OFF.test(addition.text)) continue;
+      hits.push({ kind: "edge-jwt-off", file: info8.path, line: addition.line, fn: section });
+    }
+  }
+  for (const info8 of files) {
+    if (isIgnored(info8.path, ctx.config.ignore.paths)) continue;
+    const additions = await ctx.view.added(info8.path);
     if (additions.length === 0) continue;
-    if (!isClientFile(info7.path, additions)) continue;
+    if (!isClientFile(info8.path, additions)) continue;
     for (const addition of additions) {
       if (!SERVICE_KEY_PATTERNS.some((pattern) => pattern.test(addition.text))) continue;
-      hits.push({ kind: "service-key-client", file: info7.path, line: addition.line });
+      hits.push({ kind: "service-key-client", file: info8.path, line: addition.line });
     }
   }
   return hits;
@@ -42716,7 +43131,7 @@ function sbaRule(id, kind, slug, meta) {
           why: meta.why(hit),
           fixHint: meta.fixHint(hit),
           // A statement can create several tables; each one is its own finding.
-          ...hit.table ? { fingerprintExtra: hit.table.key } : {}
+          ...hit.table ? { fingerprintExtra: hit.table.key } : hit.fn ? { fingerprintExtra: hit.fn } : {}
         });
       }
       return findings;
@@ -42755,6 +43170,30 @@ var SBA_RULES = [
     title: "Service-role key referenced in client code",
     why: () => "This file runs in the browser, so the service-role key would be shipped to every user and would bypass Row Level Security.",
     fixHint: () => "Move the query into a server route or a server action and read the key from the server environment."
+  }),
+  sbaRule("SBA-006", "definer-search-path", "supabase/definer-search-path", {
+    severity: "high",
+    title: "Security-definer function without a pinned search_path",
+    why: (hit) => `\`${hit.fn ?? "This function"}\` runs as its owner, so it reads and writes with the table owner's rights. Without \`set search_path\`, the schema it resolves is taken from the caller, and a caller who can create a table in an earlier schema in the path can point the body at their own \`users\` table.`,
+    fixHint: () => "Add `set search_path = ''` (and schema-qualify the body) or `set search_path = public, pg_temp` to the function definition."
+  }),
+  sbaRule("SBA-007", "edge-jwt-off", "supabase/edge-jwt-off", {
+    severity: "high",
+    title: "Edge function deployed without JWT verification",
+    why: (hit) => `\`${hit.fn ?? "This function"}\` sets \`verify_jwt = false\` in \`supabase/config.toml\`, so the gateway passes the request through without checking the caller's token \u2014 the function is public even though it looks like part of the app.`,
+    fixHint: () => "Remove the key, or check the token inside the function before touching the database."
+  }),
+  sbaRule("SBA-008", "view-rls-bypass", "supabase/view-rls-bypass", {
+    severity: "high",
+    title: "View bypasses the RLS policies of the table it reads",
+    why: (hit) => `\`${hit.table?.display ?? "This view"}\` is created without \`security_invoker\`, so it runs as its owner and returns every row of the tables behind it. PostgREST exposes views in \`public\` like tables, so \`/rest/v1/\u2026\` answers with rows the caller's policies would hide.`,
+    fixHint: () => "Add `with (security_invoker = true)` to the view so the caller's policies apply."
+  }),
+  sbaRule("SBA-009", "rls-disabled", "supabase/rls-disabled", {
+    severity: "critical",
+    title: "Row Level Security switched off on an existing table",
+    why: (hit) => `This migration runs \`alter table ${hit.table?.display ?? "\u2026"} disable row level security\`, which removes every policy on the table at once and exposes it to the anon key.`,
+    fixHint: () => "Do not drop RLS to make a query work; fix the policy. If a service needs full access, use the service-role key on the server."
   })
 ];
 
@@ -43908,12 +44347,12 @@ var AGT_022 = {
 var ID = "AGT-024";
 async function addedDirectives(view) {
   const directives = [];
-  for (const info7 of await view.files()) {
-    for (const addition of await view.added(info7.path)) {
+  for (const info8 of await view.files()) {
+    for (const addition of await view.added(info8.path)) {
       const parsed = parseIgnoreLine(addition.text);
       if (!parsed) continue;
       directives.push({
-        file: info7.path,
+        file: info8.path,
         line: addition.line,
         rules: parsed.rules,
         raw: addition.text.trim(),
@@ -46251,12 +46690,12 @@ async function fsView(options) {
     }
     const absolute = (0, import_node_path.join)(root, file.path);
     try {
-      const info7 = await (0, import_promises.stat)(absolute);
-      if (!info7.isFile()) {
+      const info8 = await (0, import_promises.stat)(absolute);
+      if (!info8.isFile()) {
         contents.set(file.path, null);
         continue;
       }
-      if (info7.size > MAX_FILE_BYTES) {
+      if (info8.size > MAX_FILE_BYTES) {
         tooLarge.push(file.path);
         contents.set(file.path, null);
         continue;
@@ -46293,8 +46732,8 @@ async function fsView(options) {
       if (contents.has(key)) return contents.get(key) ?? null;
       if (!isInsideRoot(root, key)) return null;
       try {
-        const info7 = await (0, import_promises.stat)((0, import_node_path.join)(root, key));
-        if (!info7.isFile() || info7.size > MAX_FILE_BYTES) return null;
+        const info8 = await (0, import_promises.stat)((0, import_node_path.join)(root, key));
+        if (!info8.isFile() || info8.size > MAX_FILE_BYTES) return null;
         const buffer = await (0, import_promises.readFile)((0, import_node_path.join)(root, key));
         return isBinary(buffer) ? null : buffer.toString("utf8");
       } catch {
@@ -46498,6 +46937,13 @@ function applyInputs(config, warnings) {
   if (!readFlag("ai-review")) config.rules["AIR-001"] = "off";
   if (!readFlag("osv")) config.rules["DEP-*"] = "off";
   return config;
+}
+function readFixPrInput() {
+  const raw = (core.getInput("fix-pr") || "false").trim().toLowerCase();
+  if (raw === "true") return true;
+  if (raw === "false" || raw === "") return false;
+  core.warning(`fix-pr: \`${raw.slice(0, 20)}\` is not true or false \u2014 leaving it off.`);
+  return false;
 }
 function createClients() {
   const ruleIds = new Set(RULES.map((rule) => rule.id));
@@ -46765,12 +47211,88 @@ async function loadPrConfig(client, owner, repo, number) {
 }
 
 // src/scan.ts
-var core6 = __toESM(require_core(), 1);
+var core7 = __toESM(require_core(), 1);
+var import_node_fs4 = require("node:fs");
+var import_node_path5 = require("node:path");
+
+// src/autofix.ts
 var import_node_fs3 = require("node:fs");
 var import_node_path4 = require("node:path");
+var core5 = __toESM(require_core(), 1);
+var FIX_PR_LABEL = "repo-doctor:fix";
+function wholeFilePatch2(content) {
+  const lines = content.split("\n");
+  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return wholeFilePatch(lines.map((text, index) => ({ line: index + 1, text }))) ?? "@@ -0,0 +1,0 @@";
+}
+async function publishFixPullRequest(target) {
+  const notes = [];
+  const read = (path) => {
+    try {
+      return (0, import_node_fs3.readFileSync)((0, import_node_path4.join)(target.workspace, path), "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const plan = await planAutoFix({
+    findings: target.findings,
+    read,
+    recheck: async (patched) => {
+      const view = memoryView(
+        [...patched].map(([path, content]) => ({
+          path,
+          status: "modified",
+          patch: wholeFilePatch2(content),
+          content
+        }))
+      );
+      const again = await runPass({
+        pass: target.pass,
+        view,
+        config: target.config,
+        rules: RULES,
+        clients: target.clients,
+        baseline: null
+      });
+      return again.findings;
+    }
+  });
+  if (plan.changes.length === 0) {
+    notes.push(`no fix pull request: ${plan.refused ?? "nothing to apply"}`);
+    return { url: null, notes };
+  }
+  const opened = await openFixPullRequest(target.client, {
+    owner: target.owner,
+    repo: target.repo,
+    base: target.base,
+    baseSha: target.headSha,
+    title: "chore: apply the mechanical fixes repo-doctor could prove",
+    body: bodyFor(plan, target.pass),
+    files: plan.changes.map((change) => ({ path: change.path, content: change.after })),
+    label: FIX_PR_LABEL,
+    ...target.now === void 0 ? {} : { now: target.now }
+  });
+  if (opened.kind === "skipped") {
+    notes.push(`no fix pull request: ${opened.reason}`);
+    return { url: null, notes };
+  }
+  core5.info(`repo-doctor: opened ${opened.url} with ${plan.changes.length} fixed file(s)`);
+  notes.push(`opened a fix pull request: ${opened.url}`);
+  return { url: opened.url, notes };
+}
+function bodyFor(plan, pass) {
+  const header = [
+    `repo-doctor applied ${plan.applied.length} mechanical fix${plan.applied.length === 1 ? "" : "es"} found by the ${pass} scan.`,
+    "",
+    "This pull request will not be merged automatically. Close it and fix the finding by hand if",
+    "the patch is not what you want \u2014 nothing depends on it.",
+    ""
+  ].join("\n");
+  return header + describePlan(plan);
+}
 
 // src/health.ts
-var core5 = __toESM(require_core(), 1);
+var core6 = __toESM(require_core(), 1);
 var BADGE_BRANCH = "repo-doctor-data";
 var BADGE_PATH = "repo-doctor-badge.json";
 function visibleReport(body) {
@@ -46836,14 +47358,14 @@ async function publishHealth(target) {
           "The health report issue could not be written \u2014 check that the job has `issues: write`."
         );
       } else {
-        core5.setOutput("health-issue", String(outcome.number));
+        core6.setOutput("health-issue", String(outcome.number));
       }
       if (outcome.closed.length > 0) {
         notes.push(
           `Closed ${outcome.closed.length} duplicate health report${outcome.closed.length === 1 ? "" : "s"} (#${outcome.closed.join(", #")}).`
         );
       }
-      core5.info(
+      core6.info(
         `repo-doctor: ${outcome.created ? "opened" : "updated"} the health report (#${outcome.number ?? "?"})`
       );
     } catch (error) {
@@ -46870,8 +47392,8 @@ async function publishBadge(target, snapshot, notes) {
       message: `chore: repo-doctor badge ${snapshot.score}/100`
     });
     const url = `https://raw.githubusercontent.com/${target.owner}/${target.repo}/${BADGE_BRANCH}/${BADGE_PATH}`;
-    core5.setOutput("badge", url);
-    core5.info(`repo-doctor: badge ${outcome.changed ? "updated" : "unchanged"} at ${url}`);
+    core6.setOutput("badge", url);
+    core6.info(`repo-doctor: badge ${outcome.changed ? "updated" : "unchanged"} at ${url}`);
   } catch (error) {
     notes.push(
       `The badge could not be published \u2014 grant \`contents: write\` to update it: ${message(error)}`
@@ -46881,7 +47403,7 @@ async function publishBadge(target, snapshot, notes) {
 async function writeJobSummary(markdown, notes) {
   if (process.env.GITHUB_STEP_SUMMARY === void 0) return;
   try {
-    await core5.summary.addRaw(markdown).addEOL().write();
+    await core6.summary.addRaw(markdown).addEOL().write();
   } catch (error) {
     notes.push(`The job summary could not be written: ${message(error)}`);
   }
@@ -46894,14 +47416,14 @@ function message(error) {
 async function loadScanConfig(workspace) {
   const read = async (path) => {
     try {
-      return (0, import_node_fs3.readFileSync)((0, import_node_path4.join)(workspace, path), "utf8");
+      return (0, import_node_fs4.readFileSync)((0, import_node_path5.join)(workspace, path), "utf8");
     } catch {
       return null;
     }
   };
   const parsed = await loadConfig(read);
-  for (const warning5 of parsed.warnings) core6.warning(warning5);
-  core6.info(describeConfig(parsed.config));
+  for (const warning5 of parsed.warnings) core7.warning(warning5);
+  core7.info(describeConfig(parsed.config));
   const baseline = parseBaselineOrNull(await read(parsed.config.baseline));
   return { config: parsed.config, warnings: parsed.warnings, baseline };
 }
@@ -46909,7 +47431,7 @@ async function runScanPass(target) {
   const { workspace, config } = target;
   const scan3 = await scanFiles(workspace, { includeUntracked: false });
   const view = await fsView({ root: workspace, files: scan3, allowExec: false });
-  core6.info("repo-doctor: scanning " + scan3.length + " file(s) in " + workspace);
+  core7.info("repo-doctor: scanning " + scan3.length + " file(s) in " + workspace);
   const result = await runPass({
     pass: target.pass,
     view: view.view,
@@ -46920,6 +47442,23 @@ async function runScanPass(target) {
   });
   const notes = [...target.configWarnings, ...view.notes];
   const url = runUrl();
+  if (target.fixPr !== void 0) {
+    const fixPr = await publishFixPullRequest({
+      client: target.client,
+      owner: target.owner,
+      repo: target.repo,
+      workspace,
+      headSha: target.headSha,
+      base: target.fixPr.base,
+      pass: target.pass,
+      config,
+      clients: target.clients,
+      findings: result.findings,
+      ...nowForTest() ?? {}
+    });
+    notes.push(...fixPr.notes);
+    core7.setOutput("fix-pr", fixPr.url ?? "");
+  }
   const health = await publishHealth({
     client: target.client,
     owner: target.owner,
@@ -46945,6 +47484,12 @@ async function runScanPass(target) {
   });
   return { result, notes: allNotes };
 }
+function nowForTest() {
+  const raw = process.env.REPO_DOCTOR_NOW;
+  if (raw === void 0 || raw === "") return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : { now: parsed };
+}
 function runUrl() {
   const server = process.env.GITHUB_SERVER_URL;
   const repo = process.env.GITHUB_REPOSITORY;
@@ -46955,14 +47500,14 @@ function runUrl() {
 
 // src/index.ts
 async function main() {
-  const token = core7.getInput("github-token", { required: true });
+  const token = core8.getInput("github-token", { required: true });
   const target = readRepo();
   const client = createOctokitClient(createOctokitClientFrom(token));
   const requested = readPassInput();
   const eventName = process.env.GITHUB_EVENT_NAME ?? "";
   const decision = decideEvent(eventName, readEventPayload(), requested);
   if (decision.kind === "skip") return publishSkip(decision.reason);
-  core7.info(`repo-doctor: ${eventName} event, running the ${decision.kind} pass`);
+  core8.info(`repo-doctor: ${eventName} event, running the ${decision.kind} pass`);
   const clients = createClients();
   if (decision.kind === "pr") {
     const { config: config2, warnings: warnings2, pull } = await loadPrConfig(client, target.owner, target.repo, decision.number);
@@ -47012,9 +47557,13 @@ async function main() {
     config,
     configWarnings: [...loaded.warnings, ...warnings],
     clients,
-    baseline: loaded.baseline
+    baseline: loaded.baseline,
+    ...readFixPrInput() ? { fixPr: { base: defaultBranchName() } } : {}
   });
 }
+function defaultBranchName() {
+  return process.env.GITHUB_REF_NAME || "main";
+}
 main().catch((error) => {
-  core7.setFailed(error instanceof Error ? error.message : String(error));
+  core8.setFailed(error instanceof Error ? error.message : String(error));
 });

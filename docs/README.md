@@ -46,6 +46,8 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 - **[Security Model](Security-Model.md)** — the ten properties and how each is enforced.
 - **[Next.js + Supabase](Supabase.md)** — the niche this is built for: RLS across every migration,
   security-definer functions, views, edge-function auth, and which side of the client boundary.
+- **[Auto-fix pull requests](Auto-Fix.md)** — the five fixes it will apply, the proof it runs first,
+  and the merge it cannot perform.
 - **[MCP server](MCP.md)** — the four tools, how to register them, what a `fail` means.
 - **[Benchmark](Benchmark.md)** — 46 diffs, precision/recall gates, and the ten-task gauntlet.
 - **[Development](Development.md)** — scripts, tests, releases, what CI checks.

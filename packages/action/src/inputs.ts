@@ -68,6 +68,18 @@ export function applyInputs(config: Config, warnings: string[]): Config {
   return config;
 }
 
+/**
+ * `fix-pr` is off unless it says `true`, and a typo leaves it off. Every other input treats an
+ * unreadable value as "on" because the cost is a slower job; this one writes to the repository.
+ */
+export function readFixPrInput(): boolean {
+  const raw = (core.getInput("fix-pr") || "false").trim().toLowerCase();
+  if (raw === "true") return true;
+  if (raw === "false" || raw === "") return false;
+  core.warning(`fix-pr: \`${raw.slice(0, 20)}\` is not true or false — leaving it off.`);
+  return false;
+}
+
 /** Only the clients a rule in this build actually needs; a scan that cannot use them costs nothing. */
 export function createClients(): RuleClients {
   const ruleIds = new Set(RULES.map((rule) => rule.id));

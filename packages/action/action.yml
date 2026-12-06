@@ -44,6 +44,12 @@ inputs:
     description: "Write a SARIF 2.1.0 file here for `github/codeql-action/upload-sarif`. Empty disables it."
     required: false
     default: "repo-doctor.sarif"
+  fix-pr:
+    description: >-
+      Open a pull request with the mechanical fixes the scheduled scan can prove, and never merge it.
+      Off by default: it writes a branch, so it needs `contents: write` and `pull-requests: write`.
+    required: false
+    default: "false"
 
 outputs:
   score:
@@ -60,6 +66,8 @@ outputs:
     description: "Number of the Repo Health Report issue. Scheduled and manual passes only."
   badge:
     description: "Raw URL of the badge JSON on the `repo-doctor-data` branch. Scheduled and manual passes only."
+  fix-pr:
+    description: "URL of the fix pull request, or empty. Only when `fix-pr` is on and something was fixable."
 
 runs:
   using: "node24"

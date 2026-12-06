@@ -14,7 +14,7 @@ have been redacted.
 **Documentation:** [Quick Start](docs/Quick-Start.md) · [Rules](docs/Rules.md) ·
 [Configuration](docs/Configuration.md) · [GitHub Action](docs/GitHub-Action.md) ·
 [GitHub App](docs/GitHub-App.md) · [Next.js + Supabase](docs/Supabase.md) ·
-[MCP server](docs/MCP.md) ·
+[Auto-fix PRs](docs/Auto-Fix.md) · [MCP server](docs/MCP.md) ·
 [Comparison](docs/Comparison.md) · [Architecture](docs/Architecture.md) ·
 [Deployment](docs/Deployment.md) · [Security Model](docs/Security-Model.md) ·
 [Benchmark](docs/Benchmark.md) · [Development](docs/Development.md) ·
@@ -45,6 +45,11 @@ All three run exactly the same engine from `@repo-doctor/core`.
 The CLI also serves that check over the [Model Context Protocol](docs/MCP.md): `npx -y repo-doctor mcp`
 gives an agent a tool it can call and get an answer from, instead of a shell command whose output it
 has to guess at. Four tools, no network, no token.
+
+The weekly scan can also open a [fix pull request](docs/Auto-Fix.md) with the fixes it can prove —
+today, a dependency bumped to the version its advisory is fixed in. Every patch is re-checked by
+running the engine again over the patched files, only reviewed-for-list rules are ever applied, and
+the pull request is never merged.
 
 ### Action
 
