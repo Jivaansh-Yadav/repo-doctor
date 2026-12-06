@@ -177,7 +177,7 @@ never show you what the code said, only what was wrong with it.
 | ---------------- | ------------------------------------------------------------------------- |
 | Worker logs      | `wrangler tail`, plus Workers Logs (`observability.enabled = true`)       |
 | Metrics          | optional Analytics Engine dataset, one data point per review              |
-| Failed jobs      | dead-letter queue `prdoctor-review-dlq`                                   |
+| Failed jobs      | dead-letter queue `repo-doctor-review-dlq`                                   |
 | Health           | `GET /healthz` returns the running version                                |
 | Rate limits      | GitHub secondary limits are retried with backoff in `@repo-doctor/github` |
 | Rotating the key | new `.pem`, `wrangler secret put GITHUB_PRIVATE_KEY`, no redeploy needed  |

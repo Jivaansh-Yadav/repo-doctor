@@ -1,4 +1,4 @@
-name = "prdoctor-worker"
+name = "repo-doctor"
 main = "src/index.ts"
 compatibility_date = "2024-12-05"
 compatibility_flags = ["nodejs_compat"]
@@ -23,24 +23,24 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID"
 # One review per message. Retries are bounded, then the message goes to the dead-letter queue.
 [[queues.producers]]
 binding = "REVIEW_QUEUE"
-queue = "prdoctor-review"
+queue = "repo-doctor-review"
 
 [[queues.consumers]]
-queue = "prdoctor-review"
+queue = "repo-doctor-review"
 max_batch_size = 3
 max_batch_timeout = 10
 max_retries = 3
-dead_letter_queue = "prdoctor-review-dlq"
+dead_letter_queue = "repo-doctor-review-dlq"
 
 [observability]
 enabled = true
 
 # Optional, off by default: create the dataset first, then uncomment. Reviews write one data point
 # each (outcome, conclusion, score, findings, duration) from src/metrics.ts.
-#   wrangler analytics-engine dataset create prdoctor_reviews
+#   wrangler analytics-engine dataset create repo_doctor_reviews
 # [[analytics_engine_datasets]]
 # binding = "ANALYTICS"
-# dataset = "prdoctor_reviews"
+# dataset = "repo_doctor_reviews"
 
 [vars]
 ENVIRONMENT = "development"

@@ -88,8 +88,8 @@ pnpm --filter @repo-doctor/worker build   # builds the dashboard the worker serv
 cd apps/worker
 
 pnpm exec wrangler kv namespace create DEDUPE     # paste the id into wrangler.toml
-pnpm exec wrangler queues create prdoctor-review
-pnpm exec wrangler queues create prdoctor-review-dlq
+pnpm exec wrangler queues create repo-doctor-review
+pnpm exec wrangler queues create repo-doctor-review-dlq
 
 pnpm exec wrangler secret put GITHUB_APP_ID
 pnpm exec wrangler secret put GITHUB_PRIVATE_KEY  # the .pem, newlines included

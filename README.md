@@ -172,8 +172,8 @@ pnpm install
 pnpm --filter @repo-doctor/worker build   # builds the dashboard the Worker serves, then the Worker
 cd apps/worker
 wrangler kv namespace create DEDUPE       # paste the id into wrangler.toml
-wrangler queues create prdoctor-review
-wrangler queues create prdoctor-review-dlq
+wrangler queues create repo-doctor-review
+wrangler queues create repo-doctor-review-dlq
 wrangler secret put GITHUB_APP_ID
 wrangler secret put GITHUB_PRIVATE_KEY    # the .pem, newlines included
 wrangler secret put GITHUB_WEBHOOK_SECRET
