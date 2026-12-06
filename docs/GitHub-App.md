@@ -17,16 +17,24 @@ GitHub → Settings → Developer settings → **New GitHub App** —
 | Webhook secret                         | a long random string; the same value as `GITHUB_WEBHOOK_SECRET` |
 | Repository permissions → Checks        | **Read and write**                                              |
 | Repository permissions → Pull requests | **Read and write**                                              |
-| Repository permissions → Contents      | **Read only**                                                   |
+| Repository permissions → Contents      | **Read and write** — reads the diff; writes one orphan branch   |
 | Repository permissions → Metadata      | **Read only**                                                   |
-| Repository permissions → Issues        | **Read and write** — optional, for critical findings            |
+| Repository permissions → Issues        | **Read and write** — the health report and the critical issue   |
 | Everything else                        | No access                                                       |
 | Subscribe to events                    | **Pull request**, **Push**, **Issue comment**, **Ping**         |
 
-That is the entire permission set. There is no write access to code, no access to Actions secrets, no
-organisation administration. `Issues: write` is the only escalation and it exists for one purpose:
-the repository issue that lists critical findings on the default branch. Leave it out and everything
-else still works — the issue is skipped and the check summary says why.
+That is the entire permission set: five repository permissions, no access to Actions secrets, no
+organisation administration. Two of them are not needed for a review, and both can be dropped:
+
+| Permission      | What it is for                                                                                                                                                                      | Turn it off                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Contents: write | the orphan `repo-doctor-data` branch that holds the badge and the health history — a plain blob/tree/commit/ref sequence, never a branch you merge from, and no workflow runs on it | `passes.scheduled.badge: false`                                           |
+| Issues: write   | the weekly health report and the issue that lists critical findings on the default branch                                                                                           | `passes.scheduled.openIssue: false`, `passes.commit.criticalIssue: false` |
+
+With both off, the App runs on **Contents: read**, **Pull requests: write**, **Checks: write** and
+**Metadata: read**, and does exactly three things: a check run, a review with inline comments, and a
+commit comment on a critical push. The worker never reads a file it was not shown a diff for, which
+is why the read side stays at `Contents: read` even then.
 
 Then generate a private key (`.pem`), note the App ID, and install the App on the repositories you
 want reviewed.
@@ -59,13 +67,13 @@ GitHub ──webhook──▶ POST /webhook
 | `pull_request.ready_for_review` | review (drafts were skipped)                               |
 | `pull_request.*` draft          | ignored until it is not a draft                            |
 | `pull_request.*` from a bot     | ignored — this is what stops a loop with other bots        |
-| `push` to a branch               | commit pass on the pushed range                            |
-| `push` that creates a branch     | commit pass, scored from the commits themselves            |
-| `push` that rewrites history     | commit pass, with a note that history was rewritten        |
-| `push` that deletes a branch     | ignored — nothing to analyze                               |
-| `push` of a tag                  | ignored — a tag repeats commits a branch pass already saw     |
-| `push` with no commits           | ignored                                                   |
-| `issue_comment.created` on a PR | command, if the first line starts with `/repodoctor`         |
+| `push` to a branch              | commit pass on the pushed range                            |
+| `push` that creates a branch    | commit pass, scored from the commits themselves            |
+| `push` that rewrites history    | commit pass, with a note that history was rewritten        |
+| `push` that deletes a branch    | ignored — nothing to analyze                               |
+| `push` of a tag                 | ignored — a tag repeats commits a branch pass already saw  |
+| `push` with no commits          | ignored                                                    |
+| `issue_comment.created` on a PR | command, if the first line starts with `/repodoctor`       |
 | `issue_comment` on an issue     | ignored                                                    |
 | `ping`                          | `200 { ok: true }` — the "test" button in the App settings |
 
@@ -81,7 +89,6 @@ Two jobs for the same commit would post two reviews. Three things prevent it:
 2. The review comment carries `<!-- pr-doctor -->`; if it exists, it is **edited**, never duplicated.
 3. The check run is created against the head SHA, so a rerun replaces the previous result for that
    commit.
-
 
 ## What happens on a push
 
@@ -123,8 +130,8 @@ fingerprint. Both are bounded: at most ten commit comments per push, one issue r
 
 Comment on a pull request. Only the first non-empty line counts, and it must start with `/repodoctor`.
 
-| Command                          | Effect                                               |
-| -------------------------------- | ---------------------------------------------------- |
+| Command                            | Effect                                               |
+| ---------------------------------- | ---------------------------------------------------- |
 | `/repodoctor rerun`                | review the latest commit again                       |
 | `/repodoctor explain <finding-id>` | what the finding means, where to look, how to fix it |
 | `/repodoctor ignore <finding-id>`  | stop reporting that finding in this repository       |
@@ -166,14 +173,14 @@ never show you what the code said, only what was wrong with it.
 
 ## Operations
 
-| Concern          | Where                                                                    |
-| ---------------- | ------------------------------------------------------------------------ |
-| Worker logs      | `wrangler tail`, plus Workers Logs (`observability.enabled = true`)      |
-| Metrics          | optional Analytics Engine dataset, one data point per review             |
-| Failed jobs      | dead-letter queue `prdoctor-review-dlq`                                  |
-| Health           | `GET /healthz` returns the running version                               |
-| Rate limits      | GitHub secondary limits are retried with backoff in `@repo-doctor/github`   |
-| Rotating the key | new `.pem`, `wrangler secret put GITHUB_PRIVATE_KEY`, no redeploy needed |
+| Concern          | Where                                                                     |
+| ---------------- | ------------------------------------------------------------------------- |
+| Worker logs      | `wrangler tail`, plus Workers Logs (`observability.enabled = true`)       |
+| Metrics          | optional Analytics Engine dataset, one data point per review              |
+| Failed jobs      | dead-letter queue `prdoctor-review-dlq`                                   |
+| Health           | `GET /healthz` returns the running version                                |
+| Rate limits      | GitHub secondary limits are retried with backoff in `@repo-doctor/github` |
+| Rotating the key | new `.pem`, `wrangler secret put GITHUB_PRIVATE_KEY`, no redeploy needed  |
 
 A failed review reports itself before it is retried: the catch block patches the check to
 `neutral` with the title "repo-doctor could not finish" and the error inside the summary, so a broken run

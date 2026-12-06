@@ -30,6 +30,7 @@ A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.
 | `explain`  | Explains a rule id, a rule slug, or a 16-character finding id.                  | same                                       |
 | `rules`    | Lists the registry, filtered by category or tier.                               | 0 / 2                                      |
 | `init`     | Writes the config, the workflow, the pre-commit hook and the `AGENTS.md` block. | 0 / 2 / 3                                  |
+| `mcp`      | Serves `check` over the Model Context Protocol on stdio, for a coding agent.    | 0 (until stdin closes)                     |
 
 `repo-doctor help <command>` prints one command's usage.
 
