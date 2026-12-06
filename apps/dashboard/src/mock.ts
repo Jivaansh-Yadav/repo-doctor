@@ -5,7 +5,16 @@
  * the same charts, and a screenshot in a test matches the next screenshot.
  */
 
-import type { Finding, ReportReview, RepositoryListItem, RepositoryReport, Severity } from "./api.js";
+import type {
+  CheckResult,
+  Finding,
+  ReportReview,
+  RepositoryListItem,
+  RepositoryReport,
+  Severity,
+  WorkflowConclusion,
+  WorkflowRun,
+} from "./api.js";
 import { RULES, type RuleMeta } from "./catalog.js";
 
 const DAY = 86_400_000;
@@ -437,3 +446,92 @@ export function mockListItem(fullName: string, isPrivate = false): RepositoryLis
 }
 
 export const MOCK_NOW = NOW;
+
+/**
+ * Sample CI, for the report's workflow section when there is no token and no GitHub to ask.
+ *
+ * Same seed, same clock as the rest of the estate: the workflows a repository "has" follow from its
+ * name, and a repository with a critical finding is the one whose pipeline is red.
+ */
+export function mockCi(fullName: string): { workflows: WorkflowRun[]; checks: CheckResult[] } {
+  const random = rng(hashSeed(`ci:${fullName.toLowerCase()}`));
+  const report = mockReport(fullName);
+  const scan = report.reviews.find((review) => review.pass === "scheduled" || review.pass === "manual" || review.pass === "local") ?? report.reviews[0];
+  const critical = (scan?.counts.critical ?? 0) > 0;
+  const hoursAgo = (hours: number): string => new Date(NOW - hours * 3_600_000).toISOString();
+
+  const run = (
+    name: string,
+    event: string,
+    branch: string,
+    conclusion: WorkflowConclusion,
+    hours: number,
+    seconds: number,
+    number: number,
+  ): WorkflowRun => ({
+    id: Math.abs(Math.round(hashSeed(`${fullName}:${name}`) % 900_000)),
+    name,
+    event,
+    branch,
+    status: "completed",
+    conclusion,
+    startedAt: hoursAgo(hours),
+    seconds,
+    url: `https://github.com/${fullName}/actions/runs/${number}`,
+    runNumber: number,
+  });
+
+  const branch = "main";
+  const workflows: WorkflowRun[] = [
+    run("CI", "push", branch, critical ? "failure" : "success", 2 + Math.round(random() * 4), 214, 412 + Math.round(random() * 80)),
+    run("repo-doctor", "pull_request", branch, "success", 5 + Math.round(random() * 6), 48, 96 + Math.round(random() * 40)),
+    run("deploy", "push", branch, "success", 9 + Math.round(random() * 10), 126, 288 + Math.round(random() * 40)),
+    run("codeql", "schedule", branch, "success", 30 + Math.round(random() * 30), 402, 60 + Math.round(random() * 20)),
+  ];
+
+  const sha = scan?.headSha ?? "head00";
+  const checks: CheckResult[] = [
+    {
+      id: 1,
+      name: "lint · typecheck · test · bench · build",
+      status: "completed",
+      conclusion: critical ? "failure" : "success",
+      seconds: 187,
+      url: `https://github.com/${fullName}/commit/${sha}/checks`,
+      app: "GitHub Actions",
+      detail: critical ? "1 failed step" : null,
+    },
+    {
+      id: 2,
+      name: "actionlint",
+      status: "completed",
+      conclusion: "success",
+      seconds: 24,
+      url: `https://github.com/${fullName}/commit/${sha}/checks`,
+      app: "GitHub Actions",
+      detail: null,
+    },
+    {
+      id: 3,
+      name: "security review",
+      status: "completed",
+      conclusion: "success",
+      seconds: 71,
+      url: `https://github.com/${fullName}/commit/${sha}/checks`,
+      app: "repo-doctor",
+      detail: null,
+    },
+    {
+      id: 4,
+      name: "CodeQL",
+      status: "completed",
+      conclusion: "neutral",
+      seconds: 268,
+      url: `https://github.com/${fullName}/commit/${sha}/checks`,
+      app: "GitHub Actions",
+      detail: null,
+    },
+  ];
+
+  return { workflows, checks };
+}

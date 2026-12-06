@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { ApiError, fetchGitHubRepositories, parseFullName, type GitHubRepository } from "../api.js";
+import {
+  ApiError,
+  fetchGitHubRepositories,
+  forgetGitHubToken,
+  parseFullName,
+  readGitHubToken,
+  saveGitHubToken,
+  type GitHubRepository,
+} from "../api.js";
 import { relativeTime } from "../format.js";
 import { Card, MicroLabel, Pill } from "../components/ui.js";
 
@@ -68,10 +76,6 @@ export function AddRepositoryForm({
   );
 }
 
-function tokenKey(): string {
-  return "repo-doctor.github-token";
-}
-
 export function GitHubImport({
   watched,
   onAdd,
@@ -79,7 +83,7 @@ export function GitHubImport({
   watched: Set<string>;
   onAdd: (fullName: string) => Promise<string | null>;
 }) {
-  const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey()) ?? "");
+  const [token, setToken] = useState(readGitHubToken);
   const [rows, setRows] = useState<GitHubRepository[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +96,7 @@ export function GitHubImport({
     setError(null);
     try {
       const list = await fetchGitHubRepositories(token.trim());
-      sessionStorage.setItem(tokenKey(), token.trim());
+      saveGitHubToken(token.trim());
       setRows(list);
     } catch (problem) {
       setRows(null);
@@ -103,7 +107,7 @@ export function GitHubImport({
   }
 
   function forget() {
-    sessionStorage.removeItem(tokenKey());
+    forgetGitHubToken();
     setToken("");
     setRows(null);
     setError(null);
