@@ -20,6 +20,8 @@ pnpm check        # the same five steps CI runs
 | `pnpm test`                    | Vitest, all workspaces, ~1 second                                               |
 | `pnpm test:watch`              | Vitest in watch mode                                                            |
 | `pnpm test:coverage`           | Vitest with coverage                                                            |
+| `pnpm test:ci`                 | Vitest, plus a JUnit report at `reports/junit.xml`                              |
+| `pnpm test:results`            | that report as a summary, annotations and a `test results` check run            |
 | `pnpm bench`                   | the 23-case benchmark, rewrites `bench/RESULTS.md`                              |
 | `pnpm rules:docs`              | regenerates `docs/Rules.md` from the registry                                   |
 | `pnpm rules:check`             | fails when `docs/Rules.md` is stale (part of `pnpm check`)                       |
@@ -103,9 +105,20 @@ regenerated bundle in the same commit. A dependency bump that changes the bundle
 | `lint · typecheck · test · bench · build` | install, lint, typecheck, test, bench, build, bundle drift check         |
 | `actionlint`                              | `raven-actions/actionlint` over `.github/workflows`                      |
 | `repo-doctor`                               | this repository reviewing its own pull requests with `./packages/action` |
+| `full scan`                               | weekly, the whole repository: health issue, badge, job summary           |
 
 `concurrency` cancels superseded runs on the same ref. The whole pipeline is under two minutes on a
 cold runner.
+
+The test step runs `pnpm test:ci`, which writes `reports/junit.xml`. A step marked `if: always()`
+then turns that file into a **test results** check run — "899 tests passed in 24.1s" in the title,
+the failures first in the summary — plus `::error::` annotations on the lines that broke, and the
+raw report as a seven-day artifact. A red run therefore says which test failed without anyone
+opening the log, and the same check is what the dashboard's workflow card reads back from GitHub.
+
+`full scan` is the product's own weekly job, pointed at this repository: it opens and updates the
+Repo Health Report issue, pushes the badge JSON to `repo-doctor-data`, and uploads SARIF. Dogfooding
+is the only way to find out that an output stopped working.
 
 ## Releasing
 

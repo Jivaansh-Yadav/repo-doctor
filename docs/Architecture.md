@@ -241,8 +241,10 @@ identical review per push.
   to newest, each with its findings. The limit is 120 reviews, which is six months of weekly scans on
   a busy repository.
 
-Both routes read the same `reviews` table the App and the CLI write. No GitHub call is made on the
-reader's behalf, so opening the dashboard costs no rate limit and needs no installation.
+Both routes read the same `reviews` table the App and the CLI write. Opening a report costs no rate
+limit and needs no installation: the only GitHub call the dashboard can make is the workflow card at
+the end of a report, and it happens only after the reader supplies a token of their own, which stays
+in the tab and never reaches this Worker.
 
 **A repository's score is the last full scan, never a pull request.** A `pr` review scores the
 added lines of a diff: a clean diff on a branch that carries three criticals still scores 100. The
@@ -260,6 +262,7 @@ Everything else is derived from those two payloads:
 | Portfolio | `src/model.ts` | Bands, medians, exposure and the "what to fix first" list, which groups one rule across repositories. |
 | Catalogue | `src/rules.generated.json` | Written by `pnpm rules:docs` from the registry, so the dashboard quotes the same fix text as `docs/Rules.md`; `--check` fails if the two drift. |
 | Charts | `src/components/charts.tsx` | Hand-written SVG. No chart dependency, so the bundle stays under 240 kB and every chart is a plain function of the payload. |
+| CI card | `src/components/CiPanel.tsx` | The newest run of every Actions workflow and the checks on the commit the full scan read, read from `api.github.com` with the reader's token. Nothing is copied into the store: a workflow's verdict is stale within the hour. |
 
 When the API is unreachable the dashboard renders a deterministic sample estate instead of an error:
 ten repositories, twenty-six weeks of weekly scans, pull requests and commit passes, generated from a
