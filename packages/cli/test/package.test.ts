@@ -10,6 +10,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { VERSION } from "../src/version.js";
 
 interface Manifest {
   name: string;
@@ -44,5 +45,10 @@ describe("the published cli", () => {
     const pkg = await manifest();
     expect(pkg.bin?.["repo-doctor"]).toBe("./bin/repo-doctor.mjs");
     expect(pkg.files).toEqual(["dist", "bin", "README.md"]);
+  });
+
+  it("prints the version its manifest declares", async () => {
+    const pkg = await manifest();
+    expect(VERSION).toBe(pkg.version);
   });
 });

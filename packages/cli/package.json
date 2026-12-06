@@ -1,6 +1,6 @@
 {
   "name": "@repo-doctor/cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "license": "MIT",
   "description": "Safety net for AI-assisted repositories: check a diff before you commit, scan a repository, and scaffold the config an agent needs.",

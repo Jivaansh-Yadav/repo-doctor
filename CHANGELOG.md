@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.4.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.3.0...v0.4.0) (2026-12-06)
+
+Twenty-six commits, and the largest release so far: the engine was rebuilt around passes and a rule
+registry, the CLI and the MCP server arrived, and the dashboard learned to show history.
+
+### ⚠ BREAKING CHANGES
+
+* the project is `repo-doctor`: the Action path, the configuration file (`.repo-doctor.yml`) and the
+  rule ids all changed ([#34](https://github.com/Jivaansh-Yadav/repo-doctor/issues/34), [#56](https://github.com/Jivaansh-Yadav/repo-doctor/issues/56))
+* a config written for 0.3.0 is not read — the passes (`pr`, `commit`, `scheduled`, `manual`, `local`)
+  replaced the old single scan switch ([#34](https://github.com/Jivaansh-Yadav/repo-doctor/issues/34))
+* findings carry permanent rule ids from a registry, so saved SARIF and ignore comments keep meaning
+  the same rule across versions ([#36](https://github.com/Jivaansh-Yadav/repo-doctor/issues/36))
+
+### Features
+
+* rename to repo-doctor and rebuild the config around passes ([#34](https://github.com/Jivaansh-Yadav/repo-doctor/issues/34)) ([0f6874e](https://github.com/Jivaansh-Yadav/repo-doctor/commit/0f6874e))
+* rule framework, RepoView and a registry of permanent rule ids ([#36](https://github.com/Jivaansh-Yadav/repo-doctor/issues/36)) ([2082d9a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/2082d9a))
+* one pass end to end — profiles, baseline, inline ignores ([#38](https://github.com/Jivaansh-Yadav/repo-doctor/issues/38)) ([0163abe](https://github.com/Jivaansh-Yadav/repo-doctor/commit/0163abe))
+* commit pass on push: attribution, agent detection, critical reporting ([#39](https://github.com/Jivaansh-Yadav/repo-doctor/issues/39)) ([592b139](https://github.com/Jivaansh-Yadav/repo-doctor/commit/592b139))
+* the `repo-doctor` CLI, agent output format, `init`, and `pass: auto` for the Action ([#40](https://github.com/Jivaansh-Yadav/repo-doctor/issues/40)) ([f2bb29e](https://github.com/Jivaansh-Yadav/repo-doctor/commit/f2bb29e))
+* agent-safety rule pack ([#41](https://github.com/Jivaansh-Yadav/repo-doctor/issues/41)) ([135263b](https://github.com/Jivaansh-Yadav/repo-doctor/commit/135263b))
+* test-integrity and verify rule packs ([#42](https://github.com/Jivaansh-Yadav/repo-doctor/issues/42)) ([feae63a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/feae63a))
+* scheduled health report, badge and trend ([#43](https://github.com/Jivaansh-Yadav/repo-doctor/issues/43)) ([89ec0fc](https://github.com/Jivaansh-Yadav/repo-doctor/commit/89ec0fc))
+* CI/CD and containers rule packs, twelve and eight rules ([6b2e543](https://github.com/Jivaansh-Yadav/repo-doctor/commit/6b2e543))
+* repository analytics, prescriptions and portfolio ([#49](https://github.com/Jivaansh-Yadav/repo-doctor/issues/49)) ([253b984](https://github.com/Jivaansh-Yadav/repo-doctor/commit/253b984))
+* fold a test panel down to its score ([#53](https://github.com/Jivaansh-Yadav/repo-doctor/issues/53)) ([ee96ad5](https://github.com/Jivaansh-Yadav/repo-doctor/commit/ee96ad5))
+* export the analysis as a PDF ([#54](https://github.com/Jivaansh-Yadav/repo-doctor/issues/54)) ([2e316a7](https://github.com/Jivaansh-Yadav/repo-doctor/commit/2e316a7))
+* link every scored pass to the pull request or commit it read ([#58](https://github.com/Jivaansh-Yadav/repo-doctor/issues/58)) ([db68d33](https://github.com/Jivaansh-Yadav/repo-doctor/commit/db68d33))
+* start the test panels folded, one per rule family ([#59](https://github.com/Jivaansh-Yadav/repo-doctor/issues/59)) ([5cc9c5a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/5cc9c5a))
+* show the workflows and the test results behind a scan ([#60](https://github.com/Jivaansh-Yadav/repo-doctor/issues/60)) ([339bf1b](https://github.com/Jivaansh-Yadav/repo-doctor/commit/339bf1b))
+* the agent loop — MCP server, agent gauntlet, Supabase pack, and a scan that is quiet ([#61](https://github.com/Jivaansh-Yadav/repo-doctor/issues/61)) ([eddfbee](https://github.com/Jivaansh-Yadav/repo-doctor/commit/eddfbee))
+* serve the dashboard from the worker, one deploy for the API and the UI ([#62](https://github.com/Jivaansh-Yadav/repo-doctor/issues/62)) ([25c8b50](https://github.com/Jivaansh-Yadav/repo-doctor/commit/25c8b50))
+
+### Bug Fixes
+
+* finish the repo-doctor rename where a user can still read the old one ([5185247](https://github.com/Jivaansh-Yadav/repo-doctor/commit/5185247))
+* stop the scan reporting this repository's own fixtures ([#45](https://github.com/Jivaansh-Yadav/repo-doctor/issues/45)) ([d9e8899](https://github.com/Jivaansh-Yadav/repo-doctor/commit/d9e8899))
+* score a review by what it found, and fit the register ([#50](https://github.com/Jivaansh-Yadav/repo-doctor/issues/50)) ([eb82e0c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/eb82e0c))
+* fold the pull request number into the pass column ([#51](https://github.com/Jivaansh-Yadav/repo-doctor/issues/51)) ([1353f40](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1353f40))
+* separate stacked cards, and stop tables touching the edge ([#52](https://github.com/Jivaansh-Yadav/repo-doctor/issues/52)) ([c174d48](https://github.com/Jivaansh-Yadav/repo-doctor/commit/c174d48))
+* balance the two-column pages instead of leaving a void ([#55](https://github.com/Jivaansh-Yadav/repo-doctor/issues/55)) ([c787825](https://github.com/Jivaansh-Yadav/repo-doctor/commit/c787825))
+
 ## [0.3.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.2.8...v0.3.0) (2026-12-03)
 
 

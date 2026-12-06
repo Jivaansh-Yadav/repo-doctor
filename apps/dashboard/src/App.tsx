@@ -7,6 +7,7 @@ import {
   type RepositoryListItem,
   type RepositoryReport,
 } from "./api.js";
+import { APP_VERSION } from "./version";
 import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
@@ -243,7 +244,7 @@ export default function App() {
           <span className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}>
             {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
           </span>
-          <span className="muted small">v0.3.0</span>
+          <span className="muted small">v{APP_VERSION}</span>
         </div>
       </aside>
 

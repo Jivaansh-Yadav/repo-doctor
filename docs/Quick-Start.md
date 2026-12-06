@@ -83,6 +83,8 @@ the App ID and the private key it gives you are the first two secrets.
 
 ```bash
 pnpm install
+pnpm --filter @repo-doctor/worker build   # builds the dashboard the worker serves
+
 cd apps/worker
 
 pnpm exec wrangler kv namespace create DEDUPE     # paste the id into wrangler.toml
@@ -94,7 +96,7 @@ pnpm exec wrangler secret put GITHUB_PRIVATE_KEY  # the .pem, newlines included
 pnpm exec wrangler secret put GITHUB_WEBHOOK_SECRET
 pnpm exec wrangler secret put LLM_API_KEY         # optional: enables the AI pass
 
-pnpm deploy
+pnpm exec wrangler deploy
 ```
 
 Then, in the settings of the App you just created:
