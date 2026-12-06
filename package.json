@@ -17,6 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml",
+    "test:results": "tsx scripts/test-results.ts",
     "bench": "tsx bench/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "build": "pnpm --filter @repo-doctor/dashboard build && pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter @repo-doctor/cli build",
