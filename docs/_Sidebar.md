@@ -9,6 +9,8 @@
 - [Quick Start](Quick-Start.md)
 - [GitHub Action](GitHub-Action.md)
 - [CLI](CLI.md)
+- [MCP server](MCP.md)
+- [Next.js + Supabase](Supabase.md)
 - [GitHub App](GitHub-App.md)
 - [Configuration](Configuration.md)
 - [Rules](Rules.md)

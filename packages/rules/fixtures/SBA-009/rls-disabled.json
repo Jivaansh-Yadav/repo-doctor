@@ -1,0 +1,17 @@
+{
+  "name": "migration turns row level security off",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0014_hotfix.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+-- the dashboard query was slow, so RLS is off for now\n+alter table public.orders disable row level security;"
+    }
+  ],
+  "expect": [
+    {
+      "file": "supabase/migrations/0014_hotfix.sql",
+      "line": 2
+    }
+  ]
+}

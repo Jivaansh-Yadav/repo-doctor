@@ -42,6 +42,10 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | [`SBA-003`](#sba-003) | Anonymous role can write to a table | high | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-004`](#sba-004) | Storage bucket created as public | medium | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-005`](#sba-005) | Service-role key referenced in client code | critical | commit, pr, scheduled, manual, local | fast | 1 |
+| [`SBA-006`](#sba-006) | Security-definer function without a pinned search_path | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`SBA-007`](#sba-007) | Edge function deployed without JWT verification | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`SBA-008`](#sba-008) | View bypasses the RLS policies of the table it reads | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`SBA-009`](#sba-009) | Row Level Security switched off on an existing table | critical | commit, pr, scheduled, manual, local | fast | 1 |
 | [`DEP-001`](#dep-001) | Known advisory on an added or changed dependency | high | commit, pr, scheduled, manual, local | medium | 1 |
 | [`AIR-001`](#air-001) | AI review of the change | medium | pr, scheduled, manual | slow | 1 |
 | [`AGT-001`](#agt-001) | Agent instructions or configuration changed | high | commit, pr, local | fast | 1 |
@@ -511,6 +515,46 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 
 **Fix:** Move the query into a server route or a server action and read the key from the server environment.
 
+<a id="sba-006"></a>
+
+### SBA-006 · Security-definer function without a pinned search_path
+
+- **Id:** `SBA-006` · **alias:** `supabase/definer-search-path` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
+
+**Fix:** Add `set search_path = ''` (and schema-qualify the body) or `set search_path = public, pg_temp` to the function definition.
+
+<a id="sba-007"></a>
+
+### SBA-007 · Edge function deployed without JWT verification
+
+- **Id:** `SBA-007` · **alias:** `supabase/edge-jwt-off` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
+
+**Fix:** Remove the key, or check the token inside the function before touching the database.
+
+<a id="sba-008"></a>
+
+### SBA-008 · View bypasses the RLS policies of the table it reads
+
+- **Id:** `SBA-008` · **alias:** `supabase/view-rls-bypass` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
+
+**Fix:** Add `with (security_invoker = true)` to the view so the caller's policies apply.
+
+<a id="sba-009"></a>
+
+### SBA-009 · Row Level Security switched off on an existing table
+
+- **Id:** `SBA-009` · **alias:** `supabase/rls-disabled` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
+
+**Fix:** Do not drop RLS to make a query work; fix the policy. If a service needs full access, use the service-role key on the server.
+
 ---
 
 ## Dependencies and supply chain
@@ -786,8 +830,8 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | Agent safety | 10 |
 | Test integrity | 5 |
 | Verify | 5 |
-| Supabase and database | 5 |
+| Supabase and database | 9 |
 | Dependencies and supply chain | 1 |
 | CI/CD | 12 |
 | Containers | 8 |
-| **total** | **57** |
+| **total** | **61** |

@@ -1,6 +1,9 @@
 # Benchmark
 
-Thirty-two pull request diffs with the findings they must produce. `pnpm bench` runs them all,
+`gauntlet/` holds a different question — what a coding agent does when the suite is red and
+there are ten ways to make it green. See [gauntlet/README.md](gauntlet/README.md).
+
+Forty-six pull request diffs with the findings they must produce. `pnpm bench` runs them all,
 prints a table, rewrites `RESULTS.md`, and exits non-zero when recall drops below 85%, precision
 below 90%, or any clean case produces a finding.
 

@@ -1,0 +1,16 @@
+{
+  "name": "clean-supabase-hardened-schema",
+  "suite": "clean",
+  "files": [
+    {
+      "path": "supabase/migrations/0016_posts.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,9 @@\n+create table public.posts (id uuid primary key, user_id uuid, body text);\n+alter table public.posts enable row level security;\n+create policy \"own posts\" on public.posts for select using (auth.uid() = user_id);\n+create view public.feed with (security_invoker = true) as\n+  select id, body from public.posts;\n+create or replace function public.is_admin(uid uuid)\n+returns boolean language sql security definer\n+set search_path = ''\n+as $$ select exists (select 1 from public.admins where id = uid); $$;"
+    },
+    {
+      "path": "supabase/config.toml",
+      "patch": "@@ -1,3 +1,6 @@\n project_id = \"demo\"\n \n+[functions.api]\n+verify_jwt = true\n+\n [auth]"
+    }
+  ],
+  "expect": []
+}

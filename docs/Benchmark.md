@@ -1,25 +1,27 @@
 # Benchmark
 
-`pnpm bench` runs forty-six hand-written pull request diffs, compares what the engine reports with
-what each case declares, prints a table, rewrites `bench/RESULTS.md`, and exits non-zero if the result
-is worse than the gate.
+`pnpm bench` runs every case in `bench/cases/`, compares what the engine reports with what each case
+declares, prints a table, rewrites `bench/RESULTS.md`, and exits non-zero if the result is worse than
+the gate. The block below is generated from the same run, so it cannot drift from the results file.
 
+<!-- bench:start -->
 ```
 suite       cases  tp   fp   fn   clean
 agent       9      8    0    0    0
 ai          2      2    0    0    0
 cicd        3      3    0    0    0
-clean       9      0    0    0    0
+clean       10     0    0    0    0
 containers  2      2    0    0    0
 deps        3      3    0    0    0
 secrets     6      6    0    0    0
-supabase    6      6    0    0    0
+supabase    10     10   0    0    0
 tests       5      5    0    0    0
 verify      1      1    0    0    0
-all       46     36   0    0    0
+all         51     40   0    0    0
 
 precision 100.0%  recall 100.0%
 ```
+<!-- bench:end -->
 
 | Gate        | Threshold  | Why                                                   |
 | ----------- | ---------- | ----------------------------------------------------- |
@@ -107,7 +109,8 @@ of "works", and it is the only place where precision and recall are numbers rath
 ## What the benchmark does not prove
 
 - It is not adversarial: the cases are written by the same people who write the rules.
-- Thirty-two diffs cannot represent a codebase. Recall on real repositories is lower.
+- Forty-six diffs cannot represent a codebase. Recall on real repositories is lower, and the
+  [false-positive probe](False-Positives.md) is the other half of the evidence.
 - The AI cases use recorded model responses, so they test the **verification** of model output, not
   the model itself.
 - No case covers a 300-file pull request, a truncated patch or a rate-limited API.

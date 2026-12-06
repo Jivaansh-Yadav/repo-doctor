@@ -42,20 +42,45 @@ export function isPublicTable(table: TableName, allowlist: readonly string[]): b
   });
 }
 
+/** Regexes that only make sense in Postgres, so they live beside the scan that uses them. */
+const CREATE_FUNCTION = /\bcreate\s+(?:or\s+replace\s+)?function\s+([A-Za-z_][\w$.]*)/i;
+const SECURITY_DEFINER = /\bsecurity\s+definer\b/i;
+/** `set search_path = ''` / `set search_path to public`: a definer function that pins its path. */
+const SEARCH_PATH_PINNED = /\bset\s+search_path\s*(?:=|[\s\S]{0,4}?\bto\b)/i;
+const CREATE_VIEW =
+  /\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?([A-Za-z_][\w$."]*)/i;
+const SECURITY_INVOKER = /\bsecurity_invoker\s*=\s*(?:true|on|'true'|'on')\b/i;
+const DISABLE_RLS =
+  /\balter\s+table\s+(?:only\s+)?([A-Za-z_][\w$."]*)\s+disable\s+row\s+level\s+security/i;
+const FUNCTION_SECTION = /^\s*\[\s*functions\.([A-Za-z0-9_."-]+)\s*\]/;
+const VERIFY_JWT_OFF = /^\s*verify_jwt\s*=\s*false\b/i;
+
 export type SbaKind =
-  "rls-missing" | "policy-open" | "anon-grant" | "public-bucket" | "service-key-client";
+  | "rls-missing"
+  | "policy-open"
+  | "anon-grant"
+  | "public-bucket"
+  | "service-key-client"
+  | "rls-disabled"
+  | "definer-search-path"
+  | "view-rls-bypass"
+  | "edge-jwt-off";
 
 export interface SbaHit {
   kind: SbaKind;
   file: string;
   line: number;
   table?: TableName;
+  /** For a function — definer body or edge function — the name, when the source gave one. */
+  fn?: string;
 }
 
 interface SqlHit {
   file: string;
   line: number;
   table?: TableName;
+  /** The function name, for the two function-shaped kinds. */
+  fn?: string;
   text: string;
 }
 
@@ -76,6 +101,9 @@ async function scan(ctx: RuleContext): Promise<SbaHit[]> {
   const openPolicies: SqlHit[] = [];
   const anonGrants: SqlHit[] = [];
   const publicBuckets: SqlHit[] = [];
+  const rlsDisabled: SqlHit[] = [];
+  const definers: SqlHit[] = [];
+  const views: SqlHit[] = [];
 
   for (const path of sqlPaths) {
     const additions = await ctx.view.added(path);
@@ -111,6 +139,40 @@ async function scan(ctx: RuleContext): Promise<SbaHit[]> {
         });
       }
 
+      const disabled = DISABLE_RLS.exec(sql);
+      if (disabled?.[1]) {
+        rlsDisabled.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + disabled.index),
+          table: parseTableName(disabled[1]),
+          text,
+        });
+      }
+
+      // A `security definer` function runs with its owner's rights, so a caller-influenced
+      // search_path decides which `orders` the body resolves to. Pinning the path closes that.
+      const fn = CREATE_FUNCTION.exec(sql);
+      if (fn && SECURITY_DEFINER.test(sql) && !SEARCH_PATH_PINNED.test(sql)) {
+        definers.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + fn.index),
+          fn: fn[1],
+          text,
+        });
+      }
+
+      // PostgREST exposes every view in `public`. A view is SECURITY INVOKER only when it says so,
+      // so by default it runs as its owner and returns rows the caller's policies would hide.
+      const view = CREATE_VIEW.exec(sql);
+      if (view?.[1] && !SECURITY_INVOKER.test(sql)) {
+        views.push({
+          file: path,
+          line: chunk.lineAt(statement.offset + view.index),
+          table: parseTableName(view[1]),
+          text,
+        });
+      }
+
       const grant = SQL_PATTERNS.grant.exec(sql);
       if (grant) {
         const privileges = grant[1] ?? "";
@@ -128,14 +190,34 @@ async function scan(ctx: RuleContext): Promise<SbaHit[]> {
     }
   }
 
+  // Row level security is a property of what PostgREST exposes. A table in a private schema
+  // (`create schema internal`) is not reachable by the anon or authenticated role, so it is not
+  // this rule's business. `public` is the only exposed schema, and the only one checked here.
+  const exposed = (table: TableName | undefined): table is TableName =>
+    table !== undefined && table.schema === "public";
+
   const seenTables = new Set<string>();
   for (const hit of createdTables) {
     const table = hit.table;
-    if (!table) continue;
+    if (!exposed(table)) continue;
     if (seenTables.has(table.key)) continue;
     seenTables.add(table.key);
     if (rlsEnabled.has(table.key)) continue;
     hits.push({ kind: "rls-missing", file: hit.file, line: hit.line, table });
+  }
+
+  for (const hit of rlsDisabled) {
+    if (!exposed(hit.table)) continue;
+    hits.push({ kind: "rls-disabled", file: hit.file, line: hit.line, table: hit.table });
+  }
+
+  for (const hit of definers) {
+    hits.push({ kind: "definer-search-path", file: hit.file, line: hit.line, fn: hit.fn });
+  }
+
+  for (const hit of views) {
+    if (!exposed(hit.table)) continue;
+    hits.push({ kind: "view-rls-bypass", file: hit.file, line: hit.line, table: hit.table });
   }
 
   for (const hit of openPolicies) {
@@ -148,6 +230,26 @@ async function scan(ctx: RuleContext): Promise<SbaHit[]> {
 
   for (const hit of publicBuckets) {
     hits.push({ kind: "public-bucket", file: hit.file, line: hit.line });
+  }
+
+  // `supabase/config.toml` decides, per edge function, whether the gateway checks the caller's JWT
+  // before the function runs. `verify_jwt = false` is a hole most people opened by copying a deploy
+  // flag, and nothing else in the repository records it.
+  for (const info of files) {
+    if (!info.path.toLowerCase().endsWith(".toml")) continue;
+    if (isIgnored(info.path, ctx.config.ignore.paths)) continue;
+    const additions = await ctx.view.added(info.path);
+    let section: string | undefined;
+    for (const addition of additions) {
+      const header = FUNCTION_SECTION.exec(addition.text);
+      if (header?.[1]) {
+        section = header[1].replace(/^"|"$/g, "");
+        continue;
+      }
+      if (/^\s*\[/.test(addition.text)) section = undefined;
+      if (!VERIFY_JWT_OFF.test(addition.text)) continue;
+      hits.push({ kind: "edge-jwt-off", file: info.path, line: addition.line, fn: section });
+    }
   }
 
   for (const info of files) {

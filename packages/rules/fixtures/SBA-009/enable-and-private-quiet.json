@@ -1,0 +1,17 @@
+{
+  "name": "enabling RLS, and disabling it in a private schema, stay quiet",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0015_restore.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+alter table public.orders enable row level security;\n+alter table internal.jobs disable row level security;"
+    },
+    {
+      "path": "src/lib/comment.txt",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+This file mentions alter table public.orders disable row level security in prose only."
+    }
+  ],
+  "expect": []
+}

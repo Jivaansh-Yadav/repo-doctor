@@ -290,6 +290,32 @@ async function main(): Promise<void> {
 
   writeFileSync(fileURLToPath(new URL("./RESULTS.md", import.meta.url)), lines.join("\n"));
 
+  // docs/Benchmark.md carries the same table between markers. Writing it here is the only way it
+  // stays true: a hand-copied table is how the README kept a 23-case result long after the suite
+  // had doubled. If the markers are gone the doc is left alone, and the test in bench/doc.test.ts
+  // fails.
+  const fence = "```";
+  const block = [
+    fence,
+    `${pad("suite", 12)}${pad("cases", 7)}${pad("tp", 5)}${pad("fp", 5)}${pad("fn", 5)}clean`,
+    ...rows.map(
+      ([suite, tally]) =>
+        `${pad(suite, 12)}${pad(tally.cases, 7)}${pad(tally.tp, 5)}${pad(tally.fp, 5)}${pad(tally.fn, 5)}${tally.cleanFindings}`,
+    ),
+    `${pad("all", 12)}${pad(total.cases, 7)}${pad(total.tp, 5)}${pad(total.fp, 5)}${pad(total.fn, 5)}${total.cleanFindings}`,
+    "",
+    `precision ${(precision * 100).toFixed(1)}%  recall ${(recall * 100).toFixed(1)}%`,
+    fence,
+  ].join("\n");
+
+  const docPath = fileURLToPath(new URL("../docs/Benchmark.md", import.meta.url));
+  const doc = readFileSync(docPath, "utf8");
+  const synced = doc.replace(
+    /(<!-- bench:start -->)[\s\S]*?(<!-- bench:end -->)/,
+    (_match, open: string, close: string) => `${open}\n${block}\n${close}`,
+  );
+  if (synced !== doc) writeFileSync(docPath, synced);
+
   console.log("");
   console.log(
     `${pad("suite", 12)}${pad("cases", 7)}${pad("tp", 5)}${pad("fp", 5)}${pad("fn", 5)}clean`,

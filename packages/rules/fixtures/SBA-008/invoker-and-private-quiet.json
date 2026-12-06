@@ -1,0 +1,17 @@
+{
+  "name": "invoker views and private-schema views stay quiet",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0012_feed_fixed.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+create or replace view public.feed\n+  with (security_invoker = true) as\n+  select id, body from public.posts\n+  order by id desc;"
+    },
+    {
+      "path": "supabase/migrations/0013_internal.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+create schema if not exists internal;\n+create view internal.rollup as\n+  select count(*) as posts from public.posts;"
+    }
+  ],
+  "expect": []
+}

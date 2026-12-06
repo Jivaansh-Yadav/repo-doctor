@@ -1,0 +1,17 @@
+{
+  "name": "security definer function without a pinned search path",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0007_admin.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,7 @@\n+create or replace function public.is_admin(uid uuid)\n+returns boolean\n+language sql\n+security definer\n+as $$\n+  select exists (select 1 from public.admins where id = uid);\n+$$;"
+    }
+  ],
+  "expect": [
+    {
+      "file": "supabase/migrations/0007_admin.sql",
+      "line": 1
+    }
+  ]
+}

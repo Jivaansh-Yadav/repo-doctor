@@ -1,0 +1,17 @@
+{
+  "name": "view created without security_invoker",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0011_feed.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+create table public.posts (id uuid primary key, user_id uuid, body text);\n+alter table public.posts enable row level security;\n+create policy \"own posts\" on public.posts for select using (auth.uid() = user_id);\n+create view public.feed as\n+  select id, body from public.posts\n+  order by id desc;"
+    }
+  ],
+  "expect": [
+    {
+      "file": "supabase/migrations/0011_feed.sql",
+      "line": 4
+    }
+  ]
+}
