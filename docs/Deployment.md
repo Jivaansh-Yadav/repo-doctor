@@ -35,8 +35,8 @@ RLS. A mistake in a future policy still cannot expose rows through the public an
 ```bash
 cd apps/worker
 pnpm exec wrangler kv namespace create DEDUPE       # → wrangler.toml
-pnpm exec wrangler queues create prdoctor-review
-pnpm exec wrangler queues create prdoctor-review-dlq
+pnpm exec wrangler queues create repo-doctor-review
+pnpm exec wrangler queues create repo-doctor-review-dlq
 ```
 
 Edit `apps/worker/wrangler.toml`:
@@ -48,14 +48,14 @@ id = "<the id printed by the command>"
 
 [[queues.producers]]
 binding = "REVIEW_QUEUE"
-queue = "prdoctor-review"
+queue = "repo-doctor-review"
 
 [[queues.consumers]]
-queue = "prdoctor-review"
+queue = "repo-doctor-review"
 max_batch_size = 3
 max_batch_timeout = 10
 max_retries = 3
-dead_letter_queue = "prdoctor-review-dlq"
+dead_letter_queue = "repo-doctor-review-dlq"
 ```
 
 Secrets:
@@ -68,6 +68,10 @@ pnpm exec wrangler secret put LLM_API_KEY            # optional
 pnpm exec wrangler secret put SUPABASE_URL           # optional
 pnpm exec wrangler secret put SUPABASE_SERVICE_KEY   # optional
 ```
+
+The Worker's name comes from `name` in `wrangler.toml` and is `repo-doctor`, so a `workers.dev` deploy
+lands on `https://repo-doctor.<subdomain>.workers.dev` — the dashboard is on `/`, the API on
+`/api/public/*`, the webhook on `/webhook`.
 
 Deploy, then point the GitHub App's webhook at `https://<worker>/webhook` and press **Ping** — you
 should get a green delivery and `{ "ok": true }`.
@@ -125,7 +129,7 @@ Supported, at the cost of a second deploy and an exact-match CORS pair:
 ```bash
 cd apps/dashboard
 VITE_API_BASE=https://<worker-host> pnpm build
-pnpm exec wrangler pages deploy dist --project-name prdoctor-dashboard
+pnpm exec wrangler pages deploy dist --project-name repo-doctor-dashboard
 ```
 
 Then set the Worker's `DASHBOARD_ORIGIN` to the Pages URL (`https://<project>.pages.dev`) and redeploy
