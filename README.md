@@ -1,5 +1,7 @@
 # repo-doctor
 
+[![repo-doctor](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jivaansh-Yadav/repo-doctor/repo-doctor-data/repo-doctor-badge.json)](https://github.com/Jivaansh-Yadav/repo-doctor/actions)
+
 Security review for the lines a change adds. It reads a pull request **and** every push, and reports
 leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code, as a check run, a review
 with inline comments (pull requests) or a commit comment and issue (critical findings on the default
@@ -26,6 +28,59 @@ src/config.ts:12                       critical  SEC-001  AWS access key committ
 supabase/migrations/0003_orders.sql:1  critical  SBA-001  Table without row level security
 package.json:14                        high      DEP-001  axios@1.6.0 has 1 advisory
 ```
+
+## Install in a minute
+
+Nine lines in a workflow file, and the next pull request is reviewed:
+
+```yaml
+name: repo-doctor
+on: [push, pull_request]
+permissions: { contents: read, pull-requests: write, checks: write }
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Jivaansh-Yadav/repo-doctor/packages/action@v1
+```
+
+Nothing to install, no account, no token beyond `${{ github.token }}`. That is the whole setup; the
+weekly report and the badge are the same file plus a `schedule:` line.
+
+For the local half, `repo-doctor init` writes the workflow, the config, the `AGENTS.md` block and the
+pre-commit hook into the repository you are already in, printing the badge line with your `origin`
+remote already in it:
+
+```
+created   .repo-doctor.yml                 the config; every setting has a default
+created   .github/workflows/repo-doctor.yml
+created   AGENTS.md                        the five rules an agent has to follow
+created   .githooks/pre-commit
+updated   core.hooksPath  (.githooks)
+badge     ![repo-doctor](https://img.shields.io/endpoint?url=…/repo-doctor-badge.json)
+```
+
+The CLI is not on npm yet ([CLI](docs/CLI.md#install)), so today it runs from a checkout:
+
+```bash
+pnpm install && pnpm build
+node packages/cli/bin/repo-doctor.mjs init
+```
+
+The badge at the top of this file is that line, filled in by this repository's own weekly scan. It
+appears after the first scheduled run, which is the only pass that needs `contents: write`.
+`init` is idempotent: run it again in six months and it keeps every file it did not write, and says
+so.
+
+Two things it does on purpose. The pre-commit hook only runs when `repo-doctor` already resolves on
+your machine (`npm i -D @repo-doctor/cli`); it will not download a package on every commit. And the
+first commit will point at the `AGENTS.md` block `init` just wrote — that is AGT-001 doing its job,
+not a false positive.
+
+There is no hosted App to click "Install" on: the App is a Worker you deploy yourself
+([GitHub App](docs/GitHub-App.md), about twenty minutes). The minute-long paths are the workflow
+above and, once it is published, `npx @repo-doctor/cli init`.
 
 ## Three ways to run it
 

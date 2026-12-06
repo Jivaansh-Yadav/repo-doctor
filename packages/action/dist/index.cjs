@@ -39679,6 +39679,11 @@ function jwtRole(token) {
   const role = payload?.role;
   return typeof role === "string" ? role : null;
 }
+function jwtIssuer(token) {
+  const payload = decodeJwtPayload(token);
+  const issuer = payload?.iss;
+  return typeof issuer === "string" ? issuer : null;
+}
 var JWT_SOURCE = "eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}";
 
 // ../core/src/sql.ts
@@ -42608,11 +42613,157 @@ ${all}`,
 // src/commit.ts
 var core3 = __toESM(require_core(), 1);
 
+// ../rules/src/files.ts
+async function filesToScan(ctx, keep = () => true) {
+  const files = [];
+  for (const file of await changedFiles(ctx.view)) {
+    if (isIgnored(file.path, ctx.config.ignore.paths)) continue;
+    if (!keep(file.path)) continue;
+    files.push({ path: file.path, lines: file.additions });
+  }
+  return files;
+}
+function wholeFileFromAdditions(lines) {
+  if (lines.length === 0) return null;
+  const sorted = [...lines].sort((left, right) => left.line - right.line);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  if (first === void 0 || last === void 0) return null;
+  if (first.line !== 1 || last.line !== sorted.length) return null;
+  return sorted.map((line) => line.text).join("\n");
+}
+function baseName(path) {
+  const index = path.lastIndexOf("/");
+  return index === -1 ? path : path.slice(index + 1);
+}
+function extensionOf(path) {
+  const name = baseName(path);
+  const index = name.lastIndexOf(".");
+  return index <= 0 ? "" : name.slice(index).toLowerCase();
+}
+var PROSE = /* @__PURE__ */ new Set([".md", ".mdx", ".markdown", ".rst", ".txt", ".adoc"]);
+var DATA = /* @__PURE__ */ new Set([".json", ".jsonc", ".lock", ".snap", ".csv", ".tsv", ".map", ".svg"]);
+function isProse(path) {
+  return PROSE.has(extensionOf(path));
+}
+function isData(path) {
+  return DATA.has(extensionOf(path)) || baseName(path) === "package-lock.json";
+}
+var CODE = /* @__PURE__ */ new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".py",
+  ".rb",
+  ".go",
+  ".rs",
+  ".java",
+  ".kt",
+  ".kts",
+  ".scala",
+  ".cs",
+  ".php",
+  ".swift",
+  ".c",
+  ".h",
+  ".cc",
+  ".cpp",
+  ".hpp",
+  ".m",
+  ".mm",
+  ".lua",
+  ".pl",
+  ".r",
+  ".sql",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".fish",
+  ".ps1",
+  ".bat",
+  ".cmd",
+  ".yml",
+  ".yaml",
+  ".toml",
+  ".tf",
+  ".gradle",
+  ".groovy",
+  ".dart",
+  ".ex",
+  ".exs",
+  ".vue",
+  ".svelte",
+  ".astro"
+]);
+var CODE_NAMES = /* @__PURE__ */ new Set([
+  "Dockerfile",
+  "Makefile",
+  "makefile",
+  "GNUmakefile",
+  "Procfile",
+  "Jenkinsfile",
+  "Rakefile",
+  "Gemfile",
+  "Justfile",
+  "justfile",
+  "Taskfile",
+  "Brewfile"
+]);
+function isCode(path) {
+  return CODE.has(extensionOf(path)) || CODE_NAMES.has(baseName(path));
+}
+var TEST_DIR = /(^|\/)(test|tests|__tests__|spec|specs|e2e)\//;
+var TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+function isTest(path) {
+  return TEST_DIR.test(path) || TEST_FILE.test(path);
+}
+function isFixture(path) {
+  return /(^|\/)(fixtures?|__fixtures__|__snapshots__|testdata|bench\/cases)\//.test(path);
+}
+var LOCAL_INFRASTRUCTURE = /(^|\/)(test|tests|__tests__|spec|specs|e2e|fixtures?|__fixtures__|testdata|examples?|demo|dev|local|infra|docker)(\/|$)/i;
+function isLocalInfrastructure(path) {
+  return LOCAL_INFRASTRUCTURE.test(path);
+}
+var COMMENT_MARKERS = ["<!--", "//", "/*", "#", "--"];
+function commentBody2(text) {
+  const trimmed = text.trim();
+  for (const marker of COMMENT_MARKERS) {
+    if (trimmed.startsWith(marker)) return trimmed.slice(marker.length).trim();
+  }
+  return null;
+}
+
 // ../rules/src/sec/table.ts
 var JWT_ASSIGNMENT = new RegExp(
   `(?:secret|token|api[_-]?key|password|passwd|pwd|credential|auth)[A-Za-z0-9_]*["']?\\s*[:=]\\s*["'\`](${JWT_SOURCE})["'\`]`,
   "gdi"
 );
+var DEMO_PARTS = /* @__PURE__ */ new Set([
+  "postgres",
+  "postgresql",
+  "user",
+  "root",
+  "test",
+  "admin",
+  "docker",
+  "mysql",
+  "mongo",
+  "redis",
+  "password",
+  "pass"
+]);
+var LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|db|database|postgres|postgresql|mysql|mongo|mongodb|redis|host\.docker\.internal)([:/]|$)/i;
+function looksLikeLocalDatabase(value) {
+  const match = /^[a-z+]+:\/\/([^:@/]*):([^@/]*)@([^/?#]+)/i.exec(value);
+  if (!match) return false;
+  const [, user = "", password = "", host = ""] = match;
+  return DEMO_PARTS.has(user.toLowerCase()) && DEMO_PARTS.has(password.toLowerCase()) && LOCAL_HOST.test(host);
+}
 var SECRET_PATTERNS = [
   {
     id: "SEC-001",
@@ -42684,7 +42835,9 @@ var SECRET_PATTERNS = [
     severity: "critical",
     re: new RegExp(`(${JWT_SOURCE})`, "gd"),
     valueGroup: 1,
-    accept: (value) => jwtRole(value) === "service_role",
+    // The local stack: same keys on every machine, signed with a secret the CLI publishes, dead
+    // when the container stops. Only a key from a real project is worth waking someone up for.
+    accept: (value) => jwtRole(value) === "service_role" && jwtIssuer(value) !== "supabase-demo",
     why: "The service_role JWT bypasses Row Level Security: committing it hands every row to anyone who reads the repository.",
     fixHint: "Rotate the JWT secret in Supabase and keep the service-role key server-side, read from the environment."
   },
@@ -42696,8 +42849,9 @@ var SECRET_PATTERNS = [
     re: /\b(?:postgres|postgresql|mysql|mongodb|mongodb\+srv|redis|rediss):\/\/[^\s:@/"']+:[^\s@/"']+@[^\s/"'`]+/dg,
     // `postgres://user:password@host` is how the rule is written down in documentation. The
     // placeholder markers judge the password, not the host, so `user:password@host` is skipped
-    // while a real password in front of `db.example.com` still fires.
-    accept: (value) => !looksLikePlaceholder(value),
+    // while a real password in front of `db.example.com` still fires. The compose defaults —
+    // `postgres:postgres@db`, `root:root@localhost` — are words, not credentials.
+    accept: (value) => !looksLikePlaceholder(value) && !looksLikeLocalDatabase(value),
     why: "A password inside a database URL is a credential in the diff and in the history, and it is easy to copy into a log.",
     fixHint: "Move the password into a secret and assemble the connection string at runtime."
   },
@@ -42729,6 +42883,7 @@ var PATTERN_BY_ID = new Map(
 );
 var ASSIGNMENT = /([A-Za-z_$][\w$]*)\s*[:=]\s*["'`]([^"'`\n]{20,})["'`]/g;
 var SENSITIVE_NAME = /(secret|token|api[_-]?key|passw(or)?d|credential|private[_-]?key)/i;
+var REFERENCE = /^(env\(|process\.env|\$\{?[A-Za-z_]|%[A-Za-z_]+%$|\{\{|<[^>]*>$|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$)/;
 function findEntropyMatch(line, entropyOf, isPlaceholder) {
   for (const match of line.matchAll(ASSIGNMENT)) {
     const identifier = match[1];
@@ -42736,6 +42891,7 @@ function findEntropyMatch(line, entropyOf, isPlaceholder) {
     if (!identifier || !value) continue;
     if (!SENSITIVE_NAME.test(identifier)) continue;
     if (isPlaceholder(value)) continue;
+    if (REFERENCE.test(value)) continue;
     if (entropyOf(value) <= 4) continue;
     const start = (match.index ?? 0) + match[0].lastIndexOf(value);
     return { value, identifier, start, end: start + value.length };
@@ -42837,7 +42993,7 @@ function matchLine(path, addition, line) {
       return { file: path, line: addition.line, lineText: line, pattern: pattern2, value };
     }
   }
-  const entropy = findEntropyMatch(line, shannonEntropy, looksLikePlaceholder);
+  const entropy = isLocalInfrastructure(path) ? null : findEntropyMatch(line, shannonEntropy, looksLikePlaceholder);
   const pattern = PATTERN_BY_ID.get("SEC-011");
   if (entropy && pattern) {
     return {
@@ -42939,12 +43095,16 @@ var SECURITY_INVOKER = /\bsecurity_invoker\s*=\s*(?:true|on|'true'|'on')\b/i;
 var DISABLE_RLS = /\balter\s+table\s+(?:only\s+)?([A-Za-z_][\w$."]*)\s+disable\s+row\s+level\s+security/i;
 var FUNCTION_SECTION = /^\s*\[\s*functions\.([A-Za-z0-9_."-]+)\s*\]/;
 var VERIFY_JWT_OFF = /^\s*verify_jwt\s*=\s*false\b/i;
+var OWNER_COLUMN = /(^|[\s,(])(user_id|owner_id|account_id|tenant_id|author_id|created_by|org_id|workspace_id|team_id|customer_id)\s/i;
 var cache2 = /* @__PURE__ */ new WeakMap();
 async function scan2(ctx) {
   const hits = [];
   const files = await ctx.view.files();
   const sqlPaths = files.map((info8) => info8.path).filter(
-    (path) => path.toLowerCase().endsWith(".sql") && !isIgnored(path, ctx.config.ignore.paths)
+    (path) => path.toLowerCase().endsWith(".sql") && // A schema under `test/` is a fixture the suite loads, not a migration that reaches a
+    // database: `packages/core/postgrest-js/test/supabase/migrations` has no RLS anywhere and
+    // is correct that way. See `isLocalInfrastructure`.
+    !isLocalInfrastructure(path) && !isIgnored(path, ctx.config.ignore.paths)
   );
   const rlsEnabled = /* @__PURE__ */ new Set();
   const createdTables = [];
@@ -42969,16 +43129,19 @@ async function scan2(ctx) {
           file: path,
           line: chunk.lineAt(statement.offset + created.index),
           table: parseTableName(created[1]),
-          text
+          text,
+          owns: OWNER_COLUMN.test(sql)
         });
       }
       const policy = SQL_PATTERNS.createPolicy.exec(sql);
+      const readableOnly = /\bfor\s+select\b/i.test(sql);
       if (policy?.[1] && SQL_PATTERNS.openPolicy.test(sql)) {
         openPolicies.push({
           file: path,
           line: chunk.lineAt(statement.offset + policy.index),
           table: parseTableName(policy[1]),
-          text
+          text,
+          readableOnly
         });
       }
       const disabled = DISABLE_RLS.exec(sql);
@@ -43025,9 +43188,12 @@ async function scan2(ctx) {
   }
   const exposed = (table) => table !== void 0 && table.schema === "public";
   const seenTables = /* @__PURE__ */ new Set();
+  const tableOwners = /* @__PURE__ */ new Map();
   for (const hit of createdTables) {
     const table = hit.table;
     if (!exposed(table)) continue;
+    if (hit.owns) tableOwners.set(table.key, true);
+    else if (!tableOwners.has(table.key)) tableOwners.set(table.key, false);
     if (seenTables.has(table.key)) continue;
     seenTables.add(table.key);
     if (rlsEnabled.has(table.key)) continue;
@@ -43045,6 +43211,7 @@ async function scan2(ctx) {
     hits.push({ kind: "view-rls-bypass", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of openPolicies) {
+    if (hit.readableOnly && hit.table && tableOwners.get(hit.table.key) === false) continue;
     hits.push({ kind: "policy-open", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of anonGrants) {
@@ -43055,6 +43222,7 @@ async function scan2(ctx) {
   }
   for (const info8 of files) {
     if (!info8.path.toLowerCase().endsWith(".toml")) continue;
+    if (isLocalInfrastructure(info8.path)) continue;
     if (isIgnored(info8.path, ctx.config.ignore.paths)) continue;
     const additions = await ctx.view.added(info8.path);
     let section;
@@ -43149,14 +43317,14 @@ var SBA_RULES = [
   sbaRule("SBA-002", "policy-open", "supabase/policy-open", {
     severity: "high",
     title: "Permissive RLS policy allows every row",
-    why: (hit) => `The policy on \`${hit.table?.display ?? "this table"}\` uses \`using (true)\` or \`with check (true)\`, which removes the row filter for the role it applies to.`,
-    fixHint: () => "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`.",
+    why: (hit) => `The policy on \`${hit.table?.display ?? "this table"}\` uses \`using (true)\` or \`with check (true)\`, so the row filter is gone for the role it applies to. A policy that can write lets any caller change or delete rows they do not own; a read-only one shows every row of a table whose columns say the rows belong to someone (\`user_id\`, \`owner_id\`, \`account_id\`).`,
+    fixHint: (hit) => `Scope the policy to the owner instead, for example \`using (auth.uid() = user_id)\`, or narrow it to the rows that are public if ${hit.table?.display ?? "the table"} is a catalogue and no one may change it.`,
     skipPublic: true
   }),
   sbaRule("SBA-003", "anon-grant", "supabase/anon-grant", {
-    severity: "high",
+    severity: "low",
     title: "Anonymous role can write to a table",
-    why: () => "`grant ... to anon` with INSERT, UPDATE or DELETE lets unauthenticated requests modify rows, whatever the RLS policies say.",
+    why: () => "`grant ... to anon` gives unauthenticated requests INSERT, UPDATE or DELETE on the table, so Row Level Security is the only thing left deciding which rows they may touch. That is not a hole on its own \u2014 SBA-001 reports a table with RLS off and SBA-002 reports a policy that opens every row \u2014 but it is the privilege that makes both of them reachable.",
     fixHint: () => "Grant only SELECT to anon and send writes through an authenticated role."
   }),
   sbaRule("SBA-004", "public-bucket", "supabase/public-bucket", {
@@ -43542,127 +43710,6 @@ Your previous answer was rejected (${parsed.error}). Reply with JSON only.`
     }
   }
 ];
-
-// ../rules/src/files.ts
-async function filesToScan(ctx, keep = () => true) {
-  const files = [];
-  for (const file of await changedFiles(ctx.view)) {
-    if (isIgnored(file.path, ctx.config.ignore.paths)) continue;
-    if (!keep(file.path)) continue;
-    files.push({ path: file.path, lines: file.additions });
-  }
-  return files;
-}
-function wholeFileFromAdditions(lines) {
-  if (lines.length === 0) return null;
-  const sorted = [...lines].sort((left, right) => left.line - right.line);
-  const first = sorted[0];
-  const last = sorted[sorted.length - 1];
-  if (first === void 0 || last === void 0) return null;
-  if (first.line !== 1 || last.line !== sorted.length) return null;
-  return sorted.map((line) => line.text).join("\n");
-}
-function baseName(path) {
-  const index = path.lastIndexOf("/");
-  return index === -1 ? path : path.slice(index + 1);
-}
-function extensionOf(path) {
-  const name = baseName(path);
-  const index = name.lastIndexOf(".");
-  return index <= 0 ? "" : name.slice(index).toLowerCase();
-}
-var PROSE = /* @__PURE__ */ new Set([".md", ".mdx", ".markdown", ".rst", ".txt", ".adoc"]);
-var DATA = /* @__PURE__ */ new Set([".json", ".jsonc", ".lock", ".snap", ".csv", ".tsv", ".map", ".svg"]);
-function isProse(path) {
-  return PROSE.has(extensionOf(path));
-}
-function isData(path) {
-  return DATA.has(extensionOf(path)) || baseName(path) === "package-lock.json";
-}
-var CODE = /* @__PURE__ */ new Set([
-  ".ts",
-  ".tsx",
-  ".mts",
-  ".cts",
-  ".js",
-  ".jsx",
-  ".mjs",
-  ".cjs",
-  ".py",
-  ".rb",
-  ".go",
-  ".rs",
-  ".java",
-  ".kt",
-  ".kts",
-  ".scala",
-  ".cs",
-  ".php",
-  ".swift",
-  ".c",
-  ".h",
-  ".cc",
-  ".cpp",
-  ".hpp",
-  ".m",
-  ".mm",
-  ".lua",
-  ".pl",
-  ".r",
-  ".sql",
-  ".sh",
-  ".bash",
-  ".zsh",
-  ".fish",
-  ".ps1",
-  ".bat",
-  ".cmd",
-  ".yml",
-  ".yaml",
-  ".toml",
-  ".tf",
-  ".gradle",
-  ".groovy",
-  ".dart",
-  ".ex",
-  ".exs",
-  ".vue",
-  ".svelte",
-  ".astro"
-]);
-var CODE_NAMES = /* @__PURE__ */ new Set([
-  "Dockerfile",
-  "Makefile",
-  "makefile",
-  "GNUmakefile",
-  "Procfile",
-  "Jenkinsfile",
-  "Rakefile",
-  "Gemfile",
-  "Justfile",
-  "justfile",
-  "Taskfile",
-  "Brewfile"
-]);
-function isCode(path) {
-  return CODE.has(extensionOf(path)) || CODE_NAMES.has(baseName(path));
-}
-var TEST_DIR = /(^|\/)(test|tests|__tests__|spec|specs|e2e)\//;
-var TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
-function isTest(path) {
-  return TEST_DIR.test(path) || TEST_FILE.test(path);
-}
-function isFixture(path) {
-  return /(^|\/)(fixtures?|__fixtures__|__snapshots__|testdata|bench\/cases)\//.test(path);
-}
-var COMMENT_MARKERS = ["<!--", "//", "/*", "#", "--"];
-function commentBody2(text) {
-  const trimmed = text.trim();
-  for (const marker of COMMENT_MARKERS) {
-    if (trimmed.startsWith(marker)) return trimmed.slice(marker.length).trim();
-  }
-  return null;
-}
 
 // ../rules/src/agt/instruction-change.ts
 var INSTRUCTION_PATHS = [
@@ -44050,6 +44097,34 @@ var AGT_004 = {
   }
 };
 
+// ../rules/src/cic/workflow-files.ts
+var WORKFLOW_PATH = /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/;
+async function workflowsToScan(ctx) {
+  const files = [];
+  for (const file of await filesToScan(ctx, (path) => WORKFLOW_PATH.test(path))) {
+    const added = new Set(file.lines.map((line) => line.line));
+    const text = await ctx.view.read(file.path) ?? wholeFileFromAdditions(file.lines);
+    if (text === null) continue;
+    const workflow = parseWorkflow(text);
+    if (workflow === null) {
+      ctx.note(`${file.path} is not valid YAML and its workflow rules were skipped.`);
+      continue;
+    }
+    files.push({ path: file.path, added, workflow });
+  }
+  return files;
+}
+function isAdded(file, line) {
+  return file.added.has(line);
+}
+function lineAt(workflow, line) {
+  return workflow.lines[line - 1] ?? "";
+}
+function indentationOf(workflow, line) {
+  const match = /^(\s*)/.exec(lineAt(workflow, line));
+  return match?.[1] ?? "";
+}
+
 // ../rules/src/agt/suppressed-ci.ts
 var SUPPRESSIONS = [
   {
@@ -44074,7 +44149,27 @@ var SUPPRESSIONS = [
   }
 ];
 var OR_TRUE = /\|\|\s*true\s*(#.*)?$/;
-var CHECK_COMMAND = /\b(test|tests|vitest|jest|pytest|tsc|typecheck|type-check|lint|eslint|ruff|mypy|cargo\s+test|go\s+test|npm\s+run|pnpm|yarn)\b/i;
+var CHECK_COMMAND = /\b(test|tests|vitest|jest|pytest|tsc|typecheck|type-check|lint|eslint|ruff|mypy|cargo\s+test|go\s+test|npm\s+run|pnpm|yarn|codeql|audit|scan|analy[sz]e|check)\b/i;
+var NOT_A_CHECK = /\b(coverage|codecov|coveralls|artifact|upload|deploy|publish|release|notify|notification|slack|comment|label|telemetry|benchmark|preview|pages|docs)\b/i;
+function stepAt(file, line) {
+  const jobs = file.workflow.jobs;
+  for (const [index, job] of jobs.entries()) {
+    const next = jobs[index + 1];
+    const jobEnd = next ? next.line - 1 : file.workflow.lines.length;
+    for (const [position, step] of job.steps.entries()) {
+      const following = job.steps[position + 1];
+      const end = following ? following.line - 1 : jobEnd;
+      if (line >= step.line && line <= end) return step;
+    }
+  }
+  return void 0;
+}
+function isCheckStep(step) {
+  if (!step) return true;
+  const words = [step.name?.text, step.uses?.text, step.run?.text].filter(Boolean).join(" ");
+  if (NOT_A_CHECK.test(words)) return false;
+  return CHECK_COMMAND.test(words);
+}
 var AGT_005 = {
   id: "AGT-005",
   slug: "agent/suppressed-failure",
@@ -44094,15 +44189,13 @@ var AGT_005 = {
   },
   async detect(ctx) {
     const findings = [];
-    for (const file of await filesToScan(
-      ctx,
-      (path) => /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(path)
-    )) {
-      for (const addition of file.lines) {
-        const text = addition.text;
+    for (const file of await workflowsToScan(ctx)) {
+      for (const line of file.added) {
+        const text = file.workflow.lines[line - 1] ?? "";
         const match = SUPPRESSIONS.find((suppression) => suppression.pattern.test(text));
         const orTrue = OR_TRUE.test(text) && CHECK_COMMAND.test(text);
         if (!match && !orTrue) continue;
+        if (!isCheckStep(stepAt(file, line))) continue;
         const title = match?.title ?? "Failing check is made non-failing";
         const why = match?.why ?? "Appending `|| true` to a command makes its exit code zero: the test, lint or typecheck still runs, still fails, and still reports success to the workflow.";
         findings.push({
@@ -44112,7 +44205,7 @@ var AGT_005 = {
           severity: "high",
           confidence: "high",
           file: file.path,
-          line: addition.line,
+          line,
           title,
           why,
           fixHint: "Remove the suppression and fix the check. If the check is not worth enforcing, delete the step in its own change so the workflow says what it actually verifies.",
@@ -45093,34 +45186,6 @@ function ruleFor(step) {
 }
 var VER_RULES = STEPS.map(ruleFor);
 var [VER_001, VER_002, VER_003, VER_004, VER_005] = VER_RULES;
-
-// ../rules/src/cic/workflow-files.ts
-var WORKFLOW_PATH = /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/;
-async function workflowsToScan(ctx) {
-  const files = [];
-  for (const file of await filesToScan(ctx, (path) => WORKFLOW_PATH.test(path))) {
-    const added = new Set(file.lines.map((line) => line.line));
-    const text = await ctx.view.read(file.path) ?? wholeFileFromAdditions(file.lines);
-    if (text === null) continue;
-    const workflow = parseWorkflow(text);
-    if (workflow === null) {
-      ctx.note(`${file.path} is not valid YAML and its workflow rules were skipped.`);
-      continue;
-    }
-    files.push({ path: file.path, added, workflow });
-  }
-  return files;
-}
-function isAdded(file, line) {
-  return file.added.has(line);
-}
-function lineAt(workflow, line) {
-  return workflow.lines[line - 1] ?? "";
-}
-function indentationOf(workflow, line) {
-  const match = /^(\s*)/.exec(lineAt(workflow, line));
-  return match?.[1] ?? "";
-}
 
 // ../rules/src/cic/unpinned-action.ts
 var BRANCH_REFS = /* @__PURE__ */ new Set([
@@ -46381,6 +46446,7 @@ var composePrivilege = {
 // ../rules/src/containers/compose-secret.ts
 var SECRET_NAME2 = /(SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|CREDENTIAL|CLIENT[_-]?SECRET)/i;
 var PLACEHOLDER2 = /^(changeme|change_me|change-me|your[-_]|example|placeholder|dummy|test|xxx+|<.*>|\$\{.*\}|\$[A-Za-z_])/i;
+var IMAGE_DEFAULT = /^(postgres|postgresql|mysql|mongo|redis|minioadmin|guest|password|root|admin)$/i;
 var composeSecret = {
   id: "DOC-008",
   slug: "containers/compose-secret",
@@ -46400,11 +46466,12 @@ var composeSecret = {
   async detect(ctx) {
     const findings = [];
     for (const file of await composeFilesToScan(ctx)) {
+      if (isLocalInfrastructure(file.path)) continue;
       for (const service of file.services) {
         for (const entry of service.environment) {
           if (!SECRET_NAME2.test(entry.key)) continue;
           const value = entry.value.trim().replace(/^["']|["']$/g, "");
-          if (value === "" || PLACEHOLDER2.test(value)) continue;
+          if (value === "" || PLACEHOLDER2.test(value) || IMAGE_DEFAULT.test(value)) continue;
           if (/\$\{?[A-Za-z_]/.test(value)) continue;
           if (!file.added.has(entry.line)) continue;
           findings.push({

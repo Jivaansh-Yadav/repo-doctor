@@ -17,17 +17,17 @@ argument.
   "mcpServers": {
     "repo-doctor": {
       "command": "npx",
-      "args": ["-y", "repo-doctor", "mcp"]
+      "args": ["-y", "@repo-doctor/cli", "mcp"]
     }
   }
 }
 ```
 
-- **Claude Code** — `claude mcp add repo-doctor -- npx -y repo-doctor mcp`
+- **Claude Code** — `claude mcp add repo-doctor -- npx -y @repo-doctor/cli mcp`
 - **Cursor** — put the block above in `.cursor/mcp.json`
 - **Codex / other** — the block above in the client's MCP configuration file
 
-In a checkout of this repository, `node packages/cli/bin/repo-doctor.mjs mcp` after `pnpm build`.
+The package is not on npm yet, so today the binary comes from a checkout: `node packages/cli/bin/repo-doctor.mjs mcp` after `pnpm build`. The unscoped `repo-doctor` on npm is somebody else's package, which is why the name is scoped.
 
 ## The tools
 

@@ -5,16 +5,28 @@ that wants to check its own work before it says it is done. Same rules, same sco
 the App and the Action — only the host is different.
 
 ```bash
-npx --no-install repo-doctor check --staged --format agent
+repo-doctor check --staged --format agent
 ```
 
-Not published to npm yet: from a checkout of this repository, build it once and use the package
-script.
+## Install
+
+Not published to npm yet, so the command above has to come from a checkout of this repository. The
+package is ready to publish — one bundled file, no runtime dependencies, `npm pack` produces a
+self-contained tarball — but the release is a separate step (`pnpm --filter @repo-doctor/cli publish`
+with a token). Until then:
 
 ```bash
 pnpm install
 pnpm build              # builds the Action, the worker, the dashboard and the CLI
 pnpm cli --help         # node packages/cli/bin/repo-doctor.mjs --help
+```
+
+Once it is on npm the same binary arrives as a devDependency, which is what the pre-commit hook and
+the `AGENTS.md` block look for:
+
+```bash
+npm i -D @repo-doctor/cli   # unscoped `repo-doctor` on npm is somebody else's package
+npx repo-doctor init
 ```
 
 A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.
