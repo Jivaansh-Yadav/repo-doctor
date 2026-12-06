@@ -25,6 +25,7 @@ export * from "./score.js";
 export * from "./render.js";
 export * from "./sarif.js";
 export * from "./health.js";
+export * from "./junit.js";
 export * from "./ai-prompt.js";
 export * from "./ai-verify.js";
 export * from "./llm.js";
