@@ -16,6 +16,10 @@ jobs:
   check:
     name: lint · typecheck · test · bench · build
     runs-on: ubuntu-latest
+    # Only this job posts the "test results" check run; the workflow default stays read-only.
+    permissions:
+      contents: read
+      checks: write
     # A hung step must fail instead of blocking the pull request. The whole job takes about a
     # minute; ten is already pathological.
     timeout-minutes: 10
@@ -39,7 +43,25 @@ jobs:
         run: pnpm typecheck
 
       - name: Test
-        run: pnpm test
+        run: pnpm test:ci
+
+      # `if: always()`: when a test fails the step above fails the job, and this is the step that
+      # says which test, on which line. A summary that only appears on green runs is a summary
+      # nobody reads.
+      - name: Test results
+        if: always()
+        run: pnpm test:results reports/junit.xml --summary --annotate --check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Keep the JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: reports/junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Benchmark (fails below recall threshold or on any clean-case finding)
         run: pnpm bench

@@ -362,6 +362,13 @@ so the card reads as an index before it reads as a report and a panel opens only
 question. The fold state is remembered per repository, because a panel is not a global object — one
 repository has a `Supabase and database` panel and the next does not.
 
+The last card on a report is the GitHub side of the scan: the newest run of every Actions workflow,
+and the checks that guarded the commit the full scan read. None of it is stored by repo-doctor — it
+belongs to GitHub and changes by the hour — so the card reads it live with the reader's own token,
+which stays in the tab, and asks for one instead of drawing an empty card when there is none. A
+workflow whose only recent runs are waiting for approval to start is not reported as broken: a bot's
+pull request is not a verdict about the repository.
+
 ## License
 
 MIT

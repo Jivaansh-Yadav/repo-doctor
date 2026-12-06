@@ -322,3 +322,151 @@ describe("panel folding", () => {
     expect(panelToggles().every((node) => node.getAttribute("aria-expanded") === "false")).toBe(true);
   });
 });
+
+/**
+ * The report's GitHub section. Three states matter: sample (no GitHub at all), live without a
+ * token (the card asks for one instead of pretending to be empty), and live with one (two requests,
+ * one list of workflows and one list of checks).
+ */
+describe("workflows and test results", () => {
+  function githubWorkflowRuns() {
+    return {
+      workflow_runs: [
+        {
+          id: 1,
+          name: "CI",
+          event: "push",
+          head_branch: "main",
+          status: "completed",
+          conclusion: "success",
+          run_started_at: "2026-12-05T12:00:00Z",
+          updated_at: "2026-12-05T12:03:34Z",
+          created_at: "2026-12-05T12:00:00Z",
+          html_url: "https://github.com/acme/api/actions/runs/1",
+          run_number: 412,
+        },
+      ],
+    };
+  }
+
+  function githubChecks() {
+    return {
+      check_runs: [
+        {
+          id: 7,
+          name: "lint · typecheck · test · bench · build",
+          status: "completed",
+          conclusion: "success",
+          started_at: "2026-12-05T12:00:00Z",
+          completed_at: "2026-12-05T12:03:07Z",
+          html_url: "https://github.com/acme/api/actions/runs/1/job/2",
+          details_url: "https://github.com/acme/api/actions/runs/1/job/2",
+          app: { name: "GitHub Actions" },
+          output: { title: "899 tests passed", summary: null },
+        },
+      ],
+    };
+  }
+
+  function liveFetch(calls: string[]) {
+    return vi.fn(async (url: string) => {
+      const href = String(url);
+      calls.push(href);
+      if (href.includes("/actions/runs")) return jsonResponse(githubWorkflowRuns());
+      if (href.includes("/check-runs")) return jsonResponse(githubChecks());
+      if (href.includes("/report")) return jsonResponse(reportBody());
+      return jsonResponse({
+        repositories: [
+          { owner: "acme", name: "api", fullName: "acme/api", isPrivate: false, latest: latest(), latestScan: latest() },
+        ],
+      });
+    });
+  }
+
+  it("shows the sample pipeline in sample mode, and says it is made up", async () => {
+    window.location.hash = "#/r/northwind/payments-api";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("connection refused");
+      }),
+    );
+    render(<App />);
+    await screen.findByText("northwind/payments-api", { selector: "h1" });
+
+    expect(screen.getByRole("heading", { name: "Workflows and test results" })).toBeTruthy();
+    expect(screen.getByText("Sample", { selector: ".pill" })).toBeTruthy();
+    expect((await screen.findAllByText("CI")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/\d+ of \d+/)).toBeTruthy();
+  });
+
+  it("asks for a token when the report is live and there is none", async () => {
+    window.location.hash = "#/r/acme/api";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", liveFetch(calls));
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(screen.getByText("Workflows and test results live in GitHub.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read from GitHub" })).toBeTruthy();
+    // Nothing was asked of GitHub: a report page someone opens should not spend a token's quota
+    // before that person has agreed to use it.
+    expect(calls.filter((href) => href.includes("api.github.com"))).toHaveLength(0);
+  });
+
+  it("reads the workflows and the checks with the token already in this tab", async () => {
+    sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
+    window.location.hash = "#/r/acme/api";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", liveFetch(calls));
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(await screen.findByText("899 tests passed")).toBeTruthy();
+    // Both the workflow and the check on the scanned commit came back green.
+    expect(screen.getAllByText("passed", { selector: ".ci-chip" })).toHaveLength(2);
+    expect(calls.some((href) => href.includes("api.github.com/repos/acme/api/actions/runs"))).toBe(true);
+    expect(calls.some((href) => href.includes("/commits/abcdef1234/check-runs"))).toBe(true);
+    const link = screen.getByRole("link", { name: /CI/ });
+    expect(link.getAttribute("href")).toBe("https://github.com/acme/api/actions/runs/1");
+    expect(screen.queryByText("Workflows and test results live in GitHub.")).toBeNull();
+  });
+
+  it("shows the workflows even when GitHub refuses to return the checks", async () => {
+    sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
+    window.location.hash = "#/r/acme/api";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const href = String(url);
+        if (href.includes("/check-runs")) return jsonResponse({ message: "Forbidden" }, 403);
+        if (href.includes("/actions/runs")) return jsonResponse(githubWorkflowRuns());
+        if (href.includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories: [] });
+      }),
+    );
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(await screen.findByText(/returned the workflows but not the checks/)).toBeTruthy();
+    expect(screen.getAllByText("CI").length).toBeGreaterThan(0);
+  });
+
+  it("takes a token from the card itself and remembers it for the tab", async () => {
+    window.location.hash = "#/r/acme/api";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", liveFetch(calls));
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Read from GitHub" }));
+    fireEvent.change(screen.getByLabelText(/Token with read access to this repository/), {
+      target: { value: "ghp_from_the_card" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+
+    expect(await screen.findByText("899 tests passed")).toBeTruthy();
+    expect(sessionStorage.getItem("repo-doctor.github-token")).toBe("ghp_from_the_card");
+    expect(screen.queryByText("Workflows and test results live in GitHub.")).toBeNull();
+  });
+});

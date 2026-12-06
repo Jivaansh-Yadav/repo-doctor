@@ -5,6 +5,7 @@ import { PASS_LABEL } from "../model.js";
 import { fullDate, relativeTime, shortSha, signed } from "../format.js";
 import { Card, MicroLabel, Pill, SeverityDot } from "../components/ui.js";
 import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, WeeklyBars } from "../components/charts.js";
+import { CiPanel } from "../components/CiPanel.js";
 import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
 import { Ledger } from "../components/Ledger.js";
@@ -299,6 +300,13 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
             </tbody>
           </table>
         </div>
+      </Card>
+
+      <Card
+        title="Workflows and test results"
+        subtitle="The latest run of every GitHub Actions workflow, and the checks that guarded the commit the last full scan read. Read from GitHub with the reader's own token."
+      >
+        <CiPanel fullName={report.fullName} commitSha={report.scan?.commitSha ?? null} sample={demo} />
       </Card>
     </div>
   );

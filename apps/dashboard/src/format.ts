@@ -18,6 +18,17 @@ export function ageInDays(iso: string, now = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY));
 }
 
+/** 48 → "48s", 214 → "3m 34s", 4_020 → "1h 7m". Unknown stays a dash, not "0s". */
+export function duration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return "—";
+  // Rounded first: 59.6 seconds is a minute, and "60s" is a number no clock ever shows.
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole}s`;
+  const minutes = Math.floor(whole / 60);
+  if (minutes < 60) return `${minutes}m ${whole % 60}s`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }

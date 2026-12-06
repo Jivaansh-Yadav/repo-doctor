@@ -5,8 +5,11 @@ name: repo-doctor
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # The full scan is dogfooded by hand: it writes a health issue and a badge branch, and this
-  # repository should not grow those on a schedule nobody asked for.
+  # The whole repository, once a week. This is the same job a customer's repository gets, pointed at
+  # this one: it opens and updates the Repo Health Report issue and pushes the badge JSON to the
+  # `repo-doctor-data` branch, which is the only honest way to find out whether those outputs work.
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -48,11 +51,12 @@ jobs:
           sarif_file: ${{ steps.doctor.outputs.sarif }}
           category: repo-doctor
 
-  # A manual dispatch runs the whole repository instead of the diff, and exercises the outputs a
-  # scheduled scan produces: the health issue, the badge on `repo-doctor-data`, the job summary.
+  # A dispatch or the weekly schedule runs the whole repository instead of the diff, and exercises
+  # the outputs a scheduled scan produces: the health issue, the badge on `repo-doctor-data`, the
+  # job summary, the trend line in the issue's next comment.
   scan:
     name: full scan
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The fix hints, the report and the badge all need to write; the default token is read-only in
