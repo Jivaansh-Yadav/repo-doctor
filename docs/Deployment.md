@@ -159,6 +159,22 @@ Repository secrets it reads: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `S
 This is why a fork — or this repository before you configure anything — has a passing `Deploy`:
 nothing is skipped _silently_, each skipped step appears in the job log with its reason.
 
+### `No access to the specified resource` on deploy
+
+`wrangler deploy` reads the previous deployment before it uploads, so a credential that can write
+scripts but not read `…/workers/scripts/<name>/deployments` fails with
+
+```
+A request to the Cloudflare API (/accounts/<id>/workers/scripts/repo-doctor/deployments) failed.
+  No access to the specified resource.
+```
+
+before anything is uploaded. Create the token with **Workers Scripts: Edit** — KV and Queues alone are
+not enough. `wrangler login` needs the same granularity: its broader `workers:write` grant is rejected
+here, while `wrangler login --scopes workers_scripts:write --scopes workers_kv:write --scopes
+queues:write --scopes account:read` works. The error names an endpoint the config never mentions, so it
+reads like a broken `wrangler.toml` rather than a credential that is one permission short.
+
 ## Smoke test
 
 ```bash

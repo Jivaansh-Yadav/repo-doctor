@@ -18,7 +18,7 @@ run_worker_first = true
 #   wrangler kv namespace create DEDUPE
 [[kv_namespaces]]
 binding = "DEDUPE"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "e472ee8bee1c4af39226612725ad50a0"
 
 # One review per message. Retries are bounded, then the message goes to the dead-letter queue.
 [[queues.producers]]
