@@ -19,6 +19,7 @@ import {
   toEnvName,
 } from "@repo-doctor/core";
 import type { Fix } from "@repo-doctor/core";
+import { isLocalInfrastructure } from "../files.js";
 import { findEntropyMatch, PATTERN_BY_ID, SECRET_PATTERNS, type SecretPattern } from "./table.js";
 
 const LOCKFILES = new Set([
@@ -161,7 +162,13 @@ function matchLine(path: string, addition: AddedLine, line: string): SecretHit |
     }
   }
 
-  const entropy = findEntropyMatch(line, shannonEntropy, looksLikePlaceholder);
+  // SEC-011 is the only rule here that guesses. A guess in the compose file that starts a database
+  // on localhost is worth nothing: the values there are the ones the test stack runs with, and the
+  // word "secret" in the key name is the reason they look like credentials at all. The typed rules
+  // above still fire anywhere, because a Stripe key in `infra/` is a Stripe key.
+  const entropy = isLocalInfrastructure(path)
+    ? null
+    : findEntropyMatch(line, shannonEntropy, looksLikePlaceholder);
   const pattern = PATTERN_BY_ID.get("SEC-011");
   if (entropy && pattern) {
     return {

@@ -154,6 +154,22 @@ export function isFixture(path: string): boolean {
   return /(^|\/)(fixtures?|__fixtures__|__snapshots__|testdata|bench\/cases)\//.test(path);
 }
 
+/**
+ * A stack that runs on a developer's machine.
+ *
+ * A schema under `test/` exists to make a test pass, and a compose file under `infra/` starts a
+ * database on localhost with the image's default password. Both look exactly like production to a
+ * rule that reads SQL or YAML, and neither ships: reporting them hands a repository a finding it
+ * cannot act on, which is how a scanner teaches people to skim its output. `deploy/` and
+ * `terraform/` are absent from this list on purpose — those do ship.
+ */
+const LOCAL_INFRASTRUCTURE =
+  /(^|\/)(test|tests|__tests__|spec|specs|e2e|fixtures?|__fixtures__|testdata|examples?|demo|dev|local|infra|docker)(\/|$)/i;
+
+export function isLocalInfrastructure(path: string): boolean {
+  return LOCAL_INFRASTRUCTURE.test(path);
+}
+
 /** Comment prefixes this rule set understands, in the order they are tried. */
 const COMMENT_MARKERS = ["<!--", "//", "/*", "#", "--"];
 

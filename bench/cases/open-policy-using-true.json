@@ -5,7 +5,7 @@
     {
       "path": "supabase/migrations/0004_notes.sql",
       "status": "added",
-      "patch": "@@ -0,0 +1,5 @@\n+create table public.notes (id uuid primary key);\n+alter table public.notes enable row level security;\n+create policy \"read all\" on public.notes\n+  for select\n+  using (true);"
+      "patch": "@@ -0,0 +1,5 @@\n+create table public.notes (id uuid primary key);\n+alter table public.notes enable row level security;\n+create policy \"everyone\" on public.notes\n+  for all\n+  using (true);"
     }
   ],
   "expect": [

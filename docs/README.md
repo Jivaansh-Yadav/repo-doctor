@@ -49,7 +49,9 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 - **[Auto-fix pull requests](Auto-Fix.md)** — the five fixes it will apply, the proof it runs first,
   and the merge it cannot perform.
 - **[MCP server](MCP.md)** — the four tools, how to register them, what a `fail` means.
-- **[Benchmark](Benchmark.md)** — 46 diffs, precision/recall gates, and the ten-task gauntlet.
+- **[Benchmark](Benchmark.md)** — 54 diffs, precision/recall gates, and the ten-task gauntlet.
+- **[False positives](False-Positives.md)** — the probe on five real repositories, and the nine
+  rules reading it changed.
 - **[Development](Development.md)** — scripts, tests, releases, what CI checks.
 - **[Limits and FAQ](Limits-and-FAQ.md)** — what it will not catch, and the questions that follow.
 

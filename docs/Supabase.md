@@ -26,8 +26,8 @@ Line numbers point at the new file, not the diff.
 | Rule      | Fires when                                                         | Why it matters                                   |
 | --------- | ------------------------------------------------------------------ | ------------------------------------------------ |
 | `SBA-001` | a table is created in `public` without `enable row level security` | the anon key reads and writes every row          |
-| `SBA-002` | a policy uses `using (true)` or `with check (true)`                | the policy is a formality; nothing is filtered   |
-| `SBA-003` | `grant … insert/update/delete … to anon`                           | writes bypass RLS entirely                       |
+| `SBA-002` | a policy uses `using (true)`, and either writes or shows every row of a table with an owner | the policy is a formality; nothing is filtered   |
+| `SBA-003` | `grant … insert/update/delete … to anon`                           | anon can write; RLS is the only gate left        |
 | `SBA-004` | a storage bucket is created public                                 | every object is served to anyone with the URL    |
 | `SBA-005` | the service-role key is referenced from browser code               | one request from DevTools and RLS is over        |
 | `SBA-006` | `security definer` without `set search_path`                       | the caller decides which schema the body reads   |
@@ -46,10 +46,23 @@ A table and its `enable row level security` statement are often in different mig
 every table that has RLS enabled anywhere in it, and only then reports the tables that were created
 without it. A policy added in a later file counts.
 
-Two deliberate choices keep that from producing noise:
+Four deliberate choices keep that from producing noise:
 
 - **Only the `public` schema.** A table in `create schema internal` is not reachable with the anon
   key, so it is not this rule's business. The same applies to a view in a private schema.
+- **A schema under a test directory is a fixture.** `packages/db/test/supabase/migrations` exists so
+  the suite has tables to query; it has no RLS anywhere and is right that way. SQL and
+  `config.toml` files under `test/`, `tests/`, `fixtures/`, `examples/`, `demo/`, `dev/`, `local/`,
+  `infra/` or `docker/` are skipped — see `isLocalInfrastructure` in
+  [`files.ts`](../packages/rules/src/files.ts). `deploy/` and `terraform/` are scanned, because those
+  ship.
+- **A read-only policy is judged by the rows.** `for select using (true)` on a price list, a product
+  catalogue or a published page is a decision: RLS is on, only reads are open, and nothing in the
+  table says the rows belong to anyone. The same policy on `documents (owner_id, body)` shows every
+  customer's documents, and `SBA-002` reports it. The columns decide — `user_id`, `owner_id`,
+  `account_id`, `tenant_id`, `author_id`, `created_by`, `org_id`, `workspace_id`, `team_id`,
+  `customer_id` — and a table the change does not create is unknown, which is reported rather than
+  excused. A policy with no `for` means `all`, and `all` writes.
 - **Tables you declared public.** `SBA-001` and `SBA-002` accept an allowlist:
 
 ```yaml

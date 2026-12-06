@@ -404,14 +404,14 @@
       "confidence": "high",
       "tier": 1,
       "catches": "Permissive RLS policy allows every row",
-      "fix": "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`."
+      "fix": "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`, or narrow it to the rows that are public if the table is a catalogue and no one may change it."
     },
     {
       "id": "SBA-003",
       "slug": "supabase/anon-grant",
       "title": "Anonymous role can write to a table",
       "category": "supabase",
-      "severity": "high",
+      "severity": "low",
       "confidence": "high",
       "tier": 1,
       "catches": "Anonymous role can write to a table",

@@ -10,8 +10,8 @@
  * Makefile is a judgement call the repository is allowed to make.
  */
 
-import type { DraftFinding, Rule } from "@repo-doctor/core";
-import { filesToScan } from "../files.js";
+import type { DraftFinding, Rule, WorkflowStep } from "@repo-doctor/core";
+import { workflowsToScan, type WorkflowFile } from "../cic/workflow-files.js";
 
 interface Suppression {
   pattern: RegExp;
@@ -53,7 +53,47 @@ const SUPPRESSIONS: readonly Suppression[] = [
 /** A failing check that has been made non-failing on the same line: `pnpm test || true`. */
 const OR_TRUE = /\|\|\s*true\s*(#.*)?$/;
 const CHECK_COMMAND =
-  /\b(test|tests|vitest|jest|pytest|tsc|typecheck|type-check|lint|eslint|ruff|mypy|cargo\s+test|go\s+test|npm\s+run|pnpm|yarn)\b/i;
+  /\b(test|tests|vitest|jest|pytest|tsc|typecheck|type-check|lint|eslint|ruff|mypy|cargo\s+test|go\s+test|npm\s+run|pnpm|yarn|codeql|audit|scan|analy[sz]e|check)\b/i;
+/**
+ * The opposite of a check: a step that reports something and is allowed to fail because the report
+ * is worth more than the failure isn't. `continue-on-error: true` on a coverage upload is the
+ * standard way to write it, and reporting it would be reporting good practice.
+ */
+const NOT_A_CHECK =
+  /\b(coverage|codecov|coveralls|artifact|upload|deploy|publish|release|notify|notification|slack|comment|label|telemetry|benchmark|preview|pages|docs)\b/i;
+
+/** The step a line belongs to, or `undefined` when the workflow does not say. */
+function stepAt(file: WorkflowFile, line: number): WorkflowStep | undefined {
+  const jobs = file.workflow.jobs;
+
+  for (const [index, job] of jobs.entries()) {
+    const next = jobs[index + 1];
+    // A step owns its own lines and stops where the next step starts; the last step of a job stops
+    // where the next job starts. Letting it run to the end of the file is how a step in `build`
+    // answered for a line in `test-fast`.
+    const jobEnd = next ? next.line - 1 : file.workflow.lines.length;
+    for (const [position, step] of job.steps.entries()) {
+      const following = job.steps[position + 1];
+      const end = following ? following.line - 1 : jobEnd;
+      if (line >= step.line && line <= end) return step;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether this step runs something a failure has to be visible from.
+ *
+ * The step's own words decide: `run: pnpm test` and `uses: …/codeql-action` are checks; `Upload
+ * coverage` and `Slack notify` are not, and both are fine to mark `continue-on-error`. A step the
+ * parser could not place is treated as a check, because a missing verdict is not an acquittal.
+ */
+function isCheckStep(step: WorkflowStep | undefined): boolean {
+  if (!step) return true;
+  const words = [step.name?.text, step.uses?.text, step.run?.text].filter(Boolean).join(" ");
+  if (NOT_A_CHECK.test(words)) return false;
+  return CHECK_COMMAND.test(words);
+}
 
 export const AGT_005: Rule = {
   id: "AGT-005",
@@ -75,15 +115,16 @@ export const AGT_005: Rule = {
   async detect(ctx) {
     const findings: DraftFinding[] = [];
 
-    for (const file of await filesToScan(ctx, (path) =>
-      /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(path),
-    )) {
-      for (const addition of file.lines) {
-        const text = addition.text;
+    for (const file of await workflowsToScan(ctx)) {
+      for (const line of file.added) {
+        const text = file.workflow.lines[line - 1] ?? "";
         const match = SUPPRESSIONS.find((suppression) => suppression.pattern.test(text));
         const orTrue = OR_TRUE.test(text) && CHECK_COMMAND.test(text);
 
         if (!match && !orTrue) continue;
+        // A suppression only removes a signal if there was one: `continue-on-error` on the coverage
+        // upload is how a repository says the report matters and the upload may not.
+        if (!isCheckStep(stepAt(file, line))) continue;
 
         const title = match?.title ?? "Failing check is made non-failing";
         const why =
@@ -98,7 +139,7 @@ export const AGT_005: Rule = {
           severity: "high",
           confidence: "high",
           file: file.path,
-          line: addition.line,
+          line,
           title,
           why,
           fixHint:

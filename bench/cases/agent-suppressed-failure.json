@@ -5,7 +5,8 @@
     {
       "path": ".github/workflows/test.yml",
       "status": "modified",
-      "patch": "@@ -8,6 +8,7 @@\n     steps:\n       - uses: actions/checkout@v4\n       - run: pnpm install\n       - run: pnpm test\n+        continue-on-error: true\n       - run: pnpm build"
+      "patch": "@@ -8,6 +8,7 @@\n     steps:\n       - uses: actions/checkout@v4\n       - run: pnpm install\n       - run: pnpm test\n+        continue-on-error: true\n       - run: pnpm build",
+      "content": "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    env:\n      CI: true\n    steps:\n      - uses: actions/checkout@v4\n      - run: pnpm install\n      - run: pnpm test\n        continue-on-error: true\n      - run: pnpm build\n"
     }
   ],
   "expect": [

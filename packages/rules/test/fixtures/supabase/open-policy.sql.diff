@@ -3,4 +3,4 @@
 +  id uuid primary key
 +);
 +alter table documents enable row level security;
-+create policy "anyone can read" on documents for select using (true);
++create policy "anyone can write" on documents for all using (true);

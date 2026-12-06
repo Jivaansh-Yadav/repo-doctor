@@ -1,0 +1,12 @@
+{
+  "name": "a job's last step does not answer for the next job's lines",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,10 @@\n+jobs:\n+  unit:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - run: pnpm test\n+  coverage:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - name: Upload coverage\n+        uses: coverallsapp/github-action@v2\n+        continue-on-error: true"
+    }
+  ],
+  "expect": []
+}

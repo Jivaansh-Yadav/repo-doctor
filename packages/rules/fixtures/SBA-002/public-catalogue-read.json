@@ -1,0 +1,12 @@
+{
+  "name": "a public catalogue reads every row on purpose",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0005_products.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+create table public.products (id uuid primary key, name text not null);\n+alter table public.products enable row level security;\n+create policy \"products are public\" on public.products\n+  for select\n+  using (true);\n+grant select on public.products to anon;"
+    }
+  ],
+  "expect": []
+}

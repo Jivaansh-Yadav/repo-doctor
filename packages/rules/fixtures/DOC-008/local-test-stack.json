@@ -1,0 +1,13 @@
+{
+  "name": "the stack that runs the tests is not the stack that ships",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "packages/core/auth-js/infra/docker-compose.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+services:\n+  auth:\n+    image: supabase/auth:v2\n+    environment:\n+      GOTRUE_JWT_SECRET: '37c304f8-51aa-419a-a1af-06154e63707a'\n+      GOTRUE_OPERATOR_TOKEN: super-secret-operator-token",
+      "content": "services:\n  auth:\n    image: supabase/auth:v2\n    environment:\n      GOTRUE_JWT_SECRET: '37c304f8-51aa-419a-a1af-06154e63707a'\n      GOTRUE_OPERATOR_TOKEN: super-secret-operator-token\n"
+    }
+  ],
+  "expect": []
+}

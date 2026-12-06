@@ -158,7 +158,7 @@ branch. With `badge: false` and `openIssue: false` the App runs on **Contents: r
 | `SEC-011` | `secrets/high-entropy`           | high         | A random-looking string assigned to a secret-named variable                            |
 | `SBA-001` | `supabase/rls-missing`           | critical     | `create table public.…` with no `enable row level security`                            |
 | `SBA-002` | `supabase/policy-open`           | high         | A policy that `using (true)` can satisfy                                               |
-| `SBA-003` | `supabase/anon-grant`            | high         | `grant insert/update/delete … to anon`                                                 |
+| `SBA-003` | `supabase/anon-grant`            | low          | `grant insert/update/delete … to anon`                                                 |
 | `SBA-004` | `supabase/public-bucket`         | medium       | A storage bucket created with `public = true`                                          |
 | `SBA-005` | `supabase/service-key-client`    | critical     | A service key inside browser code                                                      |
 | `SBA-006` | `supabase/definer-search-path`   | high         | A `security definer` function with no `set search_path`                                |
@@ -292,8 +292,8 @@ milliseconds.
 
 ## Benchmark
 
-`pnpm bench` runs 51 hand-written pull request diffs — 6 secrets, 10 Supabase, 3 dependency, 9 agent,
-5 test-integrity, 3 CI/CD, 2 container, 1 verify, 2 AI and 10 clean cases — and fails when recall
+`pnpm bench` runs 54 hand-written diffs — 6 secrets, 10 Supabase, 3 dependency, 9 agent,
+5 test-integrity, 3 CI/CD, 2 container, 1 verify, 2 AI and 13 clean cases — and fails when recall
 drops below 85%, precision below 90%, or any clean case produces a finding.
 
 ```
@@ -301,14 +301,14 @@ suite       cases  tp   fp   fn   clean
 agent       9      8    0    0    0
 ai          2      2    0    0    0
 cicd        3      3    0    0    0
-clean       10     0    0    0    0
+clean       13     0    0    0    0
 containers  2      2    0    0    0
 deps        3      3    0    0    0
 secrets     6      6    0    0    0
 supabase    10     10   0    0    0
 tests       5      5    0    0    0
 verify      1      1    0    0    0
-all         51     40   0    0    0
+all         54     40   0    0    0
 
 precision 100.0%  recall 100.0%
 ```
@@ -339,6 +339,19 @@ The two that only warn under the default gate are the `agentSensitive` test-inte
 branch that names its author, with `agents.profile: strict`, all ten block — which is why that is the
 setup [docs/MCP.md](docs/MCP.md) and the README describe for agents. [Results](bench/gauntlet/RESULTS.md)
 · [How a task is written](bench/gauntlet/README.md).
+
+## Is it quiet on code nobody wrote for it
+
+A benchmark cannot answer that: its cases were written by the people who wrote the rules. `pnpm quiet`
+clones five real repositories at a pinned commit, scans every tracked file, and prints every finding
+with a verdict a person wrote after reading it — 1105 files, 88 findings, none of them wrong, and the
+two that would stop a pull request are a `security definer` function with no `set search_path` in
+Vercel's own Supabase starter.
+
+The first run reported 157. Reading them changed nine rules — a test fixture's schema, a catalogue's
+read-only policy, the local stack's service-role key, a compose file's default password, an `env(…)`
+reference, a coverage upload — and the probe was re-run. [The full account](docs/False-Positives.md)
+· [Every finding, line by line](bench/quiet/RESULTS.md).
 
 ## Limits
 

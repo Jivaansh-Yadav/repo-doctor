@@ -39,7 +39,7 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | [`SEC-011`](#sec-011) | High-entropy string assigned to a sensitive name | high | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-001`](#sba-001) | Row Level Security is not enabled for a new table | critical | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-002`](#sba-002) | Permissive RLS policy allows every row | high | commit, pr, scheduled, manual, local | fast | 1 |
-| [`SBA-003`](#sba-003) | Anonymous role can write to a table | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`SBA-003`](#sba-003) | Anonymous role can write to a table | low | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-004`](#sba-004) | Storage bucket created as public | medium | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-005`](#sba-005) | Service-role key referenced in client code | critical | commit, pr, scheduled, manual, local | fast | 1 |
 | [`SBA-006`](#sba-006) | Security-definer function without a pinned search_path | high | commit, pr, scheduled, manual, local | fast | 1 |
@@ -483,14 +483,14 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 - **Severity:** high · **confidence:** high
 - **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
 
-**Fix:** Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`.
+**Fix:** Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`, or narrow it to the rows that are public if the table is a catalogue and no one may change it.
 
 <a id="sba-003"></a>
 
 ### SBA-003 · Anonymous role can write to a table
 
 - **Id:** `SBA-003` · **alias:** `supabase/anon-grant` (accepted for one release in output and config)
-- **Severity:** high · **confidence:** high
+- **Severity:** low · **confidence:** high
 - **Passes:** commit, pr, scheduled, manual, local · **scope:** changed-files · **cost:** fast · **tier:** 1
 
 **Fix:** Grant only SELECT to anon and send writes through an authenticated role.

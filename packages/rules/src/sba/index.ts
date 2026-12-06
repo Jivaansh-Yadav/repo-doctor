@@ -20,7 +20,7 @@ function publicTables(ctx: RuleContext): string[] {
 }
 
 interface Meta {
-  severity: "critical" | "high" | "medium";
+  severity: "critical" | "high" | "medium" | "low";
   title: string;
   why: (hit: SbaHit) => string;
   fixHint: (hit: SbaHit) => string;
@@ -98,17 +98,23 @@ export const SBA_RULES: readonly Rule[] = [
     title: "Permissive RLS policy allows every row",
     why: (hit) =>
       `The policy on \`${hit.table?.display ?? "this table"}\` uses \`using (true)\` or ` +
-      "`with check (true)`, which removes the row filter for the role it applies to.",
-    fixHint: () =>
-      "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`.",
+      "`with check (true)`, so the row filter is gone for the role it applies to. A policy that can " +
+      "write lets any caller change or delete rows they do not own; a read-only one shows every row " +
+      "of a table whose columns say the rows belong to someone (`user_id`, `owner_id`, `account_id`).",
+    fixHint: (hit) =>
+      `Scope the policy to the owner instead, for example \`using (auth.uid() = user_id)\`, or narrow ` +
+      "it to the rows that are public if " +
+      `${hit.table?.display ?? "the table"} is a catalogue and no one may change it.`,
     skipPublic: true,
   }),
   sbaRule("SBA-003", "anon-grant", "supabase/anon-grant", {
-    severity: "high",
+    severity: "low",
     title: "Anonymous role can write to a table",
     why: () =>
-      "`grant ... to anon` with INSERT, UPDATE or DELETE lets unauthenticated requests modify rows, " +
-      "whatever the RLS policies say.",
+      "`grant ... to anon` gives unauthenticated requests INSERT, UPDATE or DELETE on the table, so " +
+      "Row Level Security is the only thing left deciding which rows they may touch. That is not a " +
+      "hole on its own — SBA-001 reports a table with RLS off and SBA-002 reports a policy that " +
+      "opens every row — but it is the privilege that makes both of them reachable.",
     fixHint: () => "Grant only SELECT to anon and send writes through an authenticated role.",
   }),
   sbaRule("SBA-004", "public-bucket", "supabase/public-bucket", {

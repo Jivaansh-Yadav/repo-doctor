@@ -22,8 +22,9 @@ pnpm check        # the same five steps CI runs
 | `pnpm test:coverage`           | Vitest with coverage                                                                |
 | `pnpm test:ci`                 | Vitest, plus a JUnit report at `reports/junit.xml`                                  |
 | `pnpm test:results`            | that report as a summary, annotations and a `test results` check run                |
-| `pnpm bench`                   | the 46-case benchmark, rewrites `bench/RESULTS.md`                                  |
+| `pnpm bench`                   | the 54-case benchmark, rewrites `bench/RESULTS.md`                                  |
 | `pnpm gauntlet`                | ten agent tasks, both patches, both gate configs; `--write` rewrites its results    |
+| `pnpm quiet`                   | the false-positive probe on five real repositories; needs network, so not in `pnpm check` |
 | `pnpm rules:docs`              | regenerates `docs/Rules.md` from the registry                                       |
 | `pnpm rules:check`             | fails when `docs/Rules.md` is stale (part of `pnpm check`)                          |
 | `pnpm self:review`             | runs the `pr` pass over `main...HEAD` with the working-tree config, no push         |
