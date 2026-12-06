@@ -1,0 +1,17 @@
+{
+  "name": "clean-test-fixtures",
+  "suite": "clean",
+  "files": [
+    {
+      "path": "packages/db/test/supabase/migrations/0001_fixture.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+create table public.accounts (id uuid primary key, plan text);\n+create table public.invoices (id uuid primary key, account_id uuid references public.accounts (id));\n+create policy \"anyone\" on public.accounts for all using (true);\n+create view public.account_plans as select id, plan from public.accounts;"
+    },
+    {
+      "path": "packages/db/infra/docker-compose.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+services:\n+  db:\n+    image: postgres:16\n+    environment:\n+      POSTGRES_PASSWORD: postgres"
+    }
+  ],
+  "expect": []
+}

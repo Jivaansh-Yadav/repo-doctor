@@ -1,0 +1,12 @@
+{
+  "name": "a coverage upload is allowed to fail",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "status": "modified",
+      "patch": "@@ -1,6 +1,10 @@\n jobs:\n   test:\n     runs-on: ubuntu-latest\n     steps:\n       - uses: actions/checkout@v4\n+      - name: Upload coverage\n+        uses: coverallsapp/github-action@v2\n+        with:\n+          fail-on-error: false\n+        continue-on-error: true\n       - run: pnpm test"
+    }
+  ],
+  "expect": []
+}

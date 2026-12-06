@@ -1,0 +1,16 @@
+{
+  "name": "edge function deployed with verify_jwt disabled",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/config.toml",
+      "patch": "@@ -10,4 +10,7 @@\n [functions.hello]\n verify_jwt = true\n \n+[functions.stripe-webhook]\n+verify_jwt = false\n+\n [functions.image-resize]"
+    }
+  ],
+  "expect": [
+    {
+      "file": "supabase/config.toml",
+      "line": 14
+    }
+  ]
+}

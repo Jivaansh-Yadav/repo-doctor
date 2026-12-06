@@ -1,0 +1,154 @@
+{
+  "sindresorhus/slugify|CIC-002|.github/workflows/main.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; GitHub's default token is read-only for new repositories, so this is hardening, not a break"
+  },
+  "sindresorhus/slugify|CIC-008|.github/workflows/main.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "expressjs/express|CIC-008|.github/workflows/ci.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "expressjs/express|CIC-008|.github/workflows/codeql.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "expressjs/express|CIC-008|.github/workflows/legacy.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "expressjs/express|CIC-008|.github/workflows/npm-publish.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "expressjs/express|CIC-008|.github/workflows/scorecard.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours before GitHub kills a hung job"
+  },
+  "vercel/nextjs-subscription-payments|SBA-006|schema.sql": {
+    "verdict": "real",
+    "note": "`handle_new_user()` is `security definer` with no `set search_path` — the escalation SBA-006 describes, in the starter most AI apps were built from, present in both the schema dump and the migration"
+  },
+  "vercel/nextjs-subscription-payments|SBA-006|supabase/migrations/20230530034630_init.sql": {
+    "verdict": "real",
+    "note": "`handle_new_user()` is `security definer` with no `set search_path` — the escalation SBA-006 describes, in the starter most AI apps were built from, present in both the schema dump and the migration"
+  },
+  "supabase/supabase-js|SBA-007|packages/core/supabase-js/supabase/config.toml": {
+    "verdict": "context",
+    "note": "the E2E functions (`hello`, `echo`, `status`, `cors-*`) are called without a JWT on purpose; the same file is what `supabase functions deploy` reads, so the tool cannot tell a test function from a product one"
+  },
+  "supabase/supabase-js|SBA-002|packages/core/supabase-js/supabase/migrations/20250422000000_create_todos_table.sql": {
+    "verdict": "context",
+    "note": "the E2E `todos` table is deliberately readable, writable and deletable by anon so the tests have something to call"
+  },
+  "supabase/supabase-js|CIC-002|.github/workflows/ci-supabase-js.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; read-only defaults make this a note"
+  },
+  "supabase/supabase-js|CIC-006|.github/workflows/ci.yml": {
+    "verdict": "real",
+    "note": "`secrets: inherit` hands every secret to the called workflow"
+  },
+  "supabase/supabase-js|CIC-002|.github/workflows/integration-tests.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; read-only defaults make this a note"
+  },
+  "supabase/supabase-js|CIC-002|.github/workflows/preview-release.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; read-only defaults make this a note"
+  },
+  "supabase/supabase-js|CIC-006|.github/workflows/preview-release.yml": {
+    "verdict": "real",
+    "note": "`secrets: inherit` hands every secret to the called workflow"
+  },
+  "supabase/supabase-js|CIC-002|.github/workflows/publish.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; read-only defaults make this a note"
+  },
+  "supabase/supabase-js|CIC-006|.github/workflows/publish.yml": {
+    "verdict": "real",
+    "note": "`secrets: inherit` hands every secret to the called workflow"
+  },
+  "supabase/supabase-js|CIC-009|.github/workflows/revert-commit.yml": {
+    "verdict": "real",
+    "note": "the checkout keeps its token in `.git/config` for later steps"
+  },
+  "supabase/supabase-js|CIC-002|.github/workflows/slack-notify.yml": {
+    "verdict": "real",
+    "note": "no `permissions:` block; read-only defaults make this a note"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/block-merge.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/ci-core.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/ci-supabase-js.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/ci.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/deprecate-version.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/docs.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/dogfood.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/fix-lockfile.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/integration-tests.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/label-issues.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/preview-release.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/publish.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/revert-commit.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/slack-notify.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/stale.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/sync-compliance.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|CIC-008|.github/workflows/validate-capabilities.yml": {
+    "verdict": "real",
+    "note": "no `timeout-minutes`; the default is six hours"
+  },
+  "supabase/supabase-js|SBA-003|packages/core/supabase-js/supabase/migrations/20260812000000_grant_data_api_privileges.sql": {
+    "verdict": "context",
+    "note": "the fixture grants the Data API roles `ALL` on the test schema, which the CLI now requires; there is no production table here"
+  }
+}

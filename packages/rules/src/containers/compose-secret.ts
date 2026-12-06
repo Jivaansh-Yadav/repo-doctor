@@ -8,12 +8,18 @@
  */
 
 import type { DraftFinding, Rule } from "@repo-doctor/core";
+import { isLocalInfrastructure } from "../files.js";
 import { composeFilesToScan } from "./container-files.js";
 
 const SECRET_NAME =
   /(SECRET|TOKEN|PASSWORD|PASSWD|API[_-]?KEY|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|CREDENTIAL|CLIENT[_-]?SECRET)/i;
+/**
+ * A value that is not a credential: a placeholder, or a reference to the shell or `.env`.
+ */
 const PLACEHOLDER =
   /^(changeme|change_me|change-me|your[-_]|example|placeholder|dummy|test|xxx+|<.*>|\$\{.*\}|\$[A-Za-z_])/i;
+/** The documented default of an image (`POSTGRES_PASSWORD: postgres`), which is a word, not a key. */
+const IMAGE_DEFAULT = /^(postgres|postgresql|mysql|mongo|redis|minioadmin|guest|password|root|admin)$/i;
 
 export const composeSecret: Rule = {
   id: "DOC-008",
@@ -35,11 +41,14 @@ export const composeSecret: Rule = {
     const findings: DraftFinding[] = [];
 
     for (const file of await composeFilesToScan(ctx)) {
+      // `infra/docker-compose.yml` starts a database on localhost for the tests; `deploy/` ships,
+      // and is scanned.
+      if (isLocalInfrastructure(file.path)) continue;
       for (const service of file.services) {
         for (const entry of service.environment) {
           if (!SECRET_NAME.test(entry.key)) continue;
           const value = entry.value.trim().replace(/^["']|["']$/g, "");
-          if (value === "" || PLACEHOLDER.test(value)) continue;
+          if (value === "" || PLACEHOLDER.test(value) || IMAGE_DEFAULT.test(value)) continue;
           if (/\$\{?[A-Za-z_]/.test(value)) continue; // a reference to the shell or `.env`
           if (!file.added.has(entry.line)) continue;
 

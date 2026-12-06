@@ -23,6 +23,7 @@ export * from "./view.js";
 export * from "./view-memory.js";
 export * from "./score.js";
 export * from "./render.js";
+export * from "./autofix.js";
 export * from "./sarif.js";
 export * from "./health.js";
 export * from "./junit.js";

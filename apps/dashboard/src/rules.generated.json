@@ -24,7 +24,7 @@
     {
       "id": "supabase",
       "label": "Supabase and database",
-      "rules": 5
+      "rules": 9
     },
     {
       "id": "dependencies",
@@ -404,14 +404,14 @@
       "confidence": "high",
       "tier": 1,
       "catches": "Permissive RLS policy allows every row",
-      "fix": "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`."
+      "fix": "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`, or narrow it to the rows that are public if the table is a catalogue and no one may change it."
     },
     {
       "id": "SBA-003",
       "slug": "supabase/anon-grant",
       "title": "Anonymous role can write to a table",
       "category": "supabase",
-      "severity": "high",
+      "severity": "low",
       "confidence": "high",
       "tier": 1,
       "catches": "Anonymous role can write to a table",
@@ -438,6 +438,50 @@
       "tier": 1,
       "catches": "Service-role key referenced in client code",
       "fix": "Move the query into a server route or a server action and read the key from the server environment."
+    },
+    {
+      "id": "SBA-006",
+      "slug": "supabase/definer-search-path",
+      "title": "Security-definer function without a pinned search_path",
+      "category": "supabase",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 1,
+      "catches": "Security-definer function without a pinned search_path",
+      "fix": "Add `set search_path = ''` (and schema-qualify the body) or `set search_path = public, pg_temp` to the function definition."
+    },
+    {
+      "id": "SBA-007",
+      "slug": "supabase/edge-jwt-off",
+      "title": "Edge function deployed without JWT verification",
+      "category": "supabase",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 1,
+      "catches": "Edge function deployed without JWT verification",
+      "fix": "Remove the key, or check the token inside the function before touching the database."
+    },
+    {
+      "id": "SBA-008",
+      "slug": "supabase/view-rls-bypass",
+      "title": "View bypasses the RLS policies of the table it reads",
+      "category": "supabase",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 1,
+      "catches": "View bypasses the RLS policies of the table it reads",
+      "fix": "Add `with (security_invoker = true)` to the view so the caller's policies apply."
+    },
+    {
+      "id": "SBA-009",
+      "slug": "supabase/rls-disabled",
+      "title": "Row Level Security switched off on an existing table",
+      "category": "supabase",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 1,
+      "catches": "Row Level Security switched off on an existing table",
+      "fix": "Do not drop RLS to make a query work; fix the policy. If a service needs full access, use the service-role key on the server."
     },
     {
       "id": "SEC-001",

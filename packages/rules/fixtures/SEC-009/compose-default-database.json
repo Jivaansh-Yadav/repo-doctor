@@ -1,0 +1,12 @@
+{
+  "name": "the compose default database is a word, not a password",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "docker-compose.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+services:\n+  rest:\n+    image: postgrest/postgrest:v12\n+    environment:\n+      PGRST_DB_URI: postgres://postgres:postgres@db:5432/postgres"
+    }
+  ],
+  "expect": []
+}

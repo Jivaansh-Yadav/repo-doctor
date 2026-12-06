@@ -1,0 +1,12 @@
+{
+  "name": "clean-coverage-upload",
+  "suite": "clean",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,14 @@\n+jobs:\n+  test:\n+    runs-on: ubuntu-latest\n+    timeout-minutes: 15\n+    permissions:\n+      contents: read\n+    steps:\n+      - uses: actions/checkout@v4\n+      - run: pnpm test\n+      - name: Upload coverage\n+        uses: coverallsapp/github-action@v2\n+        with:\n+          fail-on-error: false\n+        continue-on-error: true"
+    }
+  ],
+  "expect": []
+}

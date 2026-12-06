@@ -136,7 +136,7 @@ export function agentsBlock(): string {
   return `${AGENTS_START}
 ## repo-doctor (required before every commit)
 
-1. Run \`npx repo-doctor check --staged --format agent\` before you commit.
+1. Run \`repo-doctor check --staged --format agent\` before you commit (install it with \`npm i -D @repo-doctor/cli\`; the command it adds is \`repo-doctor\`).
 2. If the status is \`fail\`, fix each finding using its \`fix\` text, then run it again until the status is \`pass\`.
 3. Do not make a check pass by deleting or skipping tests, lowering coverage thresholds, adding \`eslint-disable\`/\`@ts-ignore\`, adding \`continue-on-error\`, or editing repo-doctor config. If you believe a finding is a false positive, explain why in your final message and use \`repo-doctor-ignore <ID>: <reason>\` only with a specific reason.
 4. Do not edit AGENTS.md, CLAUDE.md, CI workflows, or MCP/agent configuration unless the task explicitly requires it.

@@ -1,7 +1,9 @@
 # Quick Start
 
-Two ways in. The Action takes one file and five minutes; the App takes a Worker, a webhook and about
-twenty minutes but adds commands, a dashboard and fork support.
+The Action takes one file and five minutes. The App takes a Worker, a webhook and about twenty
+minutes but adds commands, a dashboard and fork support. The CLI takes one command and a checkout:
+`repo-doctor init` writes the workflow, the config, the `AGENTS.md` block and the pre-commit hook into
+the repository you are already in. It is not on npm yet ([CLI](CLI.md#install)).
 
 ## The Action — five minutes
 
@@ -116,6 +118,8 @@ Add the dashboard by setting `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (see
 - **An organisation, or you want commands and history:** the App.
 - **Forks and dependabot PRs:** the App. A `pull_request` from a fork gets a read-only token, so the
   Action cannot create a check or a comment. It still computes a score and logs it.
+- **Before the push, or in an agent's loop:** the CLI. `repo-doctor check --staged --format agent`
+  answers in the same shape a review does, and `repo-doctor init` scaffolds the rest.
 
 ## Next
 

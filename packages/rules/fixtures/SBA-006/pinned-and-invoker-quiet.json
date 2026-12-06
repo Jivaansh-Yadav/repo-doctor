@@ -1,0 +1,17 @@
+{
+  "name": "pinned search path and invoker functions stay quiet",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "supabase/migrations/0008_admin_fixed.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,7 @@\n+create or replace function public.is_admin(uid uuid)\n+returns boolean\n+language sql\n+security definer\n+set search_path = ''\n+as $$\n+  select exists (select 1 from public.admins where id = uid);\n+$$;"
+    },
+    {
+      "path": "supabase/migrations/0009_helper.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+create function public.total_for(uid uuid)\n+returns bigint\n+language sql\n+as $$\n+  select count(*) from public.orders where user_id = uid;\n+$$;"
+    }
+  ],
+  "expect": []
+}

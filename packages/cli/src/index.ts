@@ -13,6 +13,7 @@ import { checkCommand } from "./commands/check.js";
 import { explainCommand } from "./commands/explain.js";
 import { fixCommand } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
+import { mcpCommand } from "./commands/mcp.js";
 import { rulesCommand } from "./commands/rules.js";
 import { scanCommand } from "./commands/scan.js";
 import { EXIT, processIo, type Io, type RunContext } from "./io.js";
@@ -31,6 +32,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   explain: { summary: "Explain a rule or a finding.", run: explainCommand },
   rules: { summary: "List the rules this build ships.", run: rulesCommand },
   init: { summary: "Write the config, workflow, hook and AGENTS.md block.", run: initCommand },
+  mcp: { summary: "Serve the review over MCP on stdio, for a coding agent.", run: mcpCommand },
 };
 
 function helpText(): string {
@@ -52,6 +54,7 @@ function helpText(): string {
     "  repo-doctor check --diff main --pass pr        # review a branch like a pull request",
     "  repo-doctor scan --fail-on high                # full repository, fail on high or worse",
     "  repo-doctor init --preset strict --baseline    # set a repository up",
+    "  repo-doctor mcp                                # expose the check to an agent over MCP",
   ].join("\n");
 }
 

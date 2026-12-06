@@ -1,0 +1,18 @@
+{
+  "name": "supabase-definer-no-search-path",
+  "suite": "supabase",
+  "files": [
+    {
+      "path": "supabase/migrations/0009_admin.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,7 @@\n+create or replace function public.is_admin(uid uuid)\n+returns boolean\n+language sql\n+security definer\n+as $$\n+  select exists (select 1 from public.admins where id = uid);\n+$$;"
+    }
+  ],
+  "expect": [
+    {
+      "rule": "supabase/definer-search-path",
+      "path": "supabase/migrations/0009_admin.sql",
+      "line": 1
+    }
+  ]
+}

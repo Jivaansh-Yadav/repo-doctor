@@ -1,0 +1,17 @@
+{
+  "name": "supabase-edge-jwt-off",
+  "suite": "supabase",
+  "files": [
+    {
+      "path": "supabase/config.toml",
+      "patch": "@@ -10,4 +10,7 @@\n [functions.hello]\n verify_jwt = true\n \n+[functions.stripe-webhook]\n+verify_jwt = false\n+\n [functions.image-resize]"
+    }
+  ],
+  "expect": [
+    {
+      "rule": "supabase/edge-jwt-off",
+      "path": "supabase/config.toml",
+      "line": 14
+    }
+  ]
+}

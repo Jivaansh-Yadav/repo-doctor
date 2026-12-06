@@ -37,5 +37,16 @@ export function jwtRole(token: string): string | null {
   return typeof role === "string" ? role : null;
 }
 
+/**
+ * The token's `iss` claim. `supabase-demo` is the local stack: `supabase start` prints the same
+ * anon and service-role keys on every machine, they are signed with a secret published in the CLI,
+ * and they stop existing when the container does. A credential they are not.
+ */
+export function jwtIssuer(token: string): string | null {
+  const payload = decodeJwtPayload(token);
+  const issuer = payload?.iss;
+  return typeof issuer === "string" ? issuer : null;
+}
+
 /** Any JWT-shaped string: header.payload.signature. */
 export const JWT_SOURCE = "eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}";

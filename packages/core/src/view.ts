@@ -3,7 +3,25 @@
  * has to guess whether a view can answer a question.
  */
 
-import type { DiffFile, RepoView } from "./types.js";
+import type { AddedLine, DiffFile, RepoView } from "./types.js";
+
+/**
+ * A whole file expressed as a patch: `@@ -0,0 +1,n @@` and every line added.
+ *
+ * A scan hands the engine a file's lines but no patch, because nothing was changed — the file *is*
+ * the change. Rules that read a patch to find line numbers (dependencies, workflow YAML) would then
+ * see nothing, which is how a weekly scan ends up reporting no vulnerable dependencies at all. Only
+ * a contiguous file starting at line 1 is expressed this way: a real diff keeps its own patch.
+ */
+export function wholeFilePatch(additions: readonly AddedLine[]): string | null {
+  if (additions.length === 0) return null;
+  const sorted = [...additions].sort((left, right) => left.line - right.line);
+  if (sorted[0]?.line !== 1) return null;
+  for (const [index, addition] of sorted.entries()) {
+    if (addition.line !== index + 1) return null;
+  }
+  return `@@ -0,0 +1,${sorted.length} @@\n${sorted.map((addition) => "+" + addition.text).join("\n")}`;
+}
 
 /** Every file the view knows, with its patch and added lines, in view order. */
 export async function diffFiles(view: RepoView): Promise<DiffFile[]> {
@@ -12,7 +30,7 @@ export async function diffFiles(view: RepoView): Promise<DiffFile[]> {
   for (const info of await view.files()) {
     const additions = await view.added(info.path);
     const file: DiffFile = { path: info.path, status: info.status, additions };
-    const patch = await view.patch(info.path);
+    const patch = (await view.patch(info.path)) ?? wholeFilePatch(additions);
     if (patch) file.patch = patch;
     files.push(file);
   }

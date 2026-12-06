@@ -127,10 +127,51 @@ describe("supabase: policies, grants, buckets", () => {
     expect(await analyzeSupabase(contextWith([file]))).toEqual([]);
   });
 
+  it("does not flag a read-only policy that shows every row on purpose", async () => {
+    // A price list, a catalogue, a published page: RLS is on, only select is open, and no column
+    // says the rows belong to anyone. Reporting this hands a repository a finding it cannot act on.
+    const file = fileWithLines("supabase/migrations/0005.sql", [
+      "create table products (id uuid primary key, price int);",
+      "alter table products enable row level security;",
+      "create policy public_read on products for select using (true);",
+    ]);
+    expect(await analyzeSupabase(contextWith([file]))).toEqual([]);
+  });
+
+  it("still flags a read-only policy on a table whose rows belong to someone", async () => {
+    const file = fileWithLines("supabase/migrations/0005b.sql", [
+      "create table documents (id uuid primary key, owner_id uuid not null, body text);",
+      "alter table documents enable row level security;",
+      "create policy public_read on documents for select using (true);",
+    ]);
+    const findings = await analyzeSupabase(contextWith([file]));
+    expect(findings.map((finding) => finding.ruleId)).toEqual(["SBA-002"]);
+  });
+
+  it("still flags a policy that opens writes with no `for`", async () => {
+    // No `for` means `all` — the default is the dangerous one.
+    const file = fileWithLines("supabase/migrations/0006.sql", [
+      "create table notes (id uuid primary key);",
+      "alter table notes enable row level security;",
+      'create policy "notes" on notes using (true);',
+    ]);
+    const findings = await analyzeSupabase(contextWith([file]));
+    expect(findings.map((finding) => finding.ruleId)).toEqual(["SBA-002"]);
+  });
+
+  it("says nothing about a schema under a test directory", async () => {
+    // `packages/core/postgrest-js/test/supabase/migrations` is a fixture the suite loads: it has no
+    // RLS anywhere and is correct that way.
+    const file = fileWithLines("packages/db/test/supabase/migrations/0001.sql", [
+      "create table public.orders (id int primary key);",
+    ]);
+    expect(await analyzeSupabase(contextWith([file]))).toEqual([]);
+  });
+
   it("flags writes granted to anon, but not reads", async () => {
     const findings = await analyzeSupabase(contextWith([sqlFile("anon-grant.sql.diff")]));
     expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({ ruleId: "SBA-003", severity: "high", line: 2 });
+    expect(findings[0]).toMatchObject({ ruleId: "SBA-003", severity: "low", line: 2 });
   });
 
   it("flags only the public storage bucket", async () => {

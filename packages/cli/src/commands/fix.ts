@@ -8,7 +8,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isIgnored, type Finding } from "@repo-doctor/core";
+import { applyLineEdits, isIgnored, type Finding } from "@repo-doctor/core";
 import { repoRoot } from "@repo-doctor/node";
 import { hasFlag, parseArgs, stringFlag, type CommandSpec } from "../args.js";
 import { resolveChanges } from "../files.js";
@@ -36,28 +36,10 @@ function matchesRule(finding: Finding, filter: string | undefined): boolean {
 }
 
 /**
- * Applies one file's edits to its text. A line that no longer exists is reported, not guessed at:
- * a fix that lands on the wrong line is worse than a fix that does not land.
+ * Applying an edit is core's job now that the Action needs it too; the name stays for the callers
+ * and tests in this package.
  */
-export function applyEdits(
-  content: string,
-  edits: ReadonlyArray<{ line: number; replacement: string }>,
-): { text: string; applied: typeof edits; skipped: typeof edits } {
-  const lines = content.split("\n");
-  const applied: Array<{ line: number; replacement: string }> = [];
-  const skipped: Array<{ line: number; replacement: string }> = [];
-
-  for (const edit of [...edits].sort((a, b) => b.line - a.line)) {
-    if (!Number.isInteger(edit.line) || edit.line < 1 || edit.line > lines.length) {
-      skipped.push(edit);
-      continue;
-    }
-    lines.splice(edit.line - 1, 1, ...edit.replacement.split("\n"));
-    applied.push(edit);
-  }
-
-  return { text: lines.join("\n"), applied, skipped };
-}
+export { applyLineEdits as applyEdits } from "@repo-doctor/core";
 
 export async function fixCommand(ctx: RunContext, argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv, fixSpec);
@@ -120,7 +102,7 @@ export async function fixCommand(ctx: RunContext, argv: readonly string[]): Prom
       skipped.push(`${file}: could not be read`);
       continue;
     }
-    const outcome = applyEdits(content, edits);
+    const outcome = applyLineEdits(content, edits);
     for (const edit of outcome.applied) {
       const ruleId = edits.find((candidate) => candidate.line === edit.line)?.ruleId ?? "?";
       applied.push({ file, line: edit.line, ruleId, replacement: edit.replacement });

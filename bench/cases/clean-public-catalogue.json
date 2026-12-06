@@ -1,0 +1,12 @@
+{
+  "name": "clean-public-catalogue",
+  "suite": "clean",
+  "files": [
+    {
+      "path": "supabase/migrations/0017_products.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,7 @@\n+create table public.products (id uuid primary key, name text, price_cents int);\n+alter table public.products enable row level security;\n+create policy \"products are readable\" on public.products\n+  for select\n+  using (true);\n+grant select on public.products to anon;\n+grant select on public.products to authenticated;"
+    }
+  ],
+  "expect": []
+}

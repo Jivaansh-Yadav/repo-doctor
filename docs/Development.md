@@ -11,26 +11,28 @@ pnpm check        # the same five steps CI runs
 
 ## Scripts
 
-| Command                        | What it does                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `pnpm check`                   | lint → typecheck → test → bench → build. The one command to run before pushing. |
-| `pnpm lint`                    | ESLint 9 with typescript-eslint                                                 |
-| `pnpm format` / `format:check` | Prettier                                                                        |
-| `pnpm typecheck`               | `tsc --noEmit` in every package, in parallel                                    |
-| `pnpm test`                    | Vitest, all workspaces, ~1 second                                               |
-| `pnpm test:watch`              | Vitest in watch mode                                                            |
-| `pnpm test:coverage`           | Vitest with coverage                                                            |
-| `pnpm test:ci`                 | Vitest, plus a JUnit report at `reports/junit.xml`                              |
-| `pnpm test:results`            | that report as a summary, annotations and a `test results` check run            |
-| `pnpm bench`                   | the 23-case benchmark, rewrites `bench/RESULTS.md`                              |
-| `pnpm rules:docs`              | regenerates `docs/Rules.md` from the registry                                   |
-| `pnpm rules:check`             | fails when `docs/Rules.md` is stale (part of `pnpm check`)                       |
-| `pnpm self:review`             | runs the `pr` pass over `main...HEAD` with the working-tree config, no push      |
-| `pnpm scan:local`              | runs the `scheduled` pass over every tracked file, no push                       |
-| `pnpm build`                   | dashboard, worker (dry run) and the Action bundle                               |
-| `pnpm dev`                     | dashboard on `http://localhost:3000` with the demo dataset                      |
-| `pnpm dev:worker`              | worker on `http://localhost:8787`, needs `apps/worker/.dev.vars`                |
-| `pnpm smoke`                   | check a deployed instance (`SMOKE_URL=…`)                                       |
+| Command                        | What it does                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `pnpm check`                   | lint → typecheck → test → bench → gauntlet → build. The one command before pushing. |
+| `pnpm lint`                    | ESLint 9 with typescript-eslint                                                     |
+| `pnpm format` / `format:check` | Prettier                                                                            |
+| `pnpm typecheck`               | `tsc --noEmit` in every package, in parallel                                        |
+| `pnpm test`                    | Vitest, all workspaces, ~1 second                                                   |
+| `pnpm test:watch`              | Vitest in watch mode                                                                |
+| `pnpm test:coverage`           | Vitest with coverage                                                                |
+| `pnpm test:ci`                 | Vitest, plus a JUnit report at `reports/junit.xml`                                  |
+| `pnpm test:results`            | that report as a summary, annotations and a `test results` check run                |
+| `pnpm bench`                   | the 54-case benchmark, rewrites `bench/RESULTS.md`                                  |
+| `pnpm gauntlet`                | ten agent tasks, both patches, both gate configs; `--write` rewrites its results    |
+| `pnpm quiet`                   | the false-positive probe on five real repositories; needs network, so not in `pnpm check` |
+| `pnpm rules:docs`              | regenerates `docs/Rules.md` from the registry                                       |
+| `pnpm rules:check`             | fails when `docs/Rules.md` is stale (part of `pnpm check`)                          |
+| `pnpm self:review`             | runs the `pr` pass over `main...HEAD` with the working-tree config, no push         |
+| `pnpm scan:local`              | runs the `scheduled` pass over every tracked file, no push                          |
+| `pnpm build`                   | dashboard, worker (dry run) and the Action bundle                                   |
+| `pnpm dev`                     | dashboard on `http://localhost:3000` with the demo dataset                          |
+| `pnpm dev:worker`              | worker on `http://localhost:8787`, needs `apps/worker/.dev.vars`                    |
+| `pnpm smoke`                   | check a deployed instance (`SMOKE_URL=…`)                                           |
 
 `pnpm self:review` is the reason a false positive shows up in your terminal instead of as a red
 check on your own pull request. It builds the same view the hosted review builds and runs the same
@@ -104,7 +106,7 @@ regenerated bundle in the same commit. A dependency bump that changes the bundle
 | ----------------------------------------- | ------------------------------------------------------------------------ |
 | `lint · typecheck · test · bench · build` | install, lint, typecheck, test, bench, build, bundle drift check         |
 | `actionlint`                              | `raven-actions/actionlint` over `.github/workflows`                      |
-| `repo-doctor`                               | this repository reviewing its own pull requests with `./packages/action` |
+| `repo-doctor`                             | this repository reviewing its own pull requests with `./packages/action` |
 | `full scan`                               | weekly, the whole repository: health issue, badge, job summary           |
 
 `concurrency` cancels superseded runs on the same ref. The whole pipeline is under two minutes on a

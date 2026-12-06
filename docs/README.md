@@ -10,9 +10,10 @@ supabase/migrations/0003_orders.sql:1  critical  supabase/rls-missing       Tabl
 package.json:14                        high      deps/osv                    axios@1.6.0 has 1 advisory
 ```
 
-Nothing is computed from the whole repository: only added lines, so a pre-existing problem is never
-re-reported on every pull request. No source code is stored. Nothing reaches a model before the
-secrets in it have been redacted.
+A pull request review and a commit pass read only added lines, so a pre-existing problem is never
+re-reported on every pull request, and no source code is stored. The weekly scheduled scan is the one
+pass that reads the whole repository — that is what makes an audit an audit. Nothing reaches a model
+before the secrets in it have been redacted.
 
 ## Pick how to run it
 
@@ -20,12 +21,14 @@ secrets in it have been redacted.
 | ------------------ | -------------------------------------- | -------------------------------------------------- |
 | Install            | One workflow file in your repository   | Hosted worker + webhook                            |
 | Needs              | Nothing but the default `GITHUB_TOKEN` | GitHub App credentials, a queue, optional database |
-| Slash commands     | —                                      | `/repodoctor rerun`, `explain`, `ignore`             |
+| Slash commands     | —                                      | `/repodoctor rerun`, `explain`, `ignore`           |
 | Dashboard          | —                                      | Yes                                                |
 | Retries, dedupe    | Workflow-level                         | Queue with a dead-letter queue                     |
 | Fork pull requests | Cannot publish (read-only token)       | Works                                              |
 
-Both paths run the same engine from `@repo-doctor/core`, so a finding on one is a finding on the other.
+Both paths run the same engine from `@repo-doctor/core`, so a finding on one is a finding on the
+other. The [CLI](CLI.md) runs that engine locally, and `repo-doctor mcp` hands it to a coding agent as
+a tool over the [Model Context Protocol](MCP.md).
 
 These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/repo-doctor/wiki>.
 
@@ -41,7 +44,14 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 - **[Architecture](Architecture.md)** — modules, request lifecycle, scoring, why `core` has no I/O.
 - **[Deployment](Deployment.md)** — Supabase, Cloudflare Workers, Pages, secrets, rollback.
 - **[Security Model](Security-Model.md)** — the ten properties and how each is enforced.
-- **[Benchmark](Benchmark.md)** — 23 diffs, precision/recall gates, how to add a case.
+- **[Next.js + Supabase](Supabase.md)** — the niche this is built for: RLS across every migration,
+  security-definer functions, views, edge-function auth, and which side of the client boundary.
+- **[Auto-fix pull requests](Auto-Fix.md)** — the five fixes it will apply, the proof it runs first,
+  and the merge it cannot perform.
+- **[MCP server](MCP.md)** — the four tools, how to register them, what a `fail` means.
+- **[Benchmark](Benchmark.md)** — 54 diffs, precision/recall gates, and the ten-task gauntlet.
+- **[False positives](False-Positives.md)** — the probe on five real repositories, and the nine
+  rules reading it changed.
 - **[Development](Development.md)** — scripts, tests, releases, what CI checks.
 - **[Limits and FAQ](Limits-and-FAQ.md)** — what it will not catch, and the questions that follow.
 
@@ -49,14 +59,14 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 
 Everything below is produced by the workflows in `.github/workflows`, not by hand.
 
-| Signal                                                | Where it comes from                                 |
-| ----------------------------------------------------- | --------------------------------------------------- |
-| `248` unit and integration tests                      | `pnpm test` — `CI` workflow                         |
-| `23` benchmark diffs, precision `100%`, recall `100%` | `pnpm bench` — fails below 90% / 85%                |
-| Action bundle reproducible                            | `git diff --exit-code -- packages/action/dist`      |
-| Workflows linted                                      | `actionlint` job                                    |
-| Releases                                              | `release-please` on conventional commits            |
-| repo-doctor reviews repo-doctor                           | `repo-doctor` workflow dogfooding `./packages/action` |
+| Signal                                                | Where it comes from                                   |
+| ----------------------------------------------------- | ----------------------------------------------------- |
+| `248` unit and integration tests                      | `pnpm test` — `CI` workflow                           |
+| `23` benchmark diffs, precision `100%`, recall `100%` | `pnpm bench` — fails below 90% / 85%                  |
+| Action bundle reproducible                            | `git diff --exit-code -- packages/action/dist`        |
+| Workflows linted                                      | `actionlint` job                                      |
+| Releases                                              | `release-please` on conventional commits              |
+| repo-doctor reviews repo-doctor                       | `repo-doctor` workflow dogfooding `./packages/action` |
 
 ## License
 

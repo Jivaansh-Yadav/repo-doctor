@@ -93,33 +93,35 @@ permissions:
 
 ## Inputs
 
-| Input          | Default                     | Meaning                                                                                                                             |
-| -------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `pass`         | `auto`                      | `auto` maps the event (see above). Force `commit`, `pr`, `scheduled` or `manual`.                                                   |
-| `github-token` | `${{ github.token }}`       | Needs `contents: read`, `pull-requests: write`, `checks: write`; `issues: write` and `contents: write` for the scheduled pass.      |
-| `fail-on`      | from `.repo-doctor.yml`     | `critical`, `high` or `never`. Overrides the config file.                                                                           |
-| `ai-review`    | `true`                      | Run the model pass. Ignored when `llm-api-key` is empty.                                                                            |
-| `llm-api-key`  | empty                       | Any OpenAI-compatible chat completions endpoint.                                                                                    |
-| `llm-model`    | `gpt-4o-mini`               | Model name.                                                                                                                         |
-| `llm-base-url` | `https://api.openai.com/v1` | Point it at a gateway, Azure, OpenRouter, a local vLLM.                                                                             |
-| `osv`          | `true`                      | Query OSV for dependency advisories. `false` makes the run fully offline.                                                           |
-| `verify`       | `false`                     | Run the repository's own install, lint, typecheck, test and build. Executes the pull request's code, so it is off unless asked for. |
-| `sarif-file`   | `repo-doctor.sarif`           | Write SARIF 2.1.0 here for code scanning. Empty disables the file.                                                                  |
+| Input          | Default                     | Meaning                                                                                                                                                                   |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pass`         | `auto`                      | `auto` maps the event (see above). Force `commit`, `pr`, `scheduled` or `manual`.                                                                                         |
+| `github-token` | `${{ github.token }}`       | Needs `contents: read`, `pull-requests: write`, `checks: write`; `issues: write` and `contents: write` for the scheduled pass; `contents: write` too when `fix-pr` is on. |
+| `fail-on`      | from `.repo-doctor.yml`     | `critical`, `high` or `never`. Overrides the config file.                                                                                                                 |
+| `ai-review`    | `true`                      | Run the model pass. Ignored when `llm-api-key` is empty.                                                                                                                  |
+| `llm-api-key`  | empty                       | Any OpenAI-compatible chat completions endpoint.                                                                                                                          |
+| `llm-model`    | `gpt-4o-mini`               | Model name.                                                                                                                                                               |
+| `llm-base-url` | `https://api.openai.com/v1` | Point it at a gateway, Azure, OpenRouter, a local vLLM.                                                                                                                   |
+| `osv`          | `true`                      | Query OSV for dependency advisories. `false` makes the run fully offline.                                                                                                 |
+| `verify`       | `false`                     | Run the repository's own install, lint, typecheck, test and build. Executes the pull request's code, so it is off unless asked for.                                       |
+| `sarif-file`   | `repo-doctor.sarif`         | Write SARIF 2.1.0 here for code scanning. Empty disables the file.                                                                                                        |
+| `fix-pr`       | `false`                     | Open a pull request with the mechanical fixes the scan can prove. Never merged; see [Auto-fix](Auto-Fix.md).                                                              |
 
 An input value that is not understood — `fail-on: severe`, `osv: no` — is never silently ignored: the
 workflow gets a warning annotation and the check summary says which value was used instead.
 
 ## Outputs
 
-| Output         | Example                                 | Use                                                      |
-| -------------- | --------------------------------------- | -------------------------------------------------------- |
-| `score`        | `75`                                    | Gate a later step, or publish it as a badge.             |
-| `conclusion`   | `failure`                               | `success` / `neutral` / `failure`, same as the check.    |
-| `findings`     | `1`                                     | Count of findings.                                       |
-| `pass`         | `commit`                                | Which pass ran: `commit`, `pr`, `scheduled` or `manual`. |
-| `sarif`        | `repo-doctor.sarif`                       | Absolute path of the SARIF file, empty when disabled.    |
-| `health-issue` | `12`                                    | Number of the health report issue. Scheduled pass only.  |
-| `badge`        | `https://raw.githubusercontent.com/...` | Raw URL of the badge JSON. Scheduled pass only.          |
+| Output         | Example                                 | Use                                                         |
+| -------------- | --------------------------------------- | ----------------------------------------------------------- |
+| `score`        | `75`                                    | Gate a later step, or publish it as a badge.                |
+| `conclusion`   | `failure`                               | `success` / `neutral` / `failure`, same as the check.       |
+| `findings`     | `1`                                     | Count of findings.                                          |
+| `pass`         | `commit`                                | Which pass ran: `commit`, `pr`, `scheduled` or `manual`.    |
+| `sarif`        | `repo-doctor.sarif`                     | Absolute path of the SARIF file, empty when disabled.       |
+| `health-issue` | `12`                                    | Number of the health report issue. Scheduled pass only.     |
+| `badge`        | `https://raw.githubusercontent.com/...` | Raw URL of the badge JSON. Scheduled pass only.             |
+| `fix-pr`       | `https://github.com/OWNER/REPO/pull/12` | URL of the fix pull request. Empty when nothing was proven. |
 
 ```yaml
 - id: doctor

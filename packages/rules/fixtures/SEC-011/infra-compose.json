@@ -1,0 +1,12 @@
+{
+  "name": "a guessed secret in the test stack's compose file",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "packages/core/auth-js/infra/docker-compose.yml",
+      "status": "modified",
+      "patch": "@@ -1,2 +1,3 @@\n services:\n   auth:\n+      GOTRUE_EXTERNAL_GOOGLE_SECRET: Sm3s8RE85rDcS36iMy8YjrpC"
+    }
+  ],
+  "expect": []
+}

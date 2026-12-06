@@ -148,7 +148,7 @@ importers:
         version: 5.9.3
 
   packages/cli:
-    dependencies:
+    devDependencies:
       '@repo-doctor/core':
         specifier: workspace:*
         version: link:../core
@@ -158,7 +158,6 @@ importers:
       '@repo-doctor/rules':
         specifier: workspace:*
         version: link:../rules
-    devDependencies:
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.7

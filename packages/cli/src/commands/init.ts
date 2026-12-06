@@ -81,6 +81,34 @@ async function writeFileStep(
   }
 }
 
+/** `owner/repo` from a remote URL, in any of the shapes git accepts. `null` when it is not one. */
+export function repositorySlug(remote: string | null): string | null {
+  if (remote === null) return null;
+  const parts = remote
+    .trim()
+    .replace(/\.git$/, "")
+    .split(/[/:]/)
+    .filter((part) => part.length > 0);
+  if (parts.length < 2) return null;
+  return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
+}
+
+/** The README line for the badge the scheduled pass publishes. Same file the Action reports. */
+export function badgeMarkdown(slug: string): string {
+  return (
+    "![repo-doctor](https://img.shields.io/endpoint?url=" +
+    `https://raw.githubusercontent.com/${slug}/repo-doctor-data/repo-doctor-badge.json)`
+  );
+}
+
+function gitRemote(root: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile("git", ["remote", "get-url", "origin"], { cwd: root }, (error, stdout) => {
+      resolve(error ? null : stdout.trim());
+    });
+  });
+}
+
 async function setHooksPath(root: string): Promise<StepResult> {
   return new Promise((resolve) => {
     execFile("git", ["config", "core.hooksPath", ".githooks"], { cwd: root }, (error) => {
@@ -220,6 +248,18 @@ export async function initCommand(ctx: RunContext, argv: readonly string[]): Pro
     ctx.io.out(`${step.status.padEnd(9)} ${step.path}${detail}`);
   }
   for (const note of notes) ctx.io.out(`note      ${note}`);
+
+  const slug = repositorySlug(await gitRemote(root));
+  if (slug !== null && !hasFlag(parsed, "no-workflow")) {
+    ctx.io.out(`badge     ${badgeMarkdown(slug)}`);
+    ctx.io.out("          add that line to your README; it fills in after the first scheduled run.");
+  }
+  if (steps.some((step) => step.path === HOOK_PATH && step.status !== "skipped" && step.status !== "failed")) {
+    ctx.io.out(
+      "note      the hook stays quiet until `repo-doctor` resolves here: `npm i -D @repo-doctor/cli`." +
+        " It never downloads on commit.",
+    );
+  }
   ctx.io.out(
     `repo-doctor: init finished. Next: commit these files, then run \`repo-doctor check --staged --format agent\` before your next change.`,
   );

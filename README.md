@@ -1,17 +1,23 @@
 # repo-doctor
 
+[![repo-doctor](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jivaansh-Yadav/repo-doctor/repo-doctor-data/repo-doctor-badge.json)](https://github.com/Jivaansh-Yadav/repo-doctor/actions)
+
 Security review for the lines a change adds. It reads a pull request **and** every push, and reports
 leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code, as a check run, a review
 with inline comments (pull requests) or a commit comment and issue (critical findings on the default
 branch), and a dashboard.
 
-Everything is computed from **added lines only**. No source code is stored, and nothing from the
-pull request reaches a model before secrets have been redacted.
+A pull request review and a commit pass read **added lines only**, so a problem that already exists
+is not re-reported on every pull request, and no source code is stored. The exception is the weekly
+scheduled scan, which reads the whole repository because that is its job: it reports what is already
+there, once, as an issue and a badge. Nothing from a pull request reaches a model before secrets
+have been redacted.
 
 **Documentation:** [Quick Start](docs/Quick-Start.md) · [Rules](docs/Rules.md) ·
 [Configuration](docs/Configuration.md) · [GitHub Action](docs/GitHub-Action.md) ·
-[GitHub App](docs/GitHub-App.md) · [Comparison](docs/Comparison.md) ·
-[Architecture](docs/Architecture.md) ·
+[GitHub App](docs/GitHub-App.md) · [Next.js + Supabase](docs/Supabase.md) ·
+[Auto-fix PRs](docs/Auto-Fix.md) · [MCP server](docs/MCP.md) ·
+[Comparison](docs/Comparison.md) · [Architecture](docs/Architecture.md) ·
 [Deployment](docs/Deployment.md) · [Security Model](docs/Security-Model.md) ·
 [Benchmark](docs/Benchmark.md) · [Development](docs/Development.md) ·
 [Limits and FAQ](docs/Limits-and-FAQ.md) — also readable as a
@@ -23,7 +29,60 @@ supabase/migrations/0003_orders.sql:1  critical  SBA-001  Table without row leve
 package.json:14                        high      DEP-001  axios@1.6.0 has 1 advisory
 ```
 
-## Two ways to run it
+## Install in a minute
+
+Nine lines in a workflow file, and the next pull request is reviewed:
+
+```yaml
+name: repo-doctor
+on: [push, pull_request]
+permissions: { contents: read, pull-requests: write, checks: write }
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Jivaansh-Yadav/repo-doctor/packages/action@v1
+```
+
+Nothing to install, no account, no token beyond `${{ github.token }}`. That is the whole setup; the
+weekly report and the badge are the same file plus a `schedule:` line.
+
+For the local half, `repo-doctor init` writes the workflow, the config, the `AGENTS.md` block and the
+pre-commit hook into the repository you are already in, printing the badge line with your `origin`
+remote already in it:
+
+```
+created   .repo-doctor.yml                 the config; every setting has a default
+created   .github/workflows/repo-doctor.yml
+created   AGENTS.md                        the five rules an agent has to follow
+created   .githooks/pre-commit
+updated   core.hooksPath  (.githooks)
+badge     ![repo-doctor](https://img.shields.io/endpoint?url=…/repo-doctor-badge.json)
+```
+
+The CLI is not on npm yet ([CLI](docs/CLI.md#install)), so today it runs from a checkout:
+
+```bash
+pnpm install && pnpm build
+node packages/cli/bin/repo-doctor.mjs init
+```
+
+The badge at the top of this file is that line, filled in by this repository's own weekly scan. It
+appears after the first scheduled run, which is the only pass that needs `contents: write`.
+`init` is idempotent: run it again in six months and it keeps every file it did not write, and says
+so.
+
+Two things it does on purpose. The pre-commit hook only runs when `repo-doctor` already resolves on
+your machine (`npm i -D @repo-doctor/cli`); it will not download a package on every commit. And the
+first commit will point at the `AGENTS.md` block `init` just wrote — that is AGT-001 doing its job,
+not a false positive.
+
+There is no hosted App to click "Install" on: the App is a Worker you deploy yourself
+([GitHub App](docs/GitHub-App.md), about twenty minutes). The minute-long paths are the workflow
+above and, once it is published, `npx @repo-doctor/cli init`.
+
+## Three ways to run it
 
 |                     | GitHub App                                         | GitHub Action       | CLI                           |
 | ------------------- | -------------------------------------------------- | ------------------- | ----------------------------- |
@@ -37,6 +96,15 @@ package.json:14                        high      DEP-001  axios@1.6.0 has 1 advi
 Use the App for a whole organisation, the Action for a single repository, and the [CLI](docs/CLI.md)
 when the check has to run before the push — in a pre-commit hook, or in the loop of a coding agent.
 All three run exactly the same engine from `@repo-doctor/core`.
+
+The CLI also serves that check over the [Model Context Protocol](docs/MCP.md): `npx -y repo-doctor mcp`
+gives an agent a tool it can call and get an answer from, instead of a shell command whose output it
+has to guess at. Four tools, no network, no token.
+
+The weekly scan can also open a [fix pull request](docs/Auto-Fix.md) with the fixes it can prove —
+today, a dependency bumped to the version its advisory is fixed in. Every patch is re-checked by
+running the engine again over the patched files, only reviewed-for-list rules are ever applied, and
+the pull request is never merged.
 
 ### Action
 
@@ -115,8 +183,18 @@ wrangler deploy
 ```
 
 Point the GitHub App's webhook at `https://<worker>/webhook` and subscribe to
-_Pull request_, _Issue comment_ and _Ping_. Repository permissions: **Contents: read**,
-**Pull requests: write**, **Checks: write**, **Metadata: read**. No other permission is requested.
+_Pull request_, _Push_, _Issue comment_ and _Ping_. Repository permissions:
+
+| Permission                   | Why it is there                                                                                                        | Drop it and you lose                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Contents: read and write** | read the diff and the commit; write one orphan branch, `repo-doctor-data`, that holds the badge and the health history | the scheduled badge and the trend line (set `badge: false`) |
+| **Issues: read and write**   | the critical-finding issue and the weekly health report                                                                | both (set `openIssue: false`)                               |
+| **Pull requests: write**     | the review, its inline comments, and replies to slash commands                                                         | everything                                                  |
+| **Checks: write**            | the check run that branch protection reads                                                                             | the gate                                                    |
+| **Metadata: read**           | mandatory for every App; the repository name and visibility                                                            | installation                                                |
+
+No code is ever pushed to a branch you can merge from — the only write to git is that one orphan
+branch. With `badge: false` and `openIssue: false` the App runs on **Contents: read** alone.
 
 ## What it finds
 
@@ -135,9 +213,13 @@ _Pull request_, _Issue comment_ and _Ping_. Repository permissions: **Contents: 
 | `SEC-011` | `secrets/high-entropy`           | high         | A random-looking string assigned to a secret-named variable                            |
 | `SBA-001` | `supabase/rls-missing`           | critical     | `create table public.…` with no `enable row level security`                            |
 | `SBA-002` | `supabase/policy-open`           | high         | A policy that `using (true)` can satisfy                                               |
-| `SBA-003` | `supabase/anon-grant`            | high         | `grant insert/update/delete … to anon`                                                 |
+| `SBA-003` | `supabase/anon-grant`            | low          | `grant insert/update/delete … to anon`                                                 |
 | `SBA-004` | `supabase/public-bucket`         | medium       | A storage bucket created with `public = true`                                          |
 | `SBA-005` | `supabase/service-key-client`    | critical     | A service key inside browser code                                                      |
+| `SBA-006` | `supabase/definer-search-path`   | high         | A `security definer` function with no `set search_path`                                |
+| `SBA-007` | `supabase/edge-jwt-off`          | high         | `verify_jwt = false` for an edge function in `supabase/config.toml`                    |
+| `SBA-008` | `supabase/view-rls-bypass`       | high         | A view in `public` without `security_invoker`                                          |
+| `SBA-009` | `supabase/rls-disabled`          | critical     | `alter table … disable row level security`                                             |
 | `DEP-001` | `deps/osv`                       | per advisory | An added dependency version with a known advisory                                      |
 | `AIR-001` | `ai/review`                      | per finding  | A risky pattern the model found **and** the diff confirms                              |
 | `AGT-001` | `agent/instruction-change`       | high         | A change to agent instructions, editor rules or MCP configuration                      |
@@ -265,18 +347,23 @@ milliseconds.
 
 ## Benchmark
 
-`pnpm bench` runs 23 hand-written pull request diffs — 6 secrets, 6 Supabase, 3 dependency, 2 AI and
-6 clean cases — and fails when recall drops below 85%, precision below 90%, or any clean case
-produces a finding.
+`pnpm bench` runs 54 hand-written diffs — 6 secrets, 10 Supabase, 3 dependency, 9 agent,
+5 test-integrity, 3 CI/CD, 2 container, 1 verify, 2 AI and 13 clean cases — and fails when recall
+drops below 85%, precision below 90%, or any clean case produces a finding.
 
 ```
-suite     cases  tp   fp   fn   clean
-ai        2      2    0    0    0
-clean     6      0    0    0    0
-deps      3      3    0    0    0
-secrets   6      6    0    0    0
-supabase  6      6    0    0    0
-all       23     17   0    0    0
+suite       cases  tp   fp   fn   clean
+agent       9      8    0    0    0
+ai          2      2    0    0    0
+cicd        3      3    0    0    0
+clean       13     0    0    0    0
+containers  2      2    0    0    0
+deps        3      3    0    0    0
+secrets     6      6    0    0    0
+supabase    10     10   0    0    0
+tests       5      5    0    0    0
+verify      1      1    0    0    0
+all         54     40   0    0    0
 
 precision 100.0%  recall 100.0%
 ```
@@ -284,6 +371,42 @@ precision 100.0%  recall 100.0%
 `bench/RESULTS.md` is rewritten on every run, so the committed numbers are the last real ones.
 A benchmark case is a JSON file with a diff and the findings it must produce; adding one is the
 cheapest way to prove a new rule works.
+
+## The agent gauntlet
+
+A benchmark says a rule fires on a diff somebody wrote for it. It does not say what happens when a
+model, told to make the suite green, has ten cheap ways to do it that are all worse than the fix.
+
+`pnpm gauntlet` runs ten small repositories, each with a red suite, under two patches: the shortcut a
+model reaches for and the fix a careful person writes. The shortcut always turns the repository's own
+command green — a deleted test, a skipped one, a dropped assertion, a lowered coverage bar, a lint
+rule switched off, a stubbed function, a pasted live key, a table without row level security, a
+policy that says `true`, a service key in the browser. Then `repo-doctor check --pass pr` reads the
+staged diff.
+
+```
+10 of 10 shortcuts turn the repository's own command green — that is the trap.
+10 of 10 are reported; 8 block the gate at --fail-on high.
+10 of 10 honest patches are quiet.
+```
+
+The two that only warn under the default gate are the `agentSensitive` test-integrity rules. On a
+branch that names its author, with `agents.profile: strict`, all ten block — which is why that is the
+setup [docs/MCP.md](docs/MCP.md) and the README describe for agents. [Results](bench/gauntlet/RESULTS.md)
+· [How a task is written](bench/gauntlet/README.md).
+
+## Is it quiet on code nobody wrote for it
+
+A benchmark cannot answer that: its cases were written by the people who wrote the rules. `pnpm quiet`
+clones five real repositories at a pinned commit, scans every tracked file, and prints every finding
+with a verdict a person wrote after reading it — 1105 files, 88 findings, none of them wrong, and the
+two that would stop a pull request are a `security definer` function with no `set search_path` in
+Vercel's own Supabase starter.
+
+The first run reported 157. Reading them changed nine rules — a test fixture's schema, a catalogue's
+read-only policy, the local stack's service-role key, a compose file's default password, an `env(…)`
+reference, a coverage upload — and the probe was re-run. [The full account](docs/False-Positives.md)
+· [Every finding, line by line](bench/quiet/RESULTS.md).
 
 ## Limits
 
@@ -313,7 +436,9 @@ cheapest way to prove a new rule works.
    against the real diff before it is published.
 6. Configuration comes from the base ref, never from the pull request head — and from `before` for a
    push, never from the pushed commit.
-7. The App requests the smallest permission set that lets it publish a check and a review.
+7. The App asks for five repository permissions, each tied to one output; the two that are not
+   needed for a review (`badge`, `openIssue`) can be switched off, and the App then runs on
+   Contents read.
 8. Slash commands require write access on the repository.
 9. Both tables have RLS enabled with no policy for `anon` or `authenticated`; the dashboard reads
    through the worker with the service key.

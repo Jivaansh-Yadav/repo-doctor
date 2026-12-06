@@ -7,7 +7,7 @@
  */
 
 import { looksLikePlaceholder, type Severity } from "@repo-doctor/core";
-import { jwtRole, JWT_SOURCE } from "@repo-doctor/core";
+import { jwtIssuer, jwtRole, JWT_SOURCE } from "@repo-doctor/core";
 
 export interface SecretPattern {
   id: string;
@@ -29,6 +29,40 @@ const JWT_ASSIGNMENT = new RegExp(
   `(?:secret|token|api[_-]?key|password|passwd|pwd|credential|auth)[A-Za-z0-9_]*["']?\\s*[:=]\\s*["'\`](${JWT_SOURCE})["'\`]`,
   "gdi",
 );
+
+/**
+ * The database a developer starts with `docker compose up`. `postgres://postgres:postgres@db` is the
+ * documented default of the official image and the hostname the compose service answers to; it is a
+ * word pair, not a password, and no one rotates it because nothing in production uses it.
+ */
+const DEMO_PARTS = new Set([
+  "postgres",
+  "postgresql",
+  "user",
+  "root",
+  "test",
+  "admin",
+  "docker",
+  "mysql",
+  "mongo",
+  "redis",
+  "password",
+  "pass",
+]);
+const LOCAL_HOST =
+  /^(localhost|127\.0\.0\.1|0\.0\.0\.0|db|database|postgres|postgresql|mysql|mongo|mongodb|redis|host\.docker\.internal)([:/]|$)/i;
+
+/** Split a database URL far enough to judge its parts: user, password, host. */
+function looksLikeLocalDatabase(value: string): boolean {
+  const match = /^[a-z+]+:\/\/([^:@/]*):([^@/]*)@([^/?#]+)/i.exec(value);
+  if (!match) return false;
+  const [, user = "", password = "", host = ""] = match;
+  return (
+    DEMO_PARTS.has(user.toLowerCase()) &&
+    DEMO_PARTS.has(password.toLowerCase()) &&
+    LOCAL_HOST.test(host)
+  );
+}
 
 export const SECRET_PATTERNS: readonly SecretPattern[] = [
   {
@@ -103,7 +137,9 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
     severity: "critical",
     re: new RegExp(`(${JWT_SOURCE})`, "gd"),
     valueGroup: 1,
-    accept: (value) => jwtRole(value) === "service_role",
+    // The local stack: same keys on every machine, signed with a secret the CLI publishes, dead
+    // when the container stops. Only a key from a real project is worth waking someone up for.
+    accept: (value) => jwtRole(value) === "service_role" && jwtIssuer(value) !== "supabase-demo",
     why: "The service_role JWT bypasses Row Level Security: committing it hands every row to anyone who reads the repository.",
     fixHint:
       "Rotate the JWT secret in Supabase and keep the service-role key server-side, read from the environment.",
@@ -116,8 +152,9 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
     re: /\b(?:postgres|postgresql|mysql|mongodb|mongodb\+srv|redis|rediss):\/\/[^\s:@/"']+:[^\s@/"']+@[^\s/"'`]+/dg,
     // `postgres://user:password@host` is how the rule is written down in documentation. The
     // placeholder markers judge the password, not the host, so `user:password@host` is skipped
-    // while a real password in front of `db.example.com` still fires.
-    accept: (value) => !looksLikePlaceholder(value),
+    // while a real password in front of `db.example.com` still fires. The compose defaults —
+    // `postgres:postgres@db`, `root:root@localhost` — are words, not credentials.
+    accept: (value) => !looksLikePlaceholder(value) && !looksLikeLocalDatabase(value),
     why: "A password inside a database URL is a credential in the diff and in the history, and it is easy to copy into a log.",
     fixHint: "Move the password into a secret and assemble the connection string at runtime.",
   },
@@ -155,6 +192,16 @@ export const PATTERN_BY_ID: ReadonlyMap<string, SecretPattern> = new Map(
 const ASSIGNMENT = /([A-Za-z_$][\w$]*)\s*[:=]\s*["'`]([^"'`\n]{20,})["'`]/g;
 const SENSITIVE_NAME = /(secret|token|api[_-]?key|passw(or)?d|credential|private[_-]?key)/i;
 
+/**
+ * A string that names where the value lives instead of holding it.
+ *
+ * `secret = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)"` is 43 characters of uppercase letters and
+ * underscores, which is high entropy to a formula and a variable name to a reader. Configuration
+ * formats spell a reference in a handful of ways, and every one of them is the opposite of a leak.
+ */
+const REFERENCE =
+  /^(env\(|process\.env|\$\{?[A-Za-z_]|%[A-Za-z_]+%$|\{\{|<[^>]*>$|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$)/;
+
 export interface EntropyMatch {
   value: string;
   identifier: string;
@@ -177,6 +224,7 @@ export function findEntropyMatch(
     if (!identifier || !value) continue;
     if (!SENSITIVE_NAME.test(identifier)) continue;
     if (isPlaceholder(value)) continue;
+    if (REFERENCE.test(value)) continue;
     if (entropyOf(value) <= 4.0) continue;
     const start = (match.index ?? 0) + match[0].lastIndexOf(value);
     return { value, identifier, start, end: start + value.length };

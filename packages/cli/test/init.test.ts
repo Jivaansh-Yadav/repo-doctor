@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseConfig } from "@repo-doctor/core";
 import { run } from "../src/index.js";
+import { repositorySlug } from "../src/commands/init.js";
 import { memoryIo, type Io } from "../src/io.js";
 import {
   AGENTS_END,
@@ -74,6 +75,29 @@ describe("templates", () => {
     expect(hook).toContain("command -v");
     expect(hook).toContain("exit 0");
   });
+
+  it("names the scoped package, because the unscoped one on npm is a stranger's", () => {
+    const block = agentsBlock();
+    expect(block).toContain("@repo-doctor/cli");
+    // `npx repo-doctor` would fetch whoever owns the unscoped name.
+    expect(block).not.toMatch(/npx (?:-y )?repo-doctor\b/);
+  });
+});
+
+describe("the remote the badge is built from", () => {
+  it.each([
+    ["git@github.com:acme/shop.git", "acme/shop"],
+    ["https://github.com/acme/shop.git", "acme/shop"],
+    ["https://github.com/acme/shop", "acme/shop"],
+    ["ssh://git@github.com/acme/shop.git", "acme/shop"],
+    ["git@host.example:8080/acme/shop", "acme/shop"],
+  ])("reads %s as %s", (remote, slug) => {
+    expect(repositorySlug(remote)).toBe(slug);
+  });
+
+  it.each([null, "", "shop", "git@github.com:"])("returns null for %s", (remote) => {
+    expect(repositorySlug(remote)).toBeNull();
+  });
 });
 
 describe("the AGENTS.md block", () => {
@@ -138,6 +162,28 @@ describe("init", () => {
     expect(await readFile(join(root, CONFIG_PATH), "utf8")).toContain("failOn: high");
     expect(await cli("init", "--force")).toBe(0);
     expect(await readFile(join(root, CONFIG_PATH), "utf8")).toContain("preset: vibecoder");
+  });
+
+  it("prints the badge line for the origin remote, and nothing when there is no remote", async () => {
+    await cli("init");
+    expect(io.stdout.join("\n")).not.toContain("badge");
+
+    execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/shop.git"], { cwd: root });
+    expect(await cli("init")).toBe(0);
+    expect(io.stdout.join("\n")).toContain(
+      "![repo-doctor](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/acme/shop/repo-doctor-data/repo-doctor-badge.json)",
+    );
+  });
+
+  it("skips the badge when the workflow it belongs to is off", async () => {
+    execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/shop"], { cwd: root });
+    expect(await cli("init", "--no-workflow")).toBe(0);
+    expect(io.stdout.join("\n")).not.toContain("shields.io");
+  });
+
+  it("says how to make the hook live, because a hook that downloads is worse than none", async () => {
+    expect(await cli("init")).toBe(0);
+    expect(io.stdout.join("\n")).toContain("npm i -D @repo-doctor/cli");
   });
 
   it("honours --preset and the --no-* switches", async () => {

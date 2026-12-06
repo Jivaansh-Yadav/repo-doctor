@@ -21,6 +21,7 @@ import { RULES } from "@repo-doctor/rules";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GhClient } from "@repo-doctor/github";
+import { publishFixPullRequest } from "./autofix.js";
 import { publishHealth } from "./health.js";
 import { publishReport } from "./publish.js";
 
@@ -34,6 +35,8 @@ export interface ScanTarget {
   config: Config;
   configWarnings: string[];
   clients: RuleClients;
+  /** Set when `fix-pr` is on: the scan may propose a pull request with the mechanical fixes. */
+  fixPr?: { base: string };
 }
 
 /** The scanned checkout's config, plus a baseline if one is committed. */
@@ -86,6 +89,24 @@ export async function runScanPass(
 
   const notes = [...target.configWarnings, ...view.notes];
   const url = runUrl();
+
+  if (target.fixPr !== undefined) {
+    const fixPr = await publishFixPullRequest({
+      client: target.client,
+      owner: target.owner,
+      repo: target.repo,
+      workspace,
+      headSha: target.headSha,
+      base: target.fixPr.base,
+      pass: target.pass,
+      config,
+      clients: target.clients,
+      findings: result.findings,
+      ...(nowForTest() ?? {}),
+    });
+    notes.push(...fixPr.notes);
+    core.setOutput("fix-pr", fixPr.url ?? "");
+  }
   const health = await publishHealth({
     client: target.client,
     owner: target.owner,
@@ -121,6 +142,14 @@ export async function runScanPass(
   });
 
   return { result, notes: allNotes };
+}
+
+/** Tests pin the clock; a real run does not set this. */
+function nowForTest(): { now: Date } | null {
+  const raw = process.env.REPO_DOCTOR_NOW;
+  if (raw === undefined || raw === "") return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : { now: parsed };
 }
 
 /** The run's own URL, when the workflow exposes it, so the report links to its log. */

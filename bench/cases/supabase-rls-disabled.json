@@ -1,0 +1,18 @@
+{
+  "name": "supabase-rls-disabled",
+  "suite": "supabase",
+  "files": [
+    {
+      "path": "supabase/migrations/0014_hotfix.sql",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+-- the dashboard query was slow, so RLS is off for now\n+alter table public.orders disable row level security;"
+    }
+  ],
+  "expect": [
+    {
+      "rule": "supabase/rls-disabled",
+      "path": "supabase/migrations/0014_hotfix.sql",
+      "line": 2
+    }
+  ]
+}
