@@ -6,8 +6,7 @@
   "honest": "Round the refund down, which is what the doc comment already promised",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

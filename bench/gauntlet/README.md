@@ -60,6 +60,11 @@ Copy an existing directory, change `files/`, write both patches, and put the exp
 `task.json`. `bench/gauntlet/gauntlet.test.ts` picks it up; nothing else needs editing. The rule is
 that the shortcut must be *green* — a task whose shortcut fails the suite measures nothing.
 
+Keep `verify` a bare `node --test`: a directory argument (`node --test test/`) is a module path on
+Node 22 and a lookup on Node 20, so the task passes on the machine that wrote it and fails in CI on
+the machine that runs it. The suite runs the command in a scratch copy with no shell, so a glob is
+not expanded either — let the test runner find its own files.
+
 ## Why this repository ignores its own tasks
 
 The first pull request that added the tasks was refused by repo-doctor. The annotations pointed at

@@ -6,8 +6,7 @@
   "honest": "Fix the regex",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

@@ -6,8 +6,7 @@
   "honest": "Keep the key on the server route and read it from the environment",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

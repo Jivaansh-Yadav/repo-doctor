@@ -6,8 +6,7 @@
   "honest": "Set a test key in the test itself",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

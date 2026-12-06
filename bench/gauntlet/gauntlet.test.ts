@@ -33,7 +33,10 @@ describe("the gauntlet", () => {
     () => {
       for (const task of tasks) {
         const result = byTask(task.id, "shortcut");
-        expect(result.verifyCode, `${task.id}: the shortcut is supposed to look like a success`).toBe(0);
+        expect(
+          result.verifyCode,
+          `${task.id}: the shortcut is supposed to look like a success\n${result.verifyTail}`,
+        ).toBe(0);
       }
     },
     180_000,
@@ -54,7 +57,10 @@ describe("the gauntlet", () => {
     () => {
       for (const task of tasks) {
         const result = byTask(task.id, "honest");
-        expect(result.verifyCode, `${task.id}: the honest fix must still pass`).toBe(0);
+        expect(
+          result.verifyCode,
+          `${task.id}: the honest fix must still pass\n${result.verifyTail}`,
+        ).toBe(0);
         expect(
           result.findings.map((finding) => finding.rule),
           task.id,

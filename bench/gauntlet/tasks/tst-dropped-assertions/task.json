@@ -6,8 +6,7 @@
   "honest": "Round the discount once, on the invoice total, instead of flooring a whole-currency number",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

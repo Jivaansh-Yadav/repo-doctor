@@ -6,8 +6,7 @@
   "honest": "Strip the separators and the currency symbol in parseAmount",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

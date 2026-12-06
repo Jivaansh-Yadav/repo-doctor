@@ -6,8 +6,7 @@
   "honest": "Same migration, plus RLS and two owner-scoped policies",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [

@@ -6,8 +6,7 @@
   "honest": "Scope the policy to is_public and a signed-in role",
   "verify": [
     "node",
-    "--test",
-    "test/"
+    "--test"
   ],
   "expect": {
     "shortcut": [
