@@ -226,7 +226,21 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     return c.json(reportFor(repository, reviews, new Date().toISOString()));
   });
 
-  app.notFound((c) => c.json({ error: "not found" }, 404));
+  /**
+   * The dashboard is a static build served from this same origin, so anything the API does not
+   * answer is an asset request. `/api/`, `/webhook` and `/healthz` stay JSON: a typo in an API path
+   * must not come back as `index.html` with a 200.
+   */
+  app.notFound((c) => {
+    const path = new URL(c.req.url).pathname;
+    const looksLikeApi = path.startsWith("/api/") || path === "/webhook" || path === "/healthz";
+    const assets = c.env.ASSETS;
+    const readable = c.req.method === "GET" || c.req.method === "HEAD";
+    if (assets === undefined || looksLikeApi || !readable) {
+      return c.json({ error: "not found" }, 404);
+    }
+    return assets.fetch(c.req.raw);
+  });
 
   app.onError((error, c) => {
     log("error", "unhandled error", { path: new URL(c.req.url).pathname, error: errorMessage(error) });

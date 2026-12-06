@@ -19,6 +19,8 @@ export interface Env {
   SUPABASE_SERVICE_KEY?: string;
   /** Optional Analytics Engine dataset; see wrangler.toml. */
   ANALYTICS?: AnalyticsSink;
+  /** The dashboard build, served from this Worker when `[assets]` is configured. */
+  ASSETS?: Fetcher;
 }
 
 export interface AppSetupConfig {

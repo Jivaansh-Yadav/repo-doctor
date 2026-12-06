@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "wrangler deploy --dry-run --outdir dist",
+    "build": "pnpm --filter @repo-doctor/dashboard build && wrangler deploy --dry-run --outdir dist",
     "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy"
   },

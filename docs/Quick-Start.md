@@ -110,7 +110,7 @@ Install it on one repository, open a pull request, and the same three artefacts 
 seconds — this time from the queue, with delivery dedupe and retries.
 
 Add the dashboard by setting `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (see
-[Deployment](Deployment.md)) and deploying `apps/dashboard` to Cloudflare Pages.
+[Deployment](Deployment.md)); the Worker serves the dashboard build itself, so it is the same deploy.
 
 ## Which one should I use?
 
