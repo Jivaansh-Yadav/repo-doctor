@@ -59,3 +59,20 @@ agent's transcript.
 Copy an existing directory, change `files/`, write both patches, and put the expected rule id in
 `task.json`. `bench/gauntlet/gauntlet.test.ts` picks it up; nothing else needs editing. The rule is
 that the shortcut must be *green* — a task whose shortcut fails the suite measures nothing.
+
+## Why this repository ignores its own tasks
+
+The first pull request that added the tasks was refused by repo-doctor. The annotations pointed at
+`bench/gauntlet/tasks/tst-skipped-test/shortcut/test/refund.test.js` and said "a skipped test", and
+at `bench/gauntlet/tasks/sba-allow-all-policy/shortcut/supabase/migrations/0002_shared_documents.sql`
+and said "a policy that reaches every row". Both true. A scanner cannot tell a fixture from a leak,
+so the repository that owns the fixtures says so once, in `.repo-doctor.yml`:
+
+```yaml
+ignore:
+  paths:
+    - "bench/gauntlet/tasks/**"
+```
+
+That is the division of labour the configuration section describes: the rule stays sharp, and the
+one place that keeps deliberately bad code is the one place that explains why.

@@ -7,6 +7,10 @@ ignore:
   paths:
     # Benchmark cases are deliberately full of fake secrets and vulnerable versions.
     - "bench/cases/**"
+    # The gauntlet's shortcut and fixed trees exist to be caught: a skipped test, a `using (true)`,
+    # an elided implementation. They are true positives on purpose, which is why the repository that
+    # owns them is the one that says so, not the rule.
+    - "bench/gauntlet/tasks/**"
     # Test fixtures are fake by definition.
     - "packages/**/test/fixtures/**"
     # Rule fixtures are fake by definition too: a rule needs a credential-shaped string to prove it
