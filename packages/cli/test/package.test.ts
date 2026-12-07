@@ -29,10 +29,10 @@ async function manifest(): Promise<Manifest> {
 }
 
 describe("the published cli", () => {
-  it("is publishable under a scoped name", async () => {
+  it("is publishable as an unscoped package", async () => {
     const pkg = await manifest();
     expect(pkg.private).toBeUndefined();
-    expect(pkg.name).toBe("@repo-doctor/cli");
+    expect(pkg.name).toBe("repo-doctor-cli");
     expect(pkg.publishConfig?.access).toBe("public");
   });
 

@@ -78,7 +78,7 @@ describe("templates", () => {
 
   it("names the scoped package, because the unscoped one on npm is a stranger's", () => {
     const block = agentsBlock();
-    expect(block).toContain("@repo-doctor/cli");
+    expect(block).toContain("repo-doctor-cli");
     // `npx repo-doctor` would fetch whoever owns the unscoped name.
     expect(block).not.toMatch(/npx (?:-y )?repo-doctor\b/);
   });
@@ -183,7 +183,7 @@ describe("init", () => {
 
   it("says how to make the hook live, because a hook that downloads is worse than none", async () => {
     expect(await cli("init")).toBe(0);
-    expect(io.stdout.join("\n")).toContain("npm i -D @repo-doctor/cli");
+    expect(io.stdout.join("\n")).toContain("npm i -D repo-doctor-cli");
   });
 
   it("honours --preset and the --no-* switches", async () => {

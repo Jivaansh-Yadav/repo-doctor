@@ -2,6 +2,8 @@
 
 [![repo-doctor](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jivaansh-Yadav/repo-doctor/repo-doctor-data/repo-doctor-badge.json)](https://github.com/Jivaansh-Yadav/repo-doctor/actions)
 
+[![npm](https://img.shields.io/npm/v/repo-doctor-cli.svg)](https://www.npmjs.com/package/repo-doctor-cli)
+
 Security review for the lines a change adds. It reads a pull request **and** every push, and reports
 leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code, as a check run, a review
 with inline comments (pull requests) or a commit comment and issue (critical findings on the default
@@ -74,19 +76,19 @@ appears after the first scheduled run, which is the only pass that needs `conten
 so.
 
 Two things it does on purpose. The pre-commit hook only runs when `repo-doctor` already resolves on
-your machine (`npm i -D @repo-doctor/cli`); it will not download a package on every commit. And the
+your machine (`npm i -D repo-doctor-cli`); it will not download a package on every commit. And the
 first commit will point at the `AGENTS.md` block `init` just wrote — that is AGT-001 doing its job,
 not a false positive.
 
 There is no hosted App to click "Install" on: the App is a Worker you deploy yourself
 ([GitHub App](docs/GitHub-App.md), about twenty minutes). The minute-long paths are the workflow
-above and, once it is published, `npx @repo-doctor/cli init`.
+above and `npx repo-doctor-cli init`.
 
 ## Three ways to run it
 
 |                     | GitHub App                                         | GitHub Action       | CLI                           |
 | ------------------- | -------------------------------------------------- | ------------------- | ----------------------------- |
-| Install             | Hosted worker + webhook                            | One workflow file   | `pnpm build`, then `pnpm cli` |
+| Install             | Hosted worker + webhook                            | One workflow file   | `npm i -D repo-doctor-cli`    |
 | Needs               | GitHub App credentials, a queue, optional database | Nothing but a token | Node 20, a checkout           |
 | Slash commands      | Yes                                                | No                  | No                            |
 | Commit pass on push | Yes                                                | Yes (`pass: auto`)  | `check --staged`              |
@@ -97,7 +99,7 @@ Use the App for a whole organisation, the Action for a single repository, and th
 when the check has to run before the push — in a pre-commit hook, or in the loop of a coding agent.
 All three run exactly the same engine from `@repo-doctor/core`.
 
-The CLI also serves that check over the [Model Context Protocol](docs/MCP.md): `npx -y repo-doctor mcp`
+The CLI also serves that check over the [Model Context Protocol](docs/MCP.md): `npx -y repo-doctor-cli mcp`
 gives an agent a tool it can call and get an answer from, instead of a shell command whose output it
 has to guess at. Four tools, no network, no token.
 
