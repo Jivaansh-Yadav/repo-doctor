@@ -1,0 +1,12 @@
+{
+  "name": "a PEM header in a parser is not a key",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/pem.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+const PKCS1 = \"-----BEGIN RSA PRIVATE KEY-----\";\n+const PKCS8 = \"-----BEGIN PRIVATE KEY-----\";\n+\n+export const isPkcs1 = (pem: string) => pem.includes(PKCS1);"
+    }
+  ],
+  "expect": []
+}

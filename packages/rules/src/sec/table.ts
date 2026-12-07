@@ -21,8 +21,26 @@ export interface SecretPattern {
   valueGroup?: number;
   /** Extra predicate on the captured value, e.g. ignore public Supabase anon keys. */
   accept?: (value: string) => boolean;
+  /**
+   * Extra predicate on what comes after the match, given the rest of the line and the next one. A PEM
+   * header on its own is a string literal in every parser, every test and every setup guide; the key
+   * is the base64 body underneath it.
+   */
+  after?: (rest: string) => boolean;
   why: string;
   fixHint: string;
+}
+
+/** A line of PEM body: base64, no spaces, long enough to be key material. */
+const KEY_BODY = /(?:\r?\n|\\n)\s*([A-Za-z0-9+/]{20,}={0,2})/;
+
+/**
+ * Does key material follow? `rest` is the remainder of the matched line plus the next line, so both
+ * shapes are covered: a `.pem` file puts the body on the next line, and a single-line `.env` or test
+ * writes it after an escaped `\n`.
+ */
+export function hasKeyBodyAfter(rest: string): boolean {
+  return KEY_BODY.test(rest.slice(0, 600));
 }
 
 const JWT_ASSIGNMENT = new RegExp(
@@ -90,6 +108,10 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
     title: "Private key committed",
     severity: "critical",
     re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/dg,
+    // The header alone is code: `const PKCS1 = "-----BEGIN RSA PRIVATE KEY-----"` appears in every
+    // PEM parser, every test for one, and every setup guide. Report only when the base64 of an
+    // actual key follows, on the next line or after an escaped newline.
+    after: hasKeyBodyAfter,
     why: "A private key in the diff unlocks every certificate or server it was issued for.",
     fixHint: "Rotate the key pair and keep the private half outside the repository.",
   },

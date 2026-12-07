@@ -42739,6 +42739,10 @@ function commentBody2(text) {
 }
 
 // ../rules/src/sec/table.ts
+var KEY_BODY = /(?:\r?\n|\\n)\s*([A-Za-z0-9+/]{20,}={0,2})/;
+function hasKeyBodyAfter(rest) {
+  return KEY_BODY.test(rest.slice(0, 600));
+}
 var JWT_ASSIGNMENT = new RegExp(
   `(?:secret|token|api[_-]?key|password|passwd|pwd|credential|auth)[A-Za-z0-9_]*["']?\\s*[:=]\\s*["'\`](${JWT_SOURCE})["'\`]`,
   "gdi"
@@ -42789,6 +42793,10 @@ var SECRET_PATTERNS = [
     title: "Private key committed",
     severity: "critical",
     re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/dg,
+    // The header alone is code: `const PKCS1 = "-----BEGIN RSA PRIVATE KEY-----"` appears in every
+    // PEM parser, every test for one, and every setup guide. Report only when the base64 of an
+    // actual key follows, on the next line or after an escaped newline.
+    after: hasKeyBodyAfter,
     why: "A private key in the diff unlocks every certificate or server it was issued for.",
     fixHint: "Rotate the key pair and keep the private half outside the repository."
   },
@@ -42971,18 +42979,19 @@ async function scan(ctx) {
       recent.push(text);
       if (recent.length > 10) recent.shift();
     };
-    for (const addition of additions) {
+    for (const [index, addition] of additions.entries()) {
       const line = addition.text;
       const isExample = isExampleLine(info8.path, line, recent);
       remember(line);
       if (isExample) continue;
-      const hit = matchLine(info8.path, addition, line);
+      const next = additions[index + 1]?.text?.trim();
+      const hit = matchLine(info8.path, addition, line, next);
       if (hit) hits.push(hit);
     }
   }
   return hits;
 }
-function matchLine(path, addition, line) {
+function matchLine(path, addition, line, next) {
   for (const pattern2 of SECRET_PATTERNS) {
     if (pattern2.id === "SEC-011") continue;
     for (const match of line.matchAll(pattern2.re)) {
@@ -42990,6 +42999,11 @@ function matchLine(path, addition, line) {
       if (!range) continue;
       const value = line.slice(range[0], range[1]);
       if (pattern2.accept && !pattern2.accept(value)) continue;
+      if (pattern2.after) {
+        const rest = `${line.slice((match.index ?? 0) + match[0].length)}
+${next ?? ""}`;
+        if (!pattern2.after(rest)) continue;
+      }
       return { file: path, line: addition.line, lineText: line, pattern: pattern2, value };
     }
   }

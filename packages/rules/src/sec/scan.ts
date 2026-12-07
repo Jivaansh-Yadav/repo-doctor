@@ -136,13 +136,14 @@ async function scan(ctx: RuleContext): Promise<SecretHit[]> {
       if (recent.length > 10) recent.shift();
     };
 
-    for (const addition of additions) {
+    for (const [index, addition] of additions.entries()) {
       const line = addition.text;
       const isExample = isExampleLine(info.path, line, recent);
       remember(line);
       if (isExample) continue;
 
-      const hit = matchLine(info.path, addition, line);
+      const next = additions[index + 1]?.text?.trim();
+      const hit = matchLine(info.path, addition, line, next);
       if (hit) hits.push(hit);
     }
   }
@@ -150,7 +151,12 @@ async function scan(ctx: RuleContext): Promise<SecretHit[]> {
   return hits;
 }
 
-function matchLine(path: string, addition: AddedLine, line: string): SecretHit | null {
+function matchLine(
+  path: string,
+  addition: AddedLine,
+  line: string,
+  next: string | undefined,
+): SecretHit | null {
   for (const pattern of SECRET_PATTERNS) {
     if (pattern.id === "SEC-011") continue; // contextual, handled below
     for (const match of line.matchAll(pattern.re)) {
@@ -158,6 +164,12 @@ function matchLine(path: string, addition: AddedLine, line: string): SecretHit |
       if (!range) continue;
       const value = line.slice(range[0], range[1]);
       if (pattern.accept && !pattern.accept(value)) continue;
+      // A rule that looks past the match is describing something structural — the base64 body under
+      // a PEM header — and the header alone is not evidence of a key.
+      if (pattern.after) {
+        const rest = `${line.slice((match.index ?? 0) + match[0].length)}\n${next ?? ""}`;
+        if (!pattern.after(rest)) continue;
+      }
       return { file: path, line: addition.line, lineText: line, pattern, value };
     }
   }
