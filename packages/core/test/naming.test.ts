@@ -71,15 +71,16 @@ describe("naming", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("scopes the CLI package without changing the binary a user types", async () => {
+  it("names the CLI package without changing the binary a user types", async () => {
     const manifest = JSON.parse(
       await readFile(join(ROOT, "packages/cli/package.json"), "utf8"),
     ) as {
       name: string;
       bin: Record<string, string>;
     };
-    // The unscoped name belongs to an unrelated package on npm, so publishing must be scoped.
-    expect(manifest.name).toBe("@repo-doctor/cli");
+    // Bare `repo-doctor` on npm belongs to an unrelated package, and the npm scope `@repo-doctor`
+    // is not ours to claim, so the publish name is the suffixed unscoped one.
+    expect(manifest.name).toBe("repo-doctor-cli");
     expect(Object.keys(manifest.bin)).toEqual(["repo-doctor"]);
   });
 });

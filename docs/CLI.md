@@ -10,23 +10,22 @@ repo-doctor check --staged --format agent
 
 ## Install
 
-Not published to npm yet, so the command above has to come from a checkout of this repository. The
-package is ready to publish — one bundled file, no runtime dependencies, `npm pack` produces a
-self-contained tarball — but the release is a separate step (`pnpm --filter @repo-doctor/cli publish`
-with a token). Until then:
+```bash
+npm i -D repo-doctor-cli   # the binary it installs is `repo-doctor`
+npx repo-doctor init
+```
+
+The package name carries the `-cli` suffix because bare `repo-doctor` on npm belongs to an unrelated
+package. Nothing about the command changes: the binary is `repo-doctor`, so hook scripts depend on
+what you type, not on how the package is named. One file, no runtime dependencies, about 700 kB
+unpacked — `npm pack` on the package produces a self-contained tarball.
+
+To work on the CLI itself:
 
 ```bash
 pnpm install
 pnpm build              # builds the Action, the worker, the dashboard and the CLI
 pnpm cli --help         # node packages/cli/bin/repo-doctor.mjs --help
-```
-
-Once it is on npm the same binary arrives as a devDependency, which is what the pre-commit hook and
-the `AGENTS.md` block look for:
-
-```bash
-npm i -D @repo-doctor/cli   # unscoped `repo-doctor` on npm is somebody else's package
-npx repo-doctor init
 ```
 
 A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.

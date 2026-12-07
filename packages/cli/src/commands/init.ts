@@ -256,7 +256,7 @@ export async function initCommand(ctx: RunContext, argv: readonly string[]): Pro
   }
   if (steps.some((step) => step.path === HOOK_PATH && step.status !== "skipped" && step.status !== "failed")) {
     ctx.io.out(
-      "note      the hook stays quiet until `repo-doctor` resolves here: `npm i -D @repo-doctor/cli`." +
+      "note      the hook stays quiet until `repo-doctor` resolves here: `npm i -D repo-doctor-cli`." +
         " It never downloads on commit.",
     );
   }
