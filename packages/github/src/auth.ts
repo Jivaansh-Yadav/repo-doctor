@@ -5,6 +5,7 @@
 
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "octokit";
+import { normalizePrivateKey } from "./pkcs8.js";
 import type { GhClient } from "./types.js";
 
 export interface AppSetup {
@@ -81,7 +82,10 @@ export async function getInstallationOctokit(
   const cached = cache.get(installationId);
   if (cached && cached.expiresAt - TOKEN_SAFETY_WINDOW_MS > now) return cached.client;
 
-  const auth = createAppAuth({ appId: setup.appId, privateKey: setup.privateKey });
+  const auth = createAppAuth({
+    appId: setup.appId,
+    privateKey: normalizePrivateKey(setup.privateKey),
+  });
   const authentication = await auth({ type: "installation", installationId });
   if (!("token" in authentication) || !authentication.token) {
     throw new Error(`GitHub App auth for installation ${installationId} returned no token`);
