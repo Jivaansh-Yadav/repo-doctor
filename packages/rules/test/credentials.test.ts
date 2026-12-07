@@ -52,9 +52,13 @@ describe("credential literals", () => {
         for (const match of text.matchAll(re)) {
           const value = pattern.valueGroup === undefined ? match[0] : match[pattern.valueGroup];
           if (value === undefined) continue;
-          // The same two filters the scan applies: a documented example is not a leak.
+          // The same filters the scan applies: a documented example is not a leak, and a rule that
+          // needs the next line (the base64 body under a PEM header) is not satisfied by the header
+          // sitting in a string literal.
           if (pattern.accept && !pattern.accept(value)) continue;
           if (looksLikePlaceholder(value)) continue;
+          if (pattern.after && !pattern.after(text.slice((match.index ?? 0) + match[0].length)))
+            continue;
           offenders.push(`${name} (${pattern.id})`);
         }
       }

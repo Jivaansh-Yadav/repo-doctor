@@ -58,13 +58,23 @@ describe("secrets: rule table positives", () => {
     expect(JSON.stringify(findings)).not.toContain("ghp_1234567890");
   });
 
-  it("flags a private key header and offers no misleading fix", async () => {
+  it("flags a private key block and offers no misleading fix", async () => {
     const file = parsePatch("src/sign.ts", "modified", readFixture("secrets", "private-key.diff"));
     const findings = await analyzeSecrets(contextWith([file]));
 
     expect(findings).toHaveLength(1);
     expect(findings[0]?.ruleId).toBe("SEC-003");
     expect(findings[0]?.fix).toBeUndefined();
+  });
+
+  it("stays quiet when a parser only names the header", async () => {
+    const file = parsePatch(
+      "src/sign.ts",
+      "modified",
+      readFixture("secrets", "private-key-header-only.diff"),
+    );
+
+    expect(await analyzeSecrets(contextWith([file]))).toEqual([]);
   });
 
   it.each([
@@ -226,11 +236,20 @@ describe("secrets: negatives", () => {
   });
 
   it("does not treat an unsuffixed .env file as a template", async () => {
+    // A real body in `.env` is a real key: only a file whose name says template gets the
+    // placeholder exemption.
     const file = fileWithLines(".env", [
-      `GITHUB_PRIVATE_KEY="${PEM}\\nREPLACE_ME\\n${PEM_END}"`,
+      `GITHUB_PRIVATE_KEY="${PEM}\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ\\n${PEM_END}"`,
     ]);
     const findings = await analyzeSecrets(contextWith([file]));
     expect(findings.map((finding) => finding.ruleId)).toEqual(["SEC-003"]);
+  });
+
+  it("does not call a bare PEM header a key, whatever the file is called", async () => {
+    // The header alone is the string every parser, test and setup guide carries. Only the base64
+    // underneath it is a key — otherwise repo-doctor reports its own source.
+    const file = fileWithLines(".env", [`GITHUB_PRIVATE_KEY="${PEM}\\nREPLACE_ME\\n${PEM_END}"`]);
+    expect(await analyzeSecrets(contextWith([file]))).toEqual([]);
   });
 
   it("does nothing when the rule is disabled", async () => {

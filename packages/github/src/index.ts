@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./retry.js";
 export * from "./auth.js";
+export * from "./pkcs8.js";
 export * from "./pulls.js";
 export * from "./commits.js";
 export * from "./issues.js";

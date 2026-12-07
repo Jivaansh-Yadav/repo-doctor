@@ -1,0 +1,12 @@
+{
+  "name": "a setup guide naming the header is not a key",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "docs/setup.md",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+The download starts with `-----BEGIN RSA PRIVATE KEY-----` and ends with the matching footer.\n+\n+Paste the whole file into the secret; the newlines are part of the key."
+    }
+  ],
+  "expect": []
+}

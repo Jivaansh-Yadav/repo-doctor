@@ -36,8 +36,38 @@ With both off, the App runs on **Contents: read**, **Pull requests: write**, **C
 commit comment on a critical push. The worker never reads a file it was not shown a diff for, which
 is why the read side stays at `Contents: read` even then.
 
-Then generate a private key (`.pem`), note the App ID, and install the App on the repositories you
-want reviewed.
+Then generate a key pair and install the App on the repositories you want reviewed:
+
+| Step       | Where                                                                     | What to copy                                                 |
+| ---------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Key pair   | **Key pairs** tab of the App's Credentials page → *Generate a key pair*   | the `.pem` that downloads, straight into `GITHUB_PRIVATE_KEY` |
+| App ID     | top of the **General** page                                               | the numeric App ID, not the Client ID                        |
+| Install    | **Install App** in the sidebar                                            | only the repositories you want reviewed                      |
+
+The download is PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) and the JWT signer wants PKCS#8. The
+worker wraps it on the way in, so the file goes into the secret byte for byte — no `openssl` step.
+The **Client ID** and **Client secrets** on the same page belong to the OAuth user flow, which this
+App does not use; leave them empty.
+
+## Publishing the App
+
+An App is private when it is created: only the owner can install it. **Settings → Advanced → Make
+public** (or the toggle on the **Public page**) turns the same App into one anyone can install from
+`https://github.com/apps/<slug>/installations/new`, with no listing fee and no review queue.
+
+What changes is who pays for the infrastructure, and the answer is still you:
+
+- Every installation — yours and everyone else's — sends its webhooks to the one URL in the App's
+  settings, which is your Worker. Their repositories consume your queue, your daily Worker requests
+  and your Supabase rows.
+- Their code is read by your engine: the same redaction, the same "added lines only" pass, and
+  nothing but metadata is stored. Installations are isolated by token — an installation token can
+  only see the repositories it was granted — but the database and the dashboard are shared.
+- The App's permissions are what an installer agrees to. A public App that asks for `Contents: write`
+  and `Issues: write` is a harder sell than one that can drop both; see the table above.
+
+Publish after the first install on your own repository has produced a review you are happy with, and
+keep the Worker's rate limits in mind before announcing it.
 
 ## What happens on a pull request
 
@@ -180,7 +210,7 @@ never show you what the code said, only what was wrong with it.
 | Failed jobs      | dead-letter queue `repo-doctor-review-dlq`                                   |
 | Health           | `GET /healthz` returns the running version                                |
 | Rate limits      | GitHub secondary limits are retried with backoff in `@repo-doctor/github` |
-| Rotating the key | new `.pem`, `wrangler secret put GITHUB_PRIVATE_KEY`, no redeploy needed  |
+| Rotating the key | new key pair, `wrangler secret put GITHUB_PRIVATE_KEY`, no redeploy      |
 
 A failed review reports itself before it is retried: the catch block patches the check to
 `neutral` with the title "repo-doctor could not finish" and the error inside the summary, so a broken run
