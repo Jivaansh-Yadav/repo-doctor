@@ -3419,10 +3419,18 @@ hr {
 @media (max-width: 980px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+    /* One column, two auto rows, `min-height: 100vh`. The default
+       `align-content: stretch` would split the leftover height between the
+       header row and the content row, stretching the sticky bar into a tall
+       band whose items stay vertically centred — the bar then floats
+       mid-screen. Size the rows to their content and keep the free space
+       below, so the header hugs the top edge. */
+    align-content: start;
   }
 
   .mobile-bar {
     display: flex;
+    align-self: start;
   }
 
   .rail {
