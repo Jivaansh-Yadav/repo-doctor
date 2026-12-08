@@ -3688,6 +3688,29 @@ hr {
   color: var(--text-primary);
 }
 
+/* With no OAuth client this disclosure is not a fallback, it is the door: make it look like one. */
+.connect-fallback--solo {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.connect-fallback--solo summary {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.connect-fallback--solo summary:hover {
+  border-color: var(--line-strong);
+}
+
 .connect-user {
   display: flex;
   align-items: center;

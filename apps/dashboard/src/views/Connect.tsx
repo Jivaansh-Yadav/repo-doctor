@@ -144,21 +144,22 @@ function SignInCard({ account, me }: { account: Account; me: Me | null }) {
       {me === null ? (
         <>
           {oauth ? (
-            <a className="button connect-primary" href={signInUrl("/#/connect")}>
-              Sign in with GitHub
-            </a>
+            <>
+              <a className="button connect-primary" href={signInUrl("/#/connect")}>
+                Sign in with GitHub
+              </a>
+              <p className="muted small">
+                The Worker exchanges the code server-side and keeps only your login and installations.
+              </p>
+            </>
           ) : (
             <p className="muted small">
-              This deployment has no OAuth client configured, so sign in with a personal access token below.
+              This deployment has no OAuth client configured yet, so a token is the only way in. It is exchanged for
+              a session once and then dropped.
             </p>
           )}
-          <p className="muted small">
-            {oauth
-              ? "The Worker exchanges the code server-side and keeps only your login and installations."
-              : "The token signs you in and is then dropped: nothing replayable is stored."}
-          </p>
-          <details className="connect-fallback" open={!oauth}>
-            <summary>{oauth ? "Use a personal access token instead" : "Sign in with a token"}</summary>
+          <details className={oauth ? "connect-fallback" : "connect-fallback connect-fallback--solo"}>
+            <summary>{oauth ? "Use a personal access token instead" : "Sign in with a personal access token"}</summary>
             <TokenForm onToken={account.signIn} />
           </details>
         </>
