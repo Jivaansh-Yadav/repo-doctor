@@ -30,7 +30,7 @@ type Reply = { status?: number; body: unknown };
 
 function stubFetch(handler: (url: string, init: RequestInit) => Reply) {
   const calls: Array<{ url: string; init: RequestInit; body: unknown }> = [];
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
+  vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
     const url = String(input);
     calls.push({ url, init, body: init.body === undefined ? undefined : JSON.parse(String(init.body)) });
     const { status = 200, body } = handler(url, init);

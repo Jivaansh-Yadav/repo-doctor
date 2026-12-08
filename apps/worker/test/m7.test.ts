@@ -122,6 +122,7 @@ describe("decide", () => {
         repositoryId: 42,
         owner: "acme",
         repo: "api",
+        repositoryPrivate: false,
         pullNumber: 12,
         trigger: "opened",
         deliveryId: "d-1",

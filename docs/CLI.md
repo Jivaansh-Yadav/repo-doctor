@@ -35,7 +35,7 @@ A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.
 | Command    | What it does                                                                    | Exit code                                  |
 | ---------- | ------------------------------------------------------------------------------- | ------------------------------------------ |
 | `check`    | Reviews one change: staged, a branch diff, named files, or the working tree.    | 0 clean / 1 blocked / 2 usage / 3 degraded |
-| `scan`     | Reviews the whole repository, online, with every rule.                          | same                                       |
+| `scan`     | Reviews the whole repository, online, with every rule. `--remote` scans it on the service instead. | same                                       |
 | `fix`      | Applies the fixes a rule marked `safe`.                                         | same                                       |
 | `baseline` | `show` or `update` `.repo-doctor/baseline.json`.                                | same                                       |
 | `explain`  | Explains a rule id, a rule slug, or a 16-character finding id.                  | same                                       |
@@ -48,6 +48,27 @@ A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.
 | `status`   | Lists the repositories the account can read, with their newest score.           | 0 / 1                                      |
 
 `repo-doctor help <command>` prints one command's usage.
+
+## Scanning a repository on the service
+
+`repo-doctor scan` answers about the checkout you are standing in. `repo-doctor scan --remote`
+answers about the repository the service watches, and stores the result where the dashboard and
+every other machine read it:
+
+```
+repo-doctor scan --remote              # the repository this clone came from
+repo-doctor scan --remote acme/api     # or name it
+repo-doctor scan --remote acme/api --format json
+```
+
+It needs `repo-doctor login`. The command posts to `POST /api/repos/:owner/:repo/scan`, then reads
+`/api/cli/repos` until the stored score appears and prints that — a queued job is not an answer. The
+Worker scans the default branch: 1,500 files listed, 600 read, 512 kB per file, and a note in the
+report for anything it skipped. A scan of the same commit within two minutes is not repeated; the
+stored score is returned instead.
+
+This is the command to reach for right after installing the App on a repository that has not been
+pushed to since, because no webhook will arrive to trigger anything by itself.
 
 ## Signed in
 

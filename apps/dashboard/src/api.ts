@@ -98,11 +98,29 @@ export async function fetchRepositories(signal?: AbortSignal): Promise<Repositor
   return data.repositories ?? [];
 }
 
-export async function fetchReport(owner: string, name: string, signal?: AbortSignal): Promise<RepositoryReport> {
-  return getJson<RepositoryReport>(
-    `/api/public/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/report`,
-    signal,
-  );
+/**
+ * The report for one repository.
+ *
+ * A signed-in account goes to its own door first: the public endpoint only answers for repositories
+ * in the public directory, and answering "not reviewed" for a private repository the person owns is
+ * the one answer that is always wrong. The public endpoint stays the fallback, because a repository
+ * an account does not cover can still be readable by everyone.
+ */
+export async function fetchReport(
+  owner: string,
+  name: string,
+  options: { account?: boolean; signal?: AbortSignal } = {},
+): Promise<RepositoryReport> {
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/report`;
+  if (options.account === true) {
+    try {
+      return await getJson<RepositoryReport>(`/api/me${path}`, options.signal);
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      if (status !== 401 && status !== 404 && status !== 501) throw error;
+    }
+  }
+  return getJson<RepositoryReport>(`/api/public${path}`, options.signal);
 }
 
 /** `owner/name`, trimmed, with no protocol and no trailing slash. Returns null for anything else. */

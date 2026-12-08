@@ -158,6 +158,8 @@ export async function statusCommand(ctx: RunContext, argv: readonly string[]): P
     }
   }
   io.out("");
-  io.out("A repository with no score has not been scanned yet: open a pull request, or run `repo-doctor scan` locally.");
+  io.out(
+    "A repository with no score has not been scanned yet: run `repo-doctor scan --remote <owner/repo>` to scan it here, or open a pull request.",
+  );
   return EXIT.ok;
 }

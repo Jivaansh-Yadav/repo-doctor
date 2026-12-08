@@ -43,7 +43,8 @@ import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import type { ScanJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
-import { createStore, type Store, type StoredReview } from "./store.js";
+import { createStore, repositoryRecord, type RepositoryRecord, type Store, type StoredReview } from "./store.js";
+import { isSafeName, reportFor, REPORT_LIMIT, summarizeRepository } from "./api.js";
 
 const STATE_TTL_SECONDS = 600;
 
@@ -220,6 +221,14 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       const rows = await Promise.all(
         repositories.map(async (listed) => {
           const record = await store.findRepository(listed.fullName).catch(() => null);
+          // The listing is the authority on visibility. A record written by an older pass said
+          // "neither public nor private", which kept public repositories out of the directory; a
+          // signed-in visit repairs it without waiting for the next push.
+          if (record !== null && (record.isPrivate !== listed.isPrivate || record.isPublic === listed.isPrivate)) {
+            await store
+              .upsertRepository({ ...record, isPrivate: listed.isPrivate, isPublic: !listed.isPrivate })
+              .catch(() => undefined);
+          }
           const review =
             record === null
               ? null
@@ -362,6 +371,123 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
   });
 
   /**
+   * The repository a caller is asking about, but only if their own installation covers it. Used by
+   * every account-scoped route so there is one place that decides what a person may read.
+   */
+  async function scopeOf(
+    c: Context<{ Bindings: Env }>,
+    identity: GithubIdentity,
+    owner: string,
+    repo: string,
+  ): Promise<{ installationId: number; listed: InstallationRepo } | null> {
+    const fullName = `${owner}/${repo}`.toLowerCase();
+    for (const installation of identity.installations) {
+      let listed: InstallationRepo[] = [];
+      try {
+        listed = await listRepos(c.env, installation.id);
+      } catch {
+        continue;
+      }
+      const match = listed.find((entry) => entry.fullName.toLowerCase() === fullName);
+      if (match !== undefined) return { installationId: installation.id, listed: match };
+    }
+    return null;
+  }
+
+  /** Identity of a request, or the response that refuses it. */
+  async function subjectOf(
+    c: Context<{ Bindings: Env }>,
+  ): Promise<{ identity: GithubIdentity } | { refusal: Response }> {
+    const auth = authOf(c);
+    if (auth === null) return { refusal: c.json({ error: "sign-in is not configured" }, 501) };
+    const caller = await callerOf(c, auth);
+    if (caller === null) return { refusal: c.json({ error: "not signed in" }, 401) };
+    return { identity: identityFrom(caller.kind === "session" ? caller.session : caller.token) };
+  }
+
+  /**
+   * The stored record for a repository the caller can see, created on first read so a new
+   * installation has somewhere to write its first scan.
+   */
+  async function recordOf(
+    c: Context<{ Bindings: Env }>,
+    scope: { installationId: number; listed: InstallationRepo },
+  ): Promise<RepositoryRecord> {
+    const store = storeFor(c.env);
+    const existing = await store.findRepository(scope.listed.fullName).catch(() => null);
+    if (existing !== null) return existing;
+
+    const meta = await lookupRepo(c.env, scope.installationId, scope.listed.owner, scope.listed.name);
+    const record = repositoryRecord(
+      {
+        id: meta.id,
+        owner: scope.listed.owner,
+        name: scope.listed.name,
+        fullName: scope.listed.fullName,
+        installationId: scope.installationId,
+        repositoryPrivate: meta.private,
+      },
+      null,
+    );
+    await store.upsertRepository(record);
+    return record;
+  }
+
+  /**
+   * The report for a repository the caller can see, private or not. The public endpoints stay
+   * public-only: this is the door a signed-in person walks through, and it answers for their own
+   * installation without making anything else readable.
+   */
+  app.get("/api/me/repos/:owner/:repo/report", async (c) => {
+    const subject = await subjectOf(c);
+    if ("refusal" in subject) return subject.refusal;
+
+    const owner = c.req.param("owner");
+    const repo = c.req.param("repo");
+    if (!isSafeName(owner) || !isSafeName(repo)) return c.json({ error: "not found" }, 404);
+
+    const scope = await scopeOf(c, subject.identity, owner, repo);
+    if (scope === null) return c.json({ error: "not found" }, 404);
+
+    let record: RepositoryRecord;
+    try {
+      record = await recordOf(c, scope);
+    } catch (error) {
+      log("warn", "account report lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      return c.json({ error: `could not read ${owner}/${repo}` }, 502);
+    }
+
+    const reviews = await storeFor(c.env).listReviews(record.id, REPORT_LIMIT);
+    c.header("cache-control", "private, no-store");
+    return c.json(reportFor(record, reviews, new Date(now()).toISOString()));
+  });
+
+  /** The same summary the public endpoint returns, for a repository only this account can see. */
+  app.get("/api/me/repos/:owner/:repo", async (c) => {
+    const subject = await subjectOf(c);
+    if ("refusal" in subject) return subject.refusal;
+
+    const owner = c.req.param("owner");
+    const repo = c.req.param("repo");
+    if (!isSafeName(owner) || !isSafeName(repo)) return c.json({ error: "not found" }, 404);
+
+    const scope = await scopeOf(c, subject.identity, owner, repo);
+    if (scope === null) return c.json({ error: "not found" }, 404);
+
+    let record: RepositoryRecord;
+    try {
+      record = await recordOf(c, scope);
+    } catch (error) {
+      log("warn", "account summary lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      return c.json({ error: `could not read ${owner}/${repo}` }, 502);
+    }
+
+    const reviews = await storeFor(c.env).listReviews(record.id, 30);
+    c.header("cache-control", "private, no-store");
+    return c.json(summarizeRepository(record, reviews));
+  });
+
+  /**
    * Ask for a whole-repository scan. The one way to get metrics for a repository that has been
    * installed but has not seen a push: no webhook will ever arrive for it otherwise.
    *
@@ -377,7 +503,6 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
 
     const owner = c.req.param("owner");
     const repo = c.req.param("repo");
-    const fullName = `${owner}/${repo}`.toLowerCase();
     const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
 
     const minute = Math.floor(now() / 60_000);
@@ -385,22 +510,11 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       return c.json({ error: "too many scan requests" }, 429);
     }
 
-    let installationId: number | null = null;
-    for (const installation of identity.installations) {
-      let listed: InstallationRepo[] = [];
-      try {
-        listed = await listRepos(c.env, installation.id);
-      } catch {
-        continue;
-      }
-      if (listed.some((entry) => entry.fullName.toLowerCase() === fullName)) {
-        installationId = installation.id;
-        break;
-      }
-    }
-    if (installationId === null) {
+    const scope = await scopeOf(c, identity, owner, repo);
+    if (scope === null) {
       return c.json({ error: `the App is not installed on ${owner}/${repo}` }, 404);
     }
+    const installationId = scope.installationId;
 
     // The installation token is the authority on the repository id and its default branch.
     const store = storeFor(c.env);

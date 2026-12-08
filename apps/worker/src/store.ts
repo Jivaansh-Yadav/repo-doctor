@@ -69,6 +69,48 @@ export interface Store {
   listPublicRepositories(): Promise<RepositoryRecord[]>;
 }
 
+export interface RepositoryInput {
+  id: number;
+  owner: string;
+  name: string;
+  fullName?: string;
+  installationId: number;
+  /** `repository.private` from the event that mentioned it. Absent when the payload did not say. */
+  repositoryPrivate?: boolean;
+}
+
+/**
+ * The record a pass writes.
+ *
+ * Visibility is the only field a pass can get wrong without noticing: an omitted flag used to mean
+ * "not public and not private", which kept every repository out of the public directory forever.
+ * So the payload is the authority when it spoke, and silence falls back to what was already stored —
+ * and to "not public" when nothing was, because guessing the other way leaks a repository name.
+ */
+export function repositoryRecord(input: RepositoryInput, existing: RepositoryRecord | null): RepositoryRecord {
+  const isPrivate = input.repositoryPrivate ?? existing?.isPrivate ?? false;
+  const isPublic =
+    input.repositoryPrivate === undefined ? (existing?.isPublic ?? false) : !input.repositoryPrivate;
+  return {
+    id: input.id,
+    owner: input.owner,
+    name: input.name,
+    fullName: input.fullName ?? `${input.owner}/${input.name}`,
+    installationId: input.installationId,
+    isPrivate,
+    isPublic,
+  };
+}
+
+/** Read the current record, then write the corrected one. One round trip more than a blind upsert. */
+export async function recordRepository(store: Store, input: RepositoryInput): Promise<RepositoryRecord> {
+  const fullName = input.fullName ?? `${input.owner}/${input.name}`;
+  const existing = await store.findRepository(fullName).catch(() => null);
+  const record = repositoryRecord(input, existing);
+  await store.upsertRepository(record);
+  return record;
+}
+
 /** In-isolate store for `wrangler dev` and tests. Never used when Supabase is configured. */
 export function memoryStore(): Store {
   const reviews = new Map<string, StoredReview>();

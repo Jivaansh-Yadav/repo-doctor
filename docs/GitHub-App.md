@@ -182,9 +182,19 @@ POST /api/repos/:owner/:repo/scan   → 202 { queued: true, branch: "main" }
   tree, an oversized file or a capped file count each adds a note to the report rather than shrinking
   the score silently.
 
-The dashboard exposes it as "scan now" on every repository row that has no score, in the register and
-on the connect page. It polls `GET /api/me` until the score appears, so the row only changes when
-something was actually stored.
+The dashboard exposes it as "scan now" on every repository row that has no score, in the register, on
+the connect page, and in the empty report of a repository that has been installed but never read. It
+polls `GET /api/me` until the score appears, so the row only changes when something was actually
+stored.
+
+The CLI reaches the same endpoint:
+
+```
+repo-doctor scan --remote              # the repository this clone came from
+repo-doctor scan --remote acme/api     # or name it
+```
+
+It waits for the stored score and prints it, because "queued" is not an answer.
 
 ## Commands
 
@@ -250,10 +260,21 @@ your own account:
 | `GET /api/public/repos/:owner/:repo` | the repository summary plus its last 30 reviews                             |
 | `GET /api/me`                        | your installations and their repositories, scores merged from the store     |
 | `POST /api/repos/:owner/:repo/scan`  | queues a whole-repository scan; `202 { queued }` or the score it already has |
+| `GET /api/me/repos/:owner/:repo`      | the summary for a repository your installation covers, private included  |
+| `GET /api/me/repos/:owner/:repo/report` | the full ledger for the same repository                                 |
 | `GET /healthz`                       | `{ ok: true, version }`                                                     |
 
-Private repositories are **absent**, not forbidden: an unlisted repository and a private one return
-the same `404`, so the endpoint cannot be used to enumerate private repositories. Responses are
+Private repositories are **absent** from the public endpoints, not forbidden: an unlisted
+repository and a private one return the same `404`, so `/api/public` cannot be used to enumerate
+them. A signed-in account reads its own through `/api/me/repos/...`, which resolves the repository
+from the caller's installations and answers `private, no-store`; the public endpoints never gained a
+session-aware branch, so a caching proxy cannot be talked into serving one person's report to
+another.
+
+Visibility is written from the event that mentioned the repository (`repository.private`), and an
+older record that said "neither public nor private" is repaired when the account page reads it. A
+pass that omitted the flag used to keep every repository out of the directory forever — the
+directory was empty on a deployment that had been reviewing pull requests for days. Responses are
 `cache-control: public, max-age=60` and CORS is limited to `DASHBOARD_ORIGIN`. The account endpoints
 are `no-store` and read the cookie, never a query string.
 

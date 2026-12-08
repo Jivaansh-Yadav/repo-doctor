@@ -36,7 +36,7 @@ import {
   type PullSummary,
 } from "@repo-doctor/github";
 import type { ReviewJob } from "./jobs.js";
-import type { Conclusion, Store, StoredFinding } from "./store.js";
+import { recordRepository, type Conclusion, type Store, type StoredFinding } from "./store.js";
 import { errorMessage, log } from "./log.js";
 import { recordReview, type AnalyticsSink } from "./metrics.js";
 
@@ -258,14 +258,12 @@ export async function reviewPullRequest(deps: ReviewDeps, job: ReviewJob): Promi
     }
 
     try {
-      await deps.store.upsertRepository({
+      await recordRepository(deps.store, {
         id: job.repositoryId,
         owner: job.owner,
         name: job.repo,
-        fullName: `${job.owner}/${job.repo}`,
         installationId: job.installationId,
-        isPrivate: false,
-        isPublic: false,
+        ...(job.repositoryPrivate === undefined ? {} : { repositoryPrivate: job.repositoryPrivate }),
       });
       await deps.store.saveReview({
         repositoryId: job.repositoryId,

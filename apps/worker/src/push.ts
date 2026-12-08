@@ -47,6 +47,7 @@ const pushEventSchema = z
         id: z.number(),
         name: z.string(),
         full_name: z.string(),
+        private: z.boolean().optional(),
         default_branch: z.string().optional(),
         owner: z.object({ login: z.string() }).passthrough(),
       })
@@ -133,6 +134,7 @@ export function decidePush(payload: unknown, deliveryId: string, options: PushOp
       repositoryId: data.repository.id,
       owner: data.repository.owner.login,
       repo: data.repository.name,
+      ...(data.repository.private === undefined ? {} : { repositoryPrivate: data.repository.private }),
       ref: data.ref,
       branch,
       before: created ? null : data.before,

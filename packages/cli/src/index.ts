@@ -29,7 +29,7 @@ interface Command {
 
 const COMMANDS: Readonly<Record<string, Command>> = {
   check: { summary: "Review a change (staged, a diff, named files, or the working tree).", run: checkCommand },
-  scan: { summary: "Scan every tracked file in the repository.", run: scanCommand },
+  scan: { summary: "Scan every tracked file here, or with --remote scan a repository on the server.", run: scanCommand },
   fix: { summary: "Apply the fixes rules marked safe.", run: fixCommand },
   baseline: { summary: "Show or rewrite the baseline.", run: baselineCommand },
   explain: { summary: "Explain a rule or a finding.", run: explainCommand },
@@ -60,6 +60,7 @@ function helpText(): string {
     "  repo-doctor check --staged --format agent      # what a pre-commit hook runs",
     "  repo-doctor check --diff main --pass pr        # review a branch like a pull request",
     "  repo-doctor scan --fail-on high                # full repository, fail on high or worse",
+    "  repo-doctor scan --remote                      # the same scan, run and stored by the service",
     "  repo-doctor init --preset strict --baseline    # set a repository up",
     "  repo-doctor mcp                                # expose the check to an agent over MCP",
     "  repo-doctor login && repo-doctor status        # connect this machine, then list scores",

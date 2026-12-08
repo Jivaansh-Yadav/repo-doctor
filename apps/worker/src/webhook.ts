@@ -82,6 +82,7 @@ function baseJob(
     repositoryId: repository.id,
     owner: repository.owner.login,
     repo: repository.name,
+    ...(repository.private === undefined ? {} : { repositoryPrivate: repository.private }),
     pullNumber,
     trigger: "opened",
     deliveryId,

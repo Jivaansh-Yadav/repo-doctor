@@ -164,11 +164,13 @@ export default function App() {
       const cached = cache.current.get(key);
       if (cached) return cached;
       const [owner = "", name = ""] = fullName.split("/");
-      const raw = demo ? mockReport(fullName) : await fetchReport(owner, name);
+      const raw = demo
+        ? mockReport(fullName)
+        : await fetchReport(owner, name, { account: account.state.status === "connected" });
       cache.current.set(key, raw);
       return raw;
     },
-    [demo],
+    [demo, account.state.status],
   );
 
   const navigate = useCallback((next: Route) => {
@@ -186,11 +188,11 @@ export default function App() {
       if (!demo) {
         const [owner = "", name = ""] = fullName.split("/");
         try {
-          const raw = await fetchReport(owner, name);
+          const raw = await fetchReport(owner, name, { account: account.state.status === "connected" });
           cache.current.set(fullName.toLowerCase(), raw);
         } catch (error) {
           if (error instanceof ApiError && error.status === 404) {
-            return "No public reviews are stored for that repository. Install the App, make it public, or check the spelling.";
+            return "No reviews are stored for that repository. Install the App on it, or check the spelling.";
           }
           return "The API did not answer. Try again in a moment.";
         }
@@ -201,7 +203,7 @@ export default function App() {
       open(fullName);
       return null;
     },
-    [added, demo, open, repos],
+    [account.state.status, added, demo, open, repos],
   );
 
   const removeRepository = useCallback(
@@ -414,6 +416,17 @@ export default function App() {
             loadReport={loadReport}
             demo={demo}
             onBack={() => navigate({ name: "portfolio" })}
+            onScan={
+              account.state.status === "connected" && !demo
+                ? async () => {
+                    // The cached report is the "nothing stored" answer this button exists to replace.
+                    cache.current.delete(route.fullName.toLowerCase());
+                    await scanAndWait(route.fullName).catch(() => false);
+                    cache.current.delete(route.fullName.toLowerCase());
+                    await account.refresh();
+                  }
+                : undefined
+            }
           />
         )}
       </main>
@@ -449,15 +462,20 @@ function ReportRoute({
   loadReport,
   demo,
   onBack,
+  onScan,
 }: {
   fullName: string;
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   demo: boolean;
   onBack: () => void;
+  /** Ask for a scan of this repository, when the account covers it. */
+  onScan?: () => Promise<void>;
 }) {
   const [state, setState] = useState<
     { status: "loading" } | { status: "ready"; raw: RepositoryReport } | { status: "error"; message: string }
   >({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [scanning, setScanning] = useState<"idle" | "running" | "failed">("idle");
 
   useEffect(() => {
     let alive = true;
@@ -470,14 +488,14 @@ function ReportRoute({
         if (!alive) return;
         const message =
           error instanceof ApiError && error.status === 404
-            ? "No public reviews are stored for this repository. It may be private, or the App is not installed on it."
+            ? "No reviews are stored for this repository yet. The App reads it only once it is installed here, and the first scan has to run."
             : "The report could not be loaded.";
         setState({ status: "error", message });
       });
     return () => {
       alive = false;
     };
-  }, [fullName, loadReport]);
+  }, [fullName, loadReport, attempt]);
 
   if (state.status === "loading") {
     return (
@@ -506,9 +524,33 @@ function ReportRoute({
         <div className="state">
           <p className="state-title">No scans yet</p>
           <p className="muted">
-            This repository is watched, but no review has been stored. Open a pull request or wait for the scheduled
-            scan.
+            {onScan === undefined
+              ? "This repository is watched, but no review has been stored. Open a pull request or wait for the scheduled scan."
+              : "Nothing has been stored for this repository yet. A scan reads the default branch now — it takes about half a minute."}
           </p>
+          {onScan === undefined ? null : (
+            <span className="state-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={scanning === "running"}
+                onClick={() => {
+                  setScanning("running");
+                  void onScan()
+                    .then(() => {
+                      setScanning("idle");
+                      setAttempt((count) => count + 1);
+                    })
+                    .catch(() => setScanning("failed"));
+                }}
+              >
+                {scanning === "running" ? "Scanning…" : "Scan now"}
+              </button>
+              {scanning === "failed" ? (
+                <span className="muted small">That scan did not finish. Try again in a moment.</span>
+              ) : null}
+            </span>
+          )}
         </div>
       </div>
     );

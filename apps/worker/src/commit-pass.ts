@@ -60,7 +60,7 @@ import type { PushJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
 import { recordReview } from "./metrics.js";
 import type { ReviewDeps } from "./review.js";
-import type { Conclusion } from "./store.js";
+import { recordRepository, type Conclusion } from "./store.js";
 
 /** A push that touches more critical findings than this gets one issue, not one comment each. */
 const MAX_COMMIT_COMMENTS = 10;
@@ -510,14 +510,13 @@ export async function reviewPush(deps: ReviewDeps, job: PushJob): Promise<Commit
     collected.notes.push(...(await reportCriticals(deps, job, collected)));
 
     try {
-      await deps.store.upsertRepository({
+      await recordRepository(deps.store, {
         id: job.repositoryId,
         owner: job.owner,
         name: job.repo,
         fullName: ref,
         installationId: job.installationId,
-        isPrivate: false,
-        isPublic: false,
+        ...(job.repositoryPrivate === undefined ? {} : { repositoryPrivate: job.repositoryPrivate }),
       });
       await deps.store.saveReview({
         repositoryId: job.repositoryId,

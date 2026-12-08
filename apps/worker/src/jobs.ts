@@ -18,6 +18,8 @@ export interface ReviewJob {
   repositoryId: number;
   owner: string;
   repo: string;
+  /** `repository.private` from the event. Absent on jobs enqueued before the field existed. */
+  repositoryPrivate?: boolean;
   pullNumber: number;
   trigger: ReviewTrigger | "command";
   deliveryId: string;
@@ -42,6 +44,8 @@ export interface PushJob {
   repositoryId: number;
   owner: string;
   repo: string;
+  /** `repository.private` from the push payload, so the directory knows what this repository is. */
+  repositoryPrivate?: boolean;
   /** Full ref, e.g. `refs/heads/main`. */
   ref: string;
   branch: string;
