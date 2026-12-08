@@ -5,6 +5,7 @@
 
 import type { Severity } from "@repo-doctor/core";
 import type { Env } from "./env.js";
+import { createKvStore } from "./kv-store.js";
 import { createSupabaseStore } from "./supabase-store.js";
 
 export type Conclusion = "success" | "failure" | "neutral";
@@ -132,10 +133,19 @@ export function memoryStore(): Store {
 
 let fallback: Store | null = null;
 
+/**
+ * Precedence: an explicit database, then KV, then the in-isolate map.
+ *
+ * KV sits in the middle because it is the difference between "deployed and empty" and "deployed
+ * and useful": the memory store is per isolate, so a hosted dashboard that fell back to it showed
+ * whatever the isolate that answered the request had happened to see. The map stays last for
+ * `wrangler dev` and tests, where a namespace binding is not there to write to.
+ */
 export function createStore(env: Env): Store {
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) {
     return createSupabaseStore({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY });
   }
+  if (env.DATA !== undefined) return createKvStore(env.DATA);
   fallback ??= memoryStore();
   return fallback;
 }

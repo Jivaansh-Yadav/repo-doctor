@@ -178,22 +178,57 @@ Commands are rate-limited per actor per hour through the same KV namespace (20 p
 `ignore` writes to the `ignores` table, so it survives the pull request — it is a repository-level
 suppression, unlike `ignorePaths`, which is per configuration file.
 
+## Accounts
+
+Three surfaces read the same identity: the dashboard, the App, and the CLI. The dashboard is where
+the account is created, and it is the only place a person can approve a machine.
+
+| Endpoint                  | Who calls it      | What it does                                                       |
+| ------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `GET /api/auth/config`    | the dashboard     | is OAuth configured, what is the App slug, where is the install URL |
+| `GET /api/auth/login`     | a browser         | redirects to GitHub with a signed `state`                           |
+| `GET /api/auth/callback`  | GitHub            | exchanges the code, sets an HttpOnly `rd_session` cookie            |
+| `POST /api/auth/token`    | the dashboard     | a personal access token as a fallback when OAuth is not configured  |
+| `GET /api/me`             | the dashboard     | the installations, their repositories, and each newest score        |
+| `POST /api/cli/device`    | the CLI           | starts a device code, returns URL and user code                     |
+| `POST /api/cli/approve`   | a browser only    | binds a device code to the signed-in account                        |
+| `POST /api/cli/device/poll` | the CLI         | `pending`, `approved` with a token, or `expired`                    |
+| `GET /api/cli/whoami`     | the CLI           | the login behind a bearer token                                     |
+| `GET /api/cli/repos`      | the CLI           | the same merged view `/api/me` returns                              |
+
+Nothing stores a GitHub credential. An OAuth code, or a pasted token, is used once to read the login
+and the installations; that identity goes into KV, and the credential is dropped. Sessions live 30
+days in `AUTH` (`auth:session:*`), CLI tokens 180 (`auth:token:*`, digest only), and device codes 10
+minutes (`auth:device:*`). The cookie is `HttpOnly`, `SameSite=Lax`, `Secure` on https, and its value
+is an HMAC of the session id under `SESSION_SECRET` — a cookie cannot be forged by inventing an id,
+and `POST /api/cli/approve` refuses a bearer token because only a person should be able to bind a
+machine.
+
+To turn on OAuth: in the App's settings, set the callback URL to `https://<worker>/api/auth/callback`,
+generate a client secret, and upload both halves as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+Until then `GET /api/auth/config` reports `oauth: false` and the dashboard offers the token form
+instead of a dead button.
+
 ## Dashboard
 
-`apps/dashboard` is a React + Vite app that reads two public endpoints:
+`apps/dashboard` is a React + Vite app that reads the public endpoints and, when you are signed in,
+your own account:
 
 | Endpoint                             | Returns                                                                     |
 | ------------------------------------ | --------------------------------------------------------------------------- |
 | `GET /api/public/repos`              | repositories that opted into public visibility: `{ owner, name, fullName }` |
 | `GET /api/public/repos/:owner/:repo` | the repository summary plus its last 30 reviews                             |
+| `GET /api/me`                        | your installations and their repositories, scores merged from the store     |
 | `GET /healthz`                       | `{ ok: true, version }`                                                     |
 
 Private repositories are **absent**, not forbidden: an unlisted repository and a private one return
 the same `404`, so the endpoint cannot be used to enumerate private repositories. Responses are
-`cache-control: public, max-age=60` and CORS is limited to `DASHBOARD_ORIGIN`.
+`cache-control: public, max-age=60` and CORS is limited to `DASHBOARD_ORIGIN`. The account endpoints
+are `no-store` and read the cookie, never a query string.
 
-With no `SUPABASE_URL`, the dashboard renders a bundled demo dataset instead of an empty page — that
-is how it can be developed and shown without a database.
+A signed-in account is a second source of rows for the portfolio: they come first, deduplicated by
+`owner/name`, so the dashboard is useful before anything is public. With no account and no public
+repositories, it still falls back to the bundled demo dataset — an empty grid explains nothing.
 
 ## What is stored
 

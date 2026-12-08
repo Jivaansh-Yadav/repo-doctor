@@ -42,8 +42,37 @@ A project that vendored the CLI can also call `node_modules/.bin/repo-doctor`.
 | `rules`    | Lists the registry, filtered by category or tier.                               | 0 / 2                                      |
 | `init`     | Writes the config, the workflow, the pre-commit hook and the `AGENTS.md` block. | 0 / 2 / 3                                  |
 | `mcp`      | Serves `check` over the Model Context Protocol on stdio, for a coding agent.    | 0 (until stdin closes)                     |
+| `login`    | Approves this machine against the dashboard with a device code.                 | 0 / 1 / 3                                  |
+| `logout`   | Revokes that token at the Worker and deletes the local file.                    | 0 / 1                                      |
+| `whoami`   | Prints the account this machine is signed in as.                                | 0 signed out / 1                           |
+| `status`   | Lists the repositories the account can read, with their newest score.           | 0 / 1                                      |
 
 `repo-doctor help <command>` prints one command's usage.
+
+## Signed in
+
+`check` and `scan` need no account: they read your working tree and exit. The four account commands
+are for the other half of the product — the numbers a team looks at on the dashboard — and they read
+the same `GET /api/me` document the browser reads, so a terminal and a tab can never disagree about a
+score.
+
+```bash
+npx repo-doctor-cli login     # prints a code, opens /#/cli, approve it once
+npx repo-doctor-cli status    # the estate, newest score first
+npx repo-doctor-cli whoami    # the login behind those numbers
+npx repo-doctor-cli logout    # revoke, then delete
+```
+
+`login` uses a device code, not a secret pasted into a shell history: the token is minted only after
+a person approves the code in a browser, and the file it lands in is mode `600` at
+`$REPO_DOCTOR_CONFIG`, else `$XDG_CONFIG_HOME/repo-doctor/credentials.json`, else
+`~/.config/repo-doctor/credentials.json`. The Worker stores the SHA-256 digest, so a copy of that file
+is the only copy of that credential that works. `status` exits `1` when it is not signed in, so it
+can gate a script; `--format json` prints the document verbatim.
+
+Point the CLI at another deployment with `REPO_DOCTOR_API=https://…`, set for both `login` and the
+commands that read the account; the base URL is stored next to the token, so a token minted by one
+Worker is never sent to another.
 
 ## Exit codes
 

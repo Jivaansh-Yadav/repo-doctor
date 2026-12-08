@@ -4,6 +4,7 @@ import {
   fetchRepositories,
   fetchReport,
   parseFullName,
+  type Pass,
   type RepositoryListItem,
   type RepositoryReport,
 } from "./api.js";
@@ -13,11 +14,18 @@ import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
 import { useTheme } from "./theme.js";
+import { useAccount } from "./account.js";
 import { ReportView } from "./views/Report.js";
 import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
+import { CliApprovalView, ConnectView } from "./views/Connect.js";
 
-type Route = { name: "portfolio" } | { name: "directory" } | { name: "report"; fullName: string };
+type Route =
+  | { name: "portfolio" }
+  | { name: "directory" }
+  | { name: "connect" }
+  | { name: "cli" }
+  | { name: "report"; fullName: string };
 
 const ADDED_KEY = "repo-doctor.added";
 
@@ -25,6 +33,8 @@ function parseRoute(hash: string): Route {
   const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
   if (clean === "" || clean === "portfolio") return { name: "portfolio" };
   if (clean === "repositories" || clean === "directory") return { name: "directory" };
+  if (clean === "connect") return { name: "connect" };
+  if (clean === "cli") return { name: "cli" };
   const match = /^r\/([^/]+)\/([^/]+)$/.exec(clean);
   if (match?.[1] && match[2]) return { name: "report", fullName: `${decodeURIComponent(match[1])}/${decodeURIComponent(match[2])}` };
   return { name: "portfolio" };
@@ -32,6 +42,8 @@ function parseRoute(hash: string): Route {
 
 function routeHash(route: Route): string {
   if (route.name === "directory") return "#/repositories";
+  if (route.name === "connect") return "#/connect";
+  if (route.name === "cli") return "#/cli";
   if (route.name === "report") return `#/r/${route.fullName}`;
   return "#/";
 }
@@ -64,6 +76,7 @@ export default function App() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
+  const account = useAccount();
   const cache = useRef(new Map<string, RepositoryReport>());
 
   const boot = useCallback(async () => {
@@ -97,8 +110,43 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /**
+   * A signed-in account is a second source of repositories. It comes first so a score from your own
+   * installation wins over a public row of the same name, and so the dashboard is useful before
+   * anything is public.
+   */
+  const accountItems = useMemo<RepositoryListItem[]>(() => {
+    if (account.state.status !== "connected") return [];
+    return account.state.me.installations.flatMap((installation) =>
+      installation.repositories.map((repo) => ({
+        owner: repo.owner,
+        name: repo.name,
+        fullName: repo.fullName,
+        isPrivate: repo.isPrivate,
+        latest:
+          repo.score === null
+            ? null
+            : {
+                pullNumber: null,
+                headSha: "",
+                commitSha: "",
+                pass: (repo.pass ?? "scheduled") as Pass,
+                score: repo.score,
+                conclusion: repo.conclusion ?? "neutral",
+                counts: repo.counts ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+                findings: repo.findings ?? 0,
+                createdAt: repo.scannedAt ?? new Date().toISOString(),
+              },
+        latestScan: null,
+      })),
+    );
+  }, [account.state]);
+
   const repos = useMemo(() => {
-    const list = tracked ?? [];
+    const merged = [...accountItems, ...(tracked ?? [])];
+    const list = merged.filter(
+      (item, index) => merged.findIndex((other) => other.fullName.toLowerCase() === item.fullName.toLowerCase()) === index,
+    );
     const seen = new Set(list.map((item) => item.fullName.toLowerCase()));
     const extra = added
       .filter((fullName) => !seen.has(fullName.toLowerCase()))
@@ -108,7 +156,7 @@ export default function App() {
         return { owner, name, fullName, isPrivate: false, latest: null, latestScan: null };
       });
     return [...list, ...extra];
-  }, [tracked, added, demo]);
+  }, [tracked, added, demo, accountItems]);
 
   const loadReport = useCallback(
     async (fullName: string): Promise<RepositoryReport> => {
@@ -172,7 +220,11 @@ export default function App() {
         ? `${route.fullName} · repo-doctor`
         : route.name === "directory"
           ? "Repositories · repo-doctor"
-          : "Portfolio · repo-doctor";
+          : route.name === "connect"
+            ? "Connect · repo-doctor"
+            : route.name === "cli"
+              ? "Approve a terminal · repo-doctor"
+              : "Portfolio · repo-doctor";
   }, [route]);
 
   useEffect(() => {
@@ -233,6 +285,17 @@ export default function App() {
           <a href="#/repositories" className={route.name === "directory" ? "is-active" : undefined}>
             Repositories
           </a>
+          <a href="#/connect" className={route.name === "connect" || route.name === "cli" ? "is-active" : undefined}>
+            Connect
+            {account.state.status === "connected" ? (
+              <span
+                className={`rail-dot ${
+                  account.state.me.installations.length === 0 ? "rail-dot--warn" : "rail-dot--good"
+                }`}
+                aria-hidden="true"
+              />
+            ) : null}
+          </a>
         </nav>
 
         <div className="rail-section">
@@ -281,6 +344,16 @@ export default function App() {
         </div>
 
         <div className="rail-foot">
+          {account.state.status === "connected" ? (
+            <a className="rail-user" href="#/connect" title={`Signed in as ${account.state.me.user.login}`}>
+              <img src={account.state.me.user.avatarUrl} alt="" width={20} height={20} />
+              <span>{account.state.me.user.login}</span>
+            </a>
+          ) : (
+            <a className="rail-signin" href="#/connect">
+              Connect GitHub
+            </a>
+          )}
           <span className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}>
             {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
           </span>
@@ -312,7 +385,12 @@ export default function App() {
             loadReport={loadReport}
             onOpen={open}
             onAdd={() => setDialogOpen(true)}
+            onConnect={() => navigate({ name: "connect" })}
           />
+        ) : route.name === "connect" ? (
+          <ConnectView account={account} onOpen={open} />
+        ) : route.name === "cli" ? (
+          <CliApprovalView account={account} />
         ) : route.name === "directory" ? (
           <DirectoryView
             repos={repos}

@@ -12,6 +12,7 @@ import {
   type GhClient,
 } from "@repo-doctor/github";
 import { isSafeName, listRepositories, reportFor, summarizeRepository, REPORT_LIMIT } from "./api.js";
+import { registerAuthRoutes, type AuthDeps } from "./auth-routes.js";
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import { errorMessage, log } from "./log.js";
@@ -30,6 +31,8 @@ export interface AppDeps {
   getClient: (installationId: number) => Promise<GhClient>;
   /** Metadata store. Injected so the public API can be tested without Supabase. */
   getStore: (env: Env) => Store;
+  /** Sign-in. Injected so the auth routes can be tested without GitHub. */
+  auth: AuthDeps;
 }
 
 async function defaultGetClient(env: Env, installationId: number): Promise<GhClient> {
@@ -56,6 +59,8 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   };
 
   app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
+
+  registerAuthRoutes(app, { getStore, ...(overrides.auth ?? {}) });
 
   app.post("/webhook", async (c) => {
     // Refuse a huge body before it is buffered: this endpoint is public and unauthenticated until

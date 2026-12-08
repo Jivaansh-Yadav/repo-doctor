@@ -1,0 +1,414 @@
+/**
+ * Sign in, connect, and hand a credential to a machine.
+ *
+ * Three groups of routes, each answering one question:
+ *
+ *   /api/auth/*   who is this browser?      (OAuth when configured, a pasted token otherwise)
+ *   /api/me       what can they see?        (installations, repositories, latest scores)
+ *   /api/cli/*    which machine is this?    (device approval, bearer tokens, the same view)
+ *
+ * The dashboard and the CLI read the same merged repository shape, so "my repos" in the browser and
+ * `repo-doctor status` in the terminal cannot drift apart.
+ */
+
+import type { Context, Hono } from "hono";
+import { z } from "zod";
+import { getInstallationOctokit } from "@repo-doctor/github";
+import {
+  appSlug,
+  approveDevice,
+  authorizeUrl,
+  createSession,
+  deleteSession,
+  exchangeCode,
+  fetchIdentity,
+  installUrl,
+  oauthConfigured,
+  parseCookie,
+  pollDevice,
+  randomToken,
+  readCliToken,
+  readSession,
+  readSessionId,
+  revokeCliToken,
+  SESSION_COOKIE,
+  SESSION_TTL_SECONDS,
+  signSessionId,
+  startDevice,
+  type CliToken,
+  type GithubIdentity,
+  type Session,
+} from "./auth.js";
+import { checkRateLimit } from "./commands.js";
+import { readAppSetup, type Env } from "./env.js";
+import { errorMessage, log } from "./log.js";
+import { createStore, type Store, type StoredReview } from "./store.js";
+
+const STATE_TTL_SECONDS = 600;
+
+export interface InstallationRepo {
+  owner: string;
+  name: string;
+  fullName: string;
+  isPrivate: boolean;
+}
+
+export interface RepositoryView extends InstallationRepo {
+  /** Newest whole-repository pass, or the newest review as a fallback — what the dashboard shows. */
+  score: number | null;
+  /** The per-severity counts, so the portfolio can weigh this row exactly like a public one. */
+  counts: Record<"critical" | "high" | "medium" | "low" | "info", number> | null;
+  findings: number | null;
+  conclusion: "success" | "failure" | "neutral" | null;
+  pass: string | null;
+  scannedAt: string | null;
+}
+
+export interface InstallationView {
+  id: number;
+  account: string;
+  type: string;
+  repositories: RepositoryView[];
+}
+
+export interface MeView {
+  user: { login: string; name: string | null; avatarUrl: string };
+  app: { slug: string; installUrl: string; oauth: boolean };
+  installations: InstallationView[];
+  totals: { repositories: number; scanned: number; findings: number };
+}
+
+export interface AuthDeps {
+  /** Installation-scoped repository listing. Injected so the routes are testable without an App. */
+  listInstallationRepositories?: (env: Env, installationId: number) => Promise<InstallationRepo[]>;
+  getStore?: (env: Env) => Store;
+  /** `fetch` used for the OAuth exchange and the identity lookup. */
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+type Caller =
+  | { kind: "session"; session: Session; sessionId: string }
+  | { kind: "token"; token: CliToken; bearer: string };
+
+const tokenBody = z.object({ token: z.string().min(8).max(4096) }).strict();
+const approveBody = z.object({ userCode: z.string().min(1).max(32), label: z.string().max(64).optional() }).strict();
+const pollBody = z.object({ deviceCode: z.string().min(8).max(256) }).strict();
+
+/** Octokit's installation listing, flattened to the four fields the product actually uses. */
+async function defaultListInstallationRepositories(env: Env, installationId: number): Promise<InstallationRepo[]> {
+  const octokit = await getInstallationOctokit(readAppSetup(env), installationId);
+  const response = await octokit.request("GET /installation/repositories", { per_page: 100 });
+  const body = response.data as {
+    repositories?: Array<{ owner?: { login?: string }; name?: string; full_name?: string; private?: boolean }>;
+  };
+  return (body.repositories ?? [])
+    .filter((repository) => typeof repository.full_name === "string")
+    .map((repository) => {
+      const [owner, name] = repository.full_name!.split("/");
+      return {
+        owner: repository.owner?.login ?? owner ?? "",
+        name: repository.name ?? name ?? "",
+        fullName: repository.full_name!,
+        isPrivate: repository.private === true,
+      };
+    });
+}
+
+function sessionCookie(value: string, maxAge: number): string {
+  return `${SESSION_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+function clearedCookie(): string {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+function originOf(c: Context<{ Bindings: Env }>): string {
+  return c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin;
+}
+
+function identityFrom(subject: Session | CliToken): GithubIdentity {
+  return {
+    login: subject.login,
+    githubId: "githubId" in subject ? subject.githubId : 0,
+    name: "name" in subject ? subject.name : null,
+    avatarUrl: "avatarUrl" in subject ? subject.avatarUrl : `https://github.com/${subject.login}.png`,
+    installations: subject.installations,
+  };
+}
+
+function viewOf(listed: InstallationRepo, review: StoredReview | null): RepositoryView {
+  return {
+    ...listed,
+    score: review?.score ?? null,
+    counts: review?.counts ?? null,
+    findings: review === null ? null : review.findings.length,
+    conclusion: review?.conclusion ?? null,
+    pass: review?.pass ?? null,
+    scannedAt: review?.createdAt ?? null,
+  };
+}
+
+export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps = {}): void {
+  const listRepos = deps.listInstallationRepositories ?? defaultListInstallationRepositories;
+  const now = deps.now ?? (() => Date.now());
+  const storeFor = deps.getStore ?? ((env: Env) => createStore(env));
+
+  const authOf = (c: Context<{ Bindings: Env }>): KVNamespace | null => c.env.AUTH ?? null;
+
+  /** The identity a request carries: a session cookie or a bearer token, never both. */
+  async function callerOf(c: Context<{ Bindings: Env }>, auth: KVNamespace): Promise<Caller | null> {
+    const bearer = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    if (bearer !== "") {
+      const token = await readCliToken(auth, bearer);
+      return token === null ? null : { kind: "token", token, bearer };
+    }
+
+    const raw = parseCookie(c.req.header("cookie"), SESSION_COOKIE);
+    const secret = c.env.SESSION_SECRET ?? "";
+    if (raw === null || secret === "") return null;
+    const sessionId = await readSessionId(secret, raw);
+    if (sessionId === null) return null;
+    const session = await readSession(auth, sessionId);
+    return session === null ? null : { kind: "session", session, sessionId };
+  }
+
+  /** One merge, used by the browser and the terminal alike. */
+  async function installationsFor(c: Context<{ Bindings: Env }>, identity: GithubIdentity): Promise<InstallationView[]> {
+    const store = storeFor(c.env);
+    const out: InstallationView[] = [];
+
+    for (const installation of identity.installations) {
+      let repositories: InstallationRepo[] = [];
+      try {
+        repositories = await listRepos(c.env, installation.id);
+      } catch (error) {
+        // A revoked or suspended installation must not blank the whole dashboard.
+        log("warn", "installation listing failed", { installation: installation.id, error: errorMessage(error) });
+      }
+
+      const rows = await Promise.all(
+        repositories.map(async (listed) => {
+          const record = await store.findRepository(listed.fullName).catch(() => null);
+          const review =
+            record === null
+              ? null
+              : ((await store.getLatestScan(record.id).catch(() => null)) ??
+                (await store.getLatestReview(record.id).catch(() => null)));
+          return viewOf(listed, review);
+        }),
+      );
+
+      out.push({ id: installation.id, account: installation.account, type: installation.type, repositories: rows });
+    }
+
+    return out;
+  }
+
+  /**
+   * What the dashboard needs to draw its first screen: whether "Sign in with GitHub" is possible at
+   * all, and where "Install" goes. Both are settings, not user data, so they cache.
+   */
+  app.get("/api/auth/config", (c) => {
+    c.header("cache-control", "public, max-age=300");
+    return c.json({
+      oauth: oauthConfigured(c.env),
+      appSlug: appSlug(c.env),
+      installUrl: installUrl(c.env),
+    });
+  });
+
+  app.get("/api/auth/login", async (c) => {
+    const auth = authOf(c);
+    if (auth === null || !oauthConfigured(c.env)) {
+      return c.json({ error: "github sign-in is not configured" }, 501);
+    }
+    const next = c.req.query("next") ?? "/";
+    // Only same-origin paths: `next` is echoed into a redirect, so an absolute URL would be an
+    // open redirect dressed up as a login.
+    const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    const state = randomToken(16);
+    await auth.put(`auth:state:${state}`, safeNext, { expirationTtl: STATE_TTL_SECONDS });
+    return c.body(null, 302, {
+      location: authorizeUrl(c.env, `${originOf(c)}/api/auth/callback`, state),
+      "set-cookie": `rd_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${STATE_TTL_SECONDS}`,
+    });
+  });
+
+  app.get("/api/auth/callback", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const code = c.req.query("code") ?? "";
+    const state = c.req.query("state") ?? "";
+    const stored = state === "" ? null : await auth.get(`auth:state:${state}`);
+    // A state this Worker did not issue is stale or forged; both end the same way.
+    if (stored === null) return c.redirect(`${originOf(c)}/?connect=expired`, 302);
+    await auth.delete(`auth:state:${state}`);
+
+    try {
+      const userToken = await exchangeCode(c.env, code, `${originOf(c)}/api/auth/callback`, deps.fetch ?? fetch);
+      const identity = await fetchIdentity(userToken, deps.fetch ?? fetch);
+      const sessionId = await createSession(auth, identity, now());
+      const signed = await signSessionId(c.env.SESSION_SECRET ?? "", sessionId);
+      return c.body(null, 302, {
+        location: `${originOf(c)}${stored}?connect=ok`,
+        "set-cookie": sessionCookie(signed, SESSION_TTL_SECONDS),
+      });
+    } catch (error) {
+      log("warn", "oauth callback failed", { error: errorMessage(error) });
+      return c.redirect(`${originOf(c)}/?connect=failed`, 302);
+    }
+  });
+
+  /**
+   * The token path, and the fallback for a deployment with no OAuth credentials. The token is
+   * verified once, turned into a session, and dropped: it is never written to KV, so a dump of the
+   * namespace cannot be replayed against GitHub.
+   */
+  app.post("/api/auth/token", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const minute = Math.floor(now() / 60_000);
+    if (!(await checkRateLimit(c.env.DEDUPE, `auth:token:${minute}`, 30))) {
+      return c.json({ error: "too many attempts" }, 429);
+    }
+
+    const parsed = tokenBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "expected { token }" }, 400);
+
+    try {
+      const identity = await fetchIdentity(parsed.data.token, deps.fetch ?? fetch);
+      const sessionId = await createSession(auth, identity, now());
+      const signed = await signSessionId(c.env.SESSION_SECRET ?? "", sessionId);
+      c.header("set-cookie", sessionCookie(signed, SESSION_TTL_SECONDS));
+      return c.json({
+        user: { login: identity.login, name: identity.name, avatarUrl: identity.avatarUrl },
+        installations: identity.installations,
+      });
+    } catch (error) {
+      const status = error instanceof Error && "status" in error ? (error as { status: number }).status : 502;
+      log("warn", "token sign-in failed", { status, error: errorMessage(error) });
+      return c.json({ error: status === 401 ? "GitHub rejected the token" : "could not reach GitHub" }, status as 401 | 502);
+    }
+  });
+
+  app.post("/api/auth/logout", async (c) => {
+    const auth = authOf(c);
+    const raw = parseCookie(c.req.header("cookie"), SESSION_COOKIE);
+    if (auth !== null && raw !== null) {
+      const sessionId = await readSessionId(c.env.SESSION_SECRET ?? "", raw);
+      if (sessionId !== null) await deleteSession(auth, sessionId);
+    }
+    c.header("set-cookie", clearedCookie());
+    return c.json({ ok: true });
+  });
+
+  /** The product's home screen: every repository the caller's installations can see, with scores. */
+  app.get("/api/me", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const caller = await callerOf(c, auth);
+    if (caller === null) return c.json({ error: "not signed in" }, 401);
+
+    const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
+    const installations = await installationsFor(c, identity);
+    const all = installations.flatMap((installation) => installation.repositories);
+
+    const view: MeView = {
+      user: { login: identity.login, name: identity.name, avatarUrl: identity.avatarUrl },
+      app: { slug: appSlug(c.env), installUrl: installUrl(c.env), oauth: oauthConfigured(c.env) },
+      installations,
+      totals: {
+        repositories: all.length,
+        scanned: all.filter((repository) => repository.score !== null).length,
+        findings: all.reduce((sum, repository) => sum + (repository.findings ?? 0), 0),
+      },
+    };
+    c.header("cache-control", "private, max-age=15");
+    return c.json(view);
+  });
+
+  // ── CLI ──────────────────────────────────────────────────────────────────────────────────────
+
+  app.post("/api/cli/device", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const minute = Math.floor(now() / 60_000);
+    if (!(await checkRateLimit(c.env.DEDUPE, `cli:device:${minute}`, 60))) {
+      return c.json({ error: "too many attempts" }, 429);
+    }
+    return c.json(await startDevice(auth, `${originOf(c)}/cli`, now()));
+  });
+
+  app.post("/api/cli/device/poll", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const parsed = pollBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "expected { deviceCode }" }, 400);
+    return c.json(await pollDevice(auth, parsed.data.deviceCode));
+  });
+
+  /** Where a signed-in browser turns a code shown by a terminal into a token on that machine. */
+  app.post("/api/cli/approve", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const caller = await callerOf(c, auth);
+    if (caller === null) return c.json({ error: "not signed in" }, 401);
+    // Approval is a human act in a browser. A bearer token approving another device code would let a
+    // leaked machine credential mint replacements for itself, so the session is required.
+    if (caller.kind !== "session") return c.json({ error: "approve from a browser" }, 403);
+
+    const parsed = approveBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "expected { userCode }" }, 400);
+    const label = parsed.data.label?.trim() || "cli";
+
+    const identity = identityFrom(caller.session);
+    const result = await approveDevice(auth, parsed.data.userCode, identity, label, now());
+    if (!result.ok) return c.json({ error: "that code has expired" }, 404);
+    return c.json({ ok: true, login: result.login, installations: identity.installations });
+  });
+
+  app.get("/api/cli/whoami", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const caller = await callerOf(c, auth);
+    if (caller === null) return c.json({ error: "not signed in" }, 401);
+
+    const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
+    return c.json({
+      login: identity.login,
+      avatarUrl: identity.avatarUrl,
+      installations: identity.installations,
+      token: caller.kind === "token" ? { label: caller.token.label, createdAt: caller.token.createdAt } : null,
+    });
+  });
+
+  /** The terminal's version of `/api/me`: the same merge without a browser. */
+  app.get("/api/cli/repos", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const caller = await callerOf(c, auth);
+    if (caller === null) return c.json({ error: "not signed in" }, 401);
+
+    const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
+    return c.json({ login: identity.login, installations: await installationsFor(c, identity) });
+  });
+
+  app.post("/api/cli/logout", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const bearer = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    if (bearer === "") return c.json({ error: "expected a bearer token" }, 401);
+    await revokeCliToken(auth, bearer);
+    return c.json({ ok: true });
+  });
+}

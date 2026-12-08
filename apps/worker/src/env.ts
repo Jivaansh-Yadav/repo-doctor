@@ -8,6 +8,19 @@ export interface Env {
   GITHUB_WEBHOOK_SECRET: string;
   DEDUPE: KVNamespace;
   REVIEW_QUEUE: Queue<QueueJob>;
+  /** Sessions, device codes and CLI tokens. Without it, sign-in is off and the site stays public. */
+  AUTH?: KVNamespace;
+  /** Review metadata, when there is no Supabase. See kv-store.ts. */
+  DATA?: KVNamespace;
+  /** HMAC key for the session cookie. Without it, no cookie can be trusted and nobody is signed in. */
+  SESSION_SECRET?: string;
+  /** The GitHub App's user-authorization credentials. Absent means sign-in falls back to a token. */
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  /** The App's slug: what "Install" links to. */
+  GITHUB_APP_SLUG?: string;
+  /** Canonical origin, when it differs from the request's. Used for OAuth redirects. */
+  PUBLIC_ORIGIN?: string;
   ENVIRONMENT?: string;
   DASHBOARD_ORIGIN?: string;
   LLM_API_KEY?: string;

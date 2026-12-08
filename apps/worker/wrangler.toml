@@ -20,6 +20,19 @@ run_worker_first = true
 binding = "DEDUPE"
 id = "e472ee8bee1c4af39226612725ad50a0"
 
+# Sessions, device codes, CLI tokens. Without this namespace the site is read-only: nobody can sign
+# in, so /api/me answers 501 and the dashboard shows the public directory instead.
+#   wrangler kv namespace create AUTH
+[[kv_namespaces]]
+binding = "AUTH"
+id = "af851e1a7cc54f2ba4fbbd642b85edd4"
+
+# Review metadata when there is no Supabase. Keyed for newest-first listing; see src/kv-store.ts.
+#   wrangler kv namespace create DATA
+[[kv_namespaces]]
+binding = "DATA"
+id = "266a1814efa24ea1b4c6b80a5720f674"
+
 # One review per message. Retries are bounded, then the message goes to the dead-letter queue.
 [[queues.producers]]
 binding = "REVIEW_QUEUE"
@@ -44,13 +57,18 @@ enabled = true
 
 [vars]
 ENVIRONMENT = "development"
-DASHBOARD_ORIGIN = "http://localhost:3000"
+DASHBOARD_ORIGIN = "https://repo-doctor.jivaanshyadav.workers.dev"
+PUBLIC_ORIGIN = "https://repo-doctor.jivaanshyadav.workers.dev"
+GITHUB_APP_SLUG = "repo-doctor-app"
 LLM_MODEL = "gpt-4o-mini"
 
 # Secrets, never committed:
 #   wrangler secret put GITHUB_APP_ID
 #   wrangler secret put GITHUB_PRIVATE_KEY
 #   wrangler secret put GITHUB_WEBHOOK_SECRET
+#   wrangler secret put SESSION_SECRET        (signs the dashboard cookie; required for sign-in)
+#   wrangler secret put GITHUB_CLIENT_ID      (App user authorisation; optional, enables OAuth)
+#   wrangler secret put GITHUB_CLIENT_SECRET
 #   wrangler secret put LLM_API_KEY          (optional: enables the AI review)
 #   wrangler secret put SUPABASE_URL         (optional: enables the dashboard)
 #   wrangler secret put SUPABASE_SERVICE_KEY

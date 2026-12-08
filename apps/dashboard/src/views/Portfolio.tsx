@@ -10,11 +10,13 @@ export function PortfolioView({
   loadReport,
   onOpen,
   onAdd,
+  onConnect,
 }: {
   repos: RepositoryListItem[];
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   onOpen: (fullName: string) => void;
   onAdd: () => void;
+  onConnect: () => void;
 }) {
   const portfolio = useMemo(() => buildPortfolio(repos), [repos]);
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
@@ -59,11 +61,16 @@ export function PortfolioView({
     return (
       <EmptyState
         title="No repositories yet"
-        hint="Install the GitHub App, add a repository by name, or import the ones your token can see."
+        hint="Connect GitHub and install the App, and every repository it can read lands here with its score."
         action={
-          <button type="button" className="button" onClick={onAdd}>
-            Add repository
-          </button>
+          <span className="state-actions">
+            <button type="button" className="button" onClick={onConnect}>
+              Connect GitHub
+            </button>
+            <button type="button" className="button button--ghost" onClick={onAdd}>
+              Add by name
+            </button>
+          </span>
         }
       />
     );

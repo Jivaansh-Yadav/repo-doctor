@@ -180,13 +180,26 @@ wrangler secret put GITHUB_APP_ID
 wrangler secret put GITHUB_PRIVATE_KEY    # the .pem, newlines included
 wrangler secret put GITHUB_WEBHOOK_SECRET
 wrangler secret put LLM_API_KEY           # optional
-wrangler secret put SUPABASE_URL          # optional, enables the dashboard
+wrangler kv namespace create AUTH          # OAuth sessions and CLI device codes
+wrangler kv namespace create DATA          # scores, when Supabase is not configured
+wrangler secret put SESSION_SECRET         # openssl rand -hex 32, signs the session cookie
+wrangler secret put GITHUB_CLIENT_ID       # optional, enables "Sign in with GitHub"
+wrangler secret put GITHUB_CLIENT_SECRET
+wrangler secret put SUPABASE_URL           # optional, a second store for the same reviews
 wrangler secret put SUPABASE_SERVICE_KEY
-wrangler deploy                           # one deploy: /webhook, /api/public/* and the dashboard
+wrangler deploy                           # one deploy: /webhook, /api/* and the dashboard
 ```
 
+Without `DATA`, the Worker falls back to an in-isolate `Map`: the dashboard stays empty forever and
+the only sign that something is wrong is that every page is. `SESSION_SECRET` is what makes a cookie
+a session; change it and everyone is signed out.
+
 The dashboard is then at `https://<worker>/` — same origin as the API it reads, so there is no second
-host and no CORS pair to keep in sync. Point the GitHub App's webhook at `https://<worker>/webhook` and subscribe to
+host and no CORS pair to keep in sync. `/#/connect` signs you in with the App's own OAuth client
+(`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, callback `https://<worker>/api/auth/callback`), lists
+every repository the installation can read, and hands the same account to the CLI through a device
+code. There is no second account system, and no GitHub token at rest: the code is exchanged for a
+login once, and the login is what the session stores. Point the GitHub App's webhook at `https://<worker>/webhook` and subscribe to
 _Pull request_, _Push_, _Issue comment_ and _Ping_. Repository permissions:
 
 | Permission                   | Why it is there                                                                                                        | Drop it and you lose                                        |

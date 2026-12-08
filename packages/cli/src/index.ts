@@ -13,9 +13,12 @@ import { checkCommand } from "./commands/check.js";
 import { explainCommand } from "./commands/explain.js";
 import { fixCommand } from "./commands/fix.js";
 import { initCommand } from "./commands/init.js";
+import { loginCommand } from "./commands/login.js";
+import { logoutCommand } from "./commands/logout.js";
 import { mcpCommand } from "./commands/mcp.js";
 import { rulesCommand } from "./commands/rules.js";
 import { scanCommand } from "./commands/scan.js";
+import { statusCommand, whoamiCommand } from "./commands/status.js";
 import { EXIT, processIo, type Io, type RunContext } from "./io.js";
 import { VERSION } from "./version.js";
 
@@ -33,6 +36,10 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   rules: { summary: "List the rules this build ships.", run: rulesCommand },
   init: { summary: "Write the config, workflow, hook and AGENTS.md block.", run: initCommand },
   mcp: { summary: "Serve the review over MCP on stdio, for a coding agent.", run: mcpCommand },
+  login: { summary: "Connect this machine to the dashboard, with a code you approve in the browser.", run: loginCommand },
+  logout: { summary: "Revoke this machine's token and delete it locally.", run: logoutCommand },
+  whoami: { summary: "Show the account this machine is connected as.", run: whoamiCommand },
+  status: { summary: "List the repositories the GitHub App watches, with their latest score.", run: statusCommand },
 };
 
 function helpText(): string {
@@ -55,6 +62,7 @@ function helpText(): string {
     "  repo-doctor scan --fail-on high                # full repository, fail on high or worse",
     "  repo-doctor init --preset strict --baseline    # set a repository up",
     "  repo-doctor mcp                                # expose the check to an agent over MCP",
+    "  repo-doctor login && repo-doctor status        # connect this machine, then list scores",
   ].join("\n");
 }
 

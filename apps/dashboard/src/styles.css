@@ -3604,6 +3604,372 @@ hr {
   }
 }
 
+/* ---------------------------------------------------------------- connect
+   The account surface: sign in, install, terminal. Three cards that answer "what is next?", so the
+   layout is a two-column grid on desktop and one column on a phone, and every card owns its own
+   heading. Nothing here hardcodes a colour: the tones come from the same semantic tokens the
+   severity ramp uses, because "healthy" and "critical" must mean the same thing on both screens. */
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.connect-narrow {
+  max-width: 560px;
+}
+
+.connect-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.connect-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.connect-form .input {
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  outline: none;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.connect-form .input:focus {
+  border-color: var(--line-focus);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.connect-form .input--code {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.connect-primary {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.connect-fallback {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 12px;
+}
+
+.connect-fallback summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.connect-fallback summary:hover {
+  color: var(--text-primary);
+}
+
+.connect-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.connect-user strong {
+  display: block;
+  font-size: var(--text-md);
+}
+
+.connect-avatar {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-hair);
+}
+
+.connect-user .pill {
+  margin-left: auto;
+}
+
+.connect-steps {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.connect-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+}
+
+.connect-steps li.is-next {
+  border-color: var(--line-hair);
+  background: var(--surface-sunken);
+}
+
+.step-tag {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-tertiary);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 0 4px;
+  vertical-align: 1px;
+}
+
+.connect-steps li.is-next .step-tag {
+  color: var(--accent-ink);
+  border-color: currentColor;
+}
+
+.step-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  margin-top: 6px;
+  flex: none;
+}
+
+.connect-steps li.is-done .step-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft);
+}
+
+.connect-steps li.is-next .step-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.connect-installation + .connect-installation {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.connect-installation-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.connect-repos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.connect-repo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.connect-repo:last-child {
+  border-bottom: 0;
+}
+
+.connect-repo-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connect-repo-name:hover {
+  color: var(--accent-ink);
+}
+
+.connect-repo-owner {
+  color: var(--text-tertiary);
+}
+
+.connect-private {
+  margin-left: 6px;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  padding: 0 3px;
+}
+
+.connect-repo-score {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.connect-repo-meta {
+  min-width: 12ch;
+  text-align: right;
+}
+
+.connect-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.connect-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.connect-list li {
+  padding-left: 12px;
+  border-left: 2px solid var(--line-soft);
+}
+
+.connect-list strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.connect-list code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+}
+
+.connect-snippet {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-hair);
+  background: var(--surface-sunken);
+  overflow-x: auto;
+}
+
+.connect-snippet code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.connect-approved .state-title {
+  color: var(--ok);
+}
+
+.rail-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.rail-dot--good {
+  background: var(--ok);
+}
+
+.rail-dot--warn {
+  background: var(--tone-warn);
+}
+
+.rail-user,
+.rail-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.rail-user img {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-hair);
+}
+
+.rail-user span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-user:hover,
+.rail-signin:hover {
+  color: var(--text-primary);
+}
+
+.state-actions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 980px) {
+  .connect-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .connect-repo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .connect-repo-meta {
+    display: none;
+  }
+}
+
 /* ---------------------------------------------------------------- print */
 
 @media print {
