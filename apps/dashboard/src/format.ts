@@ -64,6 +64,22 @@ export function gradeOf(score: number): string {
   return "E";
 }
 
+/** The console colour for a score: a phosphor-green-to-red ramp, borrowed from the flow-intel
+   grade map. Independent of gradeOf's letters so the two can tune separately — this one drives
+   the ring stroke and glow, gradeOf drives the text a human reads. */
+export function gradeColor(score: number): string {
+  if (score >= 87) return "#00ff88";
+  if (score >= 80) return "#00ee77";
+  if (score >= 67) return "#66ff99";
+  if (score >= 60) return "#a3e8ab";
+  if (score >= 47) return "#f7d774";
+  if (score >= 40) return "#f7b96e";
+  if (score >= 33) return "#ff8c5a";
+  if (score >= 27) return "#ff7042";
+  if (score >= 20) return "#ff5d5d";
+  return "#ff3b3b";
+}
+
 export function toneOf(score: number): "good" | "warn" | "bad" {
   if (score >= 90) return "good";
   if (score >= 75) return "warn";

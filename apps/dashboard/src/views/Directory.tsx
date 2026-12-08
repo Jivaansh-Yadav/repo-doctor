@@ -2,7 +2,7 @@ import { assessmentOf, riskOf } from "../model.js";
 import type { RepositoryListItem } from "../api.js";
 import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
-import { ScoreBar } from "../components/charts.js";
+import { GradeBadge, ScoreBar } from "../components/charts.js";
 import { AddRepositoryForm, GitHubImport } from "../components/AddRepository.js";
 
 export function DirectoryView({
@@ -28,7 +28,7 @@ export function DirectoryView({
       <header className="page-head">
         <div>
           <MicroLabel>Coverage</MicroLabel>
-          <h1>Repositories</h1>
+          <h1 className="text-gradient">Repositories</h1>
           <p className="lede">
             Every repository this dashboard watches: the ones the App is installed on, plus anything added here by
             hand.
@@ -75,10 +75,11 @@ export function DirectoryView({
                         </td>
                         <td>
                           {latest ? (
-                            <>
+                            <div className="score-cell">
+                              <GradeBadge score={latest.score} />
                               <ScoreBar score={latest.score} />
                               <span className="score-number">{latest.score}</span>
-                            </>
+                            </div>
                           ) : (
                             <span className="muted">—</span>
                           )}

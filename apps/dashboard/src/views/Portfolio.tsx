@@ -3,7 +3,7 @@ import type { RepositoryListItem, RepositoryReport } from "../api.js";
 import { assessmentOf, buildPortfolio, buildReport, portfolioActions, riskOf, type Report } from "../model.js";
 import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
-import { DistributionBars, ScoreBar, SeverityBar } from "../components/charts.js";
+import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
 
 export function PortfolioView({
   repos,
@@ -74,7 +74,7 @@ export function PortfolioView({
       <header className="page-head">
         <div>
           <MicroLabel>Estate overview</MicroLabel>
-          <h1>Portfolio</h1>
+          <h1 className="text-gradient">Portfolio</h1>
           <p className="lede">{portfolio.headline}</p>
         </div>
         <div className="page-actions">
@@ -91,8 +91,8 @@ export function PortfolioView({
         </div>
       </header>
 
-      <div className="kpis">
-        <div className="kpi">
+      <div className="kpis stagger">
+        <div className="kpi corner">
           <MicroLabel>Repositories</MicroLabel>
           <strong>{portfolio.total}</strong>
           <span className="kpi-foot">
@@ -100,19 +100,22 @@ export function PortfolioView({
             {portfolio.unscanned > 0 ? ` · ${portfolio.unscanned} waiting` : ""}
           </span>
         </div>
-        <div className="kpi">
+        <div className="kpi corner">
           <MicroLabel>Average score</MicroLabel>
-          <strong className={`tone-text-${portfolio.averageScore >= 90 ? "good" : portfolio.averageScore >= 75 ? "warn" : "bad"}`}>
-            {portfolio.averageScore}
-          </strong>
+          <div className="kpi-grade-row">
+            <strong className={`tone-text-${portfolio.averageScore >= 90 ? "good" : portfolio.averageScore >= 75 ? "warn" : "bad"}`}>
+              {portfolio.averageScore}
+            </strong>
+            <GradeBadge score={portfolio.averageScore} size="md" />
+          </div>
           <span className="kpi-foot">median {portfolio.medianScore}</span>
         </div>
-        <div className="kpi">
+        <div className="kpi corner">
           <MicroLabel>Open critical</MicroLabel>
           <strong className={portfolio.counts.critical > 0 ? "tone-text-bad" : undefined}>{portfolio.counts.critical}</strong>
           <span className="kpi-foot">across {portfolio.atRisk} {portfolio.atRisk === 1 ? "repository" : "repositories"}</span>
         </div>
-        <div className="kpi">
+        <div className="kpi corner">
           <MicroLabel>Open high</MicroLabel>
           <strong className={portfolio.counts.high > 0 ? "tone-text-warn" : undefined}>{portfolio.counts.high}</strong>
           <span className="kpi-foot">{portfolio.counts.medium} medium behind them</span>
@@ -120,7 +123,7 @@ export function PortfolioView({
       </div>
 
       <div className="portfolio-grid">
-        <div className="stack">
+        <div className="col-register stack">
           <Card
             title="Risk register"
             subtitle="Sorted by what would hurt first: criticals, then high findings, then the score."
@@ -156,10 +159,11 @@ export function PortfolioView({
                         </td>
                         <td>
                           {latest ? (
-                            <>
+                            <div className="score-cell">
+                              <GradeBadge score={latest.score} />
                               <ScoreBar score={latest.score} />
                               <span className="score-number">{latest.score}</span>
-                            </>
+                            </div>
                           ) : (
                             <span className="muted">—</span>
                           )}
@@ -203,7 +207,7 @@ export function PortfolioView({
           </Card>
         </div>
 
-        <div className="stack">
+        <div className="col-side stack">
           <Card title="Assessment mix" subtitle="Repositories per health band">
             <DistributionBars bands={portfolio.distribution} />
           </Card>

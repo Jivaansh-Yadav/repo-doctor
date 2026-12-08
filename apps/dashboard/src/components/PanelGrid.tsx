@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Panel, PanelStatus } from "../model.js";
 import { PANEL_STATUS_LABEL } from "../model.js";
-import { Sparkline } from "./charts.js";
+import { GradeBadge, Sparkline } from "./charts.js";
 
 const STATUS_TONE: Readonly<Record<PanelStatus, "good" | "warn" | "bad">> = {
   normal: "good",
@@ -103,66 +103,55 @@ export function PanelGrid({ panels, scope }: { panels: Panel[]; scope: string })
           return (
             <article key={panel.category} className={`panel panel--${panel.status}${isFolded ? " is-folded" : ""}`}>
               <header className="panel-head">
-                <h3 className="panel-title">
-                  <button
-                    type="button"
-                    className="panel-toggle"
-                    aria-expanded={!isFolded}
-                    aria-controls={bodyId}
-                    onClick={() => toggle(panel.category)}
-                  >
-                    {panel.label}
-                  </button>
-                </h3>
+                <button
+                  type="button"
+                  className="panel-toggle"
+                  aria-expanded={!isFolded}
+                  aria-controls={bodyId}
+                  onClick={() => toggle(panel.category)}
+                >
+                  <Chevron />
+                  <h3 className="panel-title">{panel.label}</h3>
+                </button>
                 <span className={`status status--${STATUS_TONE[panel.status]}`}>{PANEL_STATUS_LABEL[panel.status]}</span>
-                {isFolded ? (
-                  <span className="panel-summary">
-                    <span>{panel.findings === 0 ? "nothing open" : `${panel.findings} open`}</span>
-                    <span className="panel-summary-dot" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="panel-summary-score">
-                      <strong>{panel.score}</strong>/100
-                    </span>
-                  </span>
-                ) : null}
-                <Chevron />
+                <GradeBadge score={panel.score} />
+                <span className="panel-figure">
+                  <strong className="panel-count">{panel.findings}</strong>
+                  <span className="panel-unit">open</span>
+                </span>
+                <span className="panel-side" title={`Panel score ${panel.score} of 100`}>
+                  <span className="panel-score">{panel.score}</span>
+                  <span className="panel-score-unit">/100</span>
+                </span>
               </header>
 
               <div className="panel-rest" id={bodyId} hidden={isFolded}>
                 <div className="panel-body">
-                  <div className="panel-figure">
-                    <strong className="panel-count">{panel.findings}</strong>
-                    <span className="panel-unit">open</span>
+                  <div className="panel-spark" title={`Findings introduced per week: ${panel.spark.join(", ")}`}>
+                    <Sparkline values={panel.spark} tone={panel.status} height={28} />
                   </div>
-                  <div className="panel-side" title={`Panel score ${panel.score} of 100`}>
-                    <span className="panel-score">{panel.score}</span>
-                    <span className="panel-score-unit">/100</span>
+
+                  <div className="panel-text">
+                    <p className="panel-blurb">{panel.blurb}</p>
+
+                    <footer className="panel-foot">
+                      {panel.rules.length > 0 ? (
+                        panel.rules.slice(0, 3).map((rule) => (
+                          <code key={rule} className="rule-id">
+                            {rule}
+                          </code>
+                        ))
+                      ) : (
+                        <span className="muted small">nothing open</span>
+                      )}
+                      {panel.counts.critical > 0 ? (
+                        <span className="panel-critical">{panel.counts.critical} critical</span>
+                      ) : panel.counts.high > 0 ? (
+                        <span className="panel-high">{panel.counts.high} high</span>
+                      ) : null}
+                    </footer>
                   </div>
                 </div>
-
-                <div className="panel-spark" title={`Findings introduced per week: ${panel.spark.join(", ")}`}>
-                  <Sparkline values={panel.spark} tone={panel.status} height={28} />
-                </div>
-
-                <p className="panel-blurb">{panel.blurb}</p>
-
-                <footer className="panel-foot">
-                  {panel.rules.length > 0 ? (
-                    panel.rules.slice(0, 3).map((rule) => (
-                      <code key={rule} className="rule-id">
-                        {rule}
-                      </code>
-                    ))
-                  ) : (
-                    <span className="muted small">nothing open</span>
-                  )}
-                  {panel.counts.critical > 0 ? (
-                    <span className="panel-critical">{panel.counts.critical} critical</span>
-                  ) : panel.counts.high > 0 ? (
-                    <span className="panel-high">{panel.counts.high} high</span>
-                  ) : null}
-                </footer>
               </div>
             </article>
           );

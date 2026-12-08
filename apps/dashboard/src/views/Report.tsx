@@ -57,6 +57,14 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
         </span>
       </nav>
 
+      <nav className="report-sections" aria-label="Report sections">
+        <a href="#overview">Overview</a>
+        <a href="#findings">Findings</a>
+        <a href="#history">History</a>
+        <a href="#commits">Commits</a>
+        <a href="#workflows">Workflows</a>
+      </nav>
+
       <header className="report-head">
         <div className="report-identity">
           <div className="report-tags">
@@ -93,7 +101,7 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
           </p>
         </div>
 
-        <div className="report-score">
+        <div className="report-score corner">
           <ScoreRing score={report.score} grade={report.grade} />
           <div className={`delta delta--${report.delta > 0 ? "good" : report.delta < 0 ? "bad" : "flat"}`}>
             {report.delta === 0 ? "unchanged" : `${signed(report.delta)} pts`}
@@ -102,7 +110,7 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
         </div>
       </header>
 
-      <div className="kpis">
+      <div className="kpis" id="overview">
         <div className="kpi">
           <MicroLabel>Open findings</MicroLabel>
           <strong>{report.openFindings}</strong>
@@ -162,6 +170,7 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
       </Card>
 
       <Card
+        id="history"
         title="Score and intake"
         subtitle="The line is every full scan. Faint dots are pull requests and commit passes, which score a diff rather than the branch."
       >
@@ -242,13 +251,14 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
       </div>
 
       <Card
+        id="findings"
         title="Findings ledger"
         subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
       >
         <Ledger findings={report.ledger} />
       </Card>
 
-      <Card title="Scored commits" subtitle="Every pass stored for this repository, newest first.">
+      <Card id="commits" title="Scored commits" subtitle="Every pass stored for this repository, newest first.">
         <div className="table-scroll">
           <table className="table commits-table">
             <thead>
@@ -303,6 +313,7 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
       </Card>
 
       <Card
+        id="workflows"
         title="Workflows and test results"
         subtitle="The latest run of every GitHub Actions workflow, and the checks that guarded the commit the last full scan read. Read from GitHub with the reader's own token."
       >

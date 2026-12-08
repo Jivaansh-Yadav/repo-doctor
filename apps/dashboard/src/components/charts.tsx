@@ -1,7 +1,22 @@
 import type { SeverityCounts } from "../api.js";
 import type { DayCell, PanelStatus, PortfolioBand, WeekBucket } from "../model.js";
 import { SEVERITIES } from "../model.js";
-import { clamp, monthDay } from "../format.js";
+import { clamp, gradeColor, gradeOf, monthDay } from "../format.js";
+
+/** A compact letter-grade chip tinted by the phosphor→red ramp. The score sets the colour so the
+   grade reads the same whether it sits in a table cell, a ring, or a panel header. */
+export function GradeBadge({ score, size = "sm" }: { score: number; size?: "sm" | "md" }) {
+  const color = gradeColor(score);
+  return (
+    <span
+      className={`grade-badge grade-badge--${size}`}
+      style={{ color, borderColor: `${color}55`, background: `${color}14` }}
+      aria-label={`Grade ${gradeOf(score)}`}
+    >
+      {gradeOf(score)}
+    </span>
+  );
+}
 
 const TONE_CLASS: Readonly<Record<PanelStatus | "good" | "warn" | "bad" | "neutral", string>> = {
   normal: "good",
@@ -19,6 +34,7 @@ export function ScoreRing({ score, grade }: { score: number; grade: string }) {
   const circumference = 2 * Math.PI * radius;
   const filled = (circumference * clamp(score)) / 100;
   const tone = score >= 90 ? "good" : score >= 75 ? "warn" : "bad";
+  const color = gradeColor(score);
 
   return (
     <div className={`ring tone-${tone}`}>
@@ -29,12 +45,14 @@ export function ScoreRing({ score, grade }: { score: number; grade: string }) {
           cx="64"
           cy="64"
           r={radius}
+          stroke={color}
           strokeDasharray={`${filled} ${circumference}`}
           transform="rotate(-90 64 64)"
+          style={{ filter: `drop-shadow(0 0 8px ${color}66)` }}
         />
       </svg>
       <div className="ring-label">
-        <strong>{score}</strong>
+        <strong style={{ color }}>{score}</strong>
         <span>
           /100 · {grade}
         </span>

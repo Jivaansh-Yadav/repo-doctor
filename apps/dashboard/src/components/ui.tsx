@@ -8,6 +8,7 @@ export function Card({
   children,
   className = "",
   padded = true,
+  id,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
@@ -15,9 +16,10 @@ export function Card({
   children: ReactNode;
   className?: string;
   padded?: boolean;
+  id?: string;
 }) {
   return (
-    <section className={`card ${className}`.trim()}>
+    <section id={id} className={`card ${className}`.trim()}>
       {title || action ? (
         <header className="card-head">
           <div>

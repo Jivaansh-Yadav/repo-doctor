@@ -275,16 +275,17 @@ describe("panel folding", () => {
     const body = document.getElementById(toggle.getAttribute("aria-controls") ?? "")!;
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(body.hidden).toBe(true);
-    const summary = toggle.closest("article")!.querySelector(".panel-summary");
+    const article = toggle.closest("article")!;
     // The demo dataset is deterministic but follows the rule catalogue, so the exact count is not
-    // the assertion: the shape is. A folded panel says what it found in one line.
-    expect(summary?.textContent).toMatch(/^(nothing open|\d+ open)·\d+\/100$/);
+    // the assertion: the shape is. A folded panel still shows what it found and how it scored.
+    expect(article.querySelector(".panel-figure")?.textContent).toMatch(/^\d+open$/);
+    expect(article.querySelector(".panel-score")?.textContent).toMatch(/^\d+$/);
 
     fireEvent.click(toggle);
 
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(body.hidden).toBe(false);
-    expect(toggle.closest("article")!.querySelector(".panel-summary")).toBeNull();
+    expect(article.querySelector(".panel-figure")?.textContent).toMatch(/^\d+open$/);
   });
 
   it("starts folded and moves every panel from one control", async () => {

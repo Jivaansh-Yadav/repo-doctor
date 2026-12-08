@@ -12,6 +12,7 @@ import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
+import { useTheme } from "./theme.js";
 import { ReportView } from "./views/Report.js";
 import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
@@ -61,6 +62,8 @@ export default function App() {
   const [added, setAdded] = useState<string[]>(() => loadAdded());
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const { theme, toggle: toggleTheme } = useTheme();
   const cache = useRef(new Map<string, RepositoryReport>());
 
   const boot = useCallback(async () => {
@@ -172,14 +175,51 @@ export default function App() {
           : "Portfolio · repo-doctor";
   }, [route]);
 
+  useEffect(() => {
+    setNavOpen(false);
+  }, [route]);
+
   return (
-    <div className="app">
-      <aside className="rail">
-        <a className="brand" href="#/" aria-label="repo-doctor portfolio">
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
-            <rect x="2" y="2" width="20" height="20" rx="6" />
-            <path d="M12 7v10M7 12h10" />
+    <div className={`app${navOpen ? " is-nav-open" : ""}`}>
+      <div className="breathing-orb orb-1" aria-hidden="true" style={{ top: "-20vmax", right: "-24vmax" }} />
+      <div className="breathing-orb orb-2" aria-hidden="true" style={{ bottom: "-26vmax", left: "-22vmax" }} />
+      <header className="mobile-bar">
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label="Sections"
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
+        </button>
+        <a className="brand" href="#/" aria-label="repo-doctor portfolio">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 6v12M6 12h12" />
+            </svg>
+          </span>
+          <span>
+            repo-doctor
+            <em>analytics</em>
+          </span>
+        </a>
+        <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Switch theme">
+          {theme === "dark" ? "Light" : "Dark"}
+        </button>
+      </header>
+
+      <div className="rail-scrim" role="presentation" onClick={() => setNavOpen(false)} />
+
+      <aside className="rail" id="sections">
+        <a className="brand" href="#/" aria-label="repo-doctor portfolio">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 6v12M6 12h12" />
+            </svg>
+          </span>
           <span>
             repo-doctor
             <em>analytics</em>
@@ -244,7 +284,12 @@ export default function App() {
           <span className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}>
             {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
           </span>
-          <span className="muted small">v{APP_VERSION}</span>
+          <span className="rail-foot-end">
+            <span className="muted small">v{APP_VERSION}</span>
+            <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Switch theme">
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
+          </span>
         </div>
       </aside>
 
