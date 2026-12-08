@@ -12,6 +12,7 @@ import { readAppSetup, type Env } from "./env.js";
 import type { QueueJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
 import { reviewPush } from "./commit-pass.js";
+import { scanRepository } from "./repo-scan.js";
 import { explainFinding, reviewPullRequest, type ReviewDeps } from "./review.js";
 import { createStore, type Store } from "./store.js";
 
@@ -42,6 +43,16 @@ export function buildDeps(env: Env, client: GhClient, store: Store): ReviewDeps 
   };
 }
 
+/** A scan asked for from the dashboard: score the default branch, store it as a `manual` pass. */
+async function reviewScan(deps: ReviewDeps, job: QueueJob & { kind: "scan" }): Promise<void> {
+  await scanRepository(deps, {
+    owner: job.owner,
+    repo: job.repo,
+    installationId: job.installationId,
+    repositoryId: job.repositoryId,
+  });
+}
+
 export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Promise<void> {
   const store = createStore(env);
 
@@ -52,7 +63,9 @@ export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Prom
       const client = withRetry(createOctokitClient(octokit));
       const deps = buildDeps(env, client, store);
 
-      if (job.kind === "push") {
+      if (job.kind === "scan") {
+        await reviewScan(deps, job);
+      } else if (job.kind === "push") {
         await reviewPush(deps, job);
       } else if (job.command) {
         await handleCommand(
@@ -74,10 +87,10 @@ export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Prom
     } catch (error) {
       log("error", "queue job failed", {
         repo: `${job.owner}/${job.repo}`,
-        pr: job.kind === "push" ? undefined : job.pullNumber,
+        pr: job.kind === undefined ? job.pullNumber : undefined,
         ref: job.kind === "push" ? job.ref : undefined,
-        trigger: job.kind === "push" ? "push" : job.trigger,
-        delivery: job.deliveryId,
+        trigger: job.kind === "push" ? "push" : job.kind === "scan" ? "scan" : job.trigger,
+        delivery: job.kind === "scan" ? undefined : job.deliveryId,
         error: errorMessage(error),
         attempts: message.attempts,
       });

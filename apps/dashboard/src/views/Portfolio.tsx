@@ -11,14 +11,18 @@ export function PortfolioView({
   onOpen,
   onAdd,
   onConnect,
+  onScan,
 }: {
   repos: RepositoryListItem[];
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   onOpen: (fullName: string) => void;
   onAdd: () => void;
   onConnect: () => void;
+  /** Ask the Worker to scan a repository it can read but has not scored; undefined when signed out. */
+  onScan?: (fullName: string) => Promise<void>;
 }) {
   const portfolio = useMemo(() => buildPortfolio(repos), [repos]);
+  const [scanning, setScanning] = useState<string[]>([]);
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
 
   const targets = useMemo(
@@ -194,8 +198,24 @@ export function PortfolioView({
                             <span title={`${shortSha(latest.commitSha)} · ${new Date(latest.createdAt).toISOString()}`}>
                               {relativeTime(latest.createdAt)}
                             </span>
-                          ) : (
+                          ) : onScan === undefined ? (
                             <span className="muted">not scanned</span>
+                          ) : scanning.includes(item.fullName) ? (
+                            <span className="muted">scanning…</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="link small"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setScanning((current) => [...current, item.fullName]);
+                                void onScan(item.fullName).finally(() =>
+                                  setScanning((current) => current.filter((name) => name !== item.fullName)),
+                                );
+                              }}
+                            >
+                              scan now
+                            </button>
                           )}
                         </td>
                       </tr>

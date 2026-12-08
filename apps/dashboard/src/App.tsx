@@ -14,7 +14,7 @@ import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
 import { useTheme } from "./theme.js";
-import { useAccount } from "./account.js";
+import { scanAndWait, useAccount } from "./account.js";
 import { ReportView } from "./views/Report.js";
 import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
@@ -386,6 +386,14 @@ export default function App() {
             onOpen={open}
             onAdd={() => setDialogOpen(true)}
             onConnect={() => navigate({ name: "connect" })}
+            onScan={
+              account.state.status === "connected"
+                ? async (fullName) => {
+                    await scanAndWait(fullName).catch(() => false);
+                    await account.refresh();
+                  }
+                : undefined
+            }
           />
         ) : route.name === "connect" ? (
           <ConnectView account={account} onOpen={open} />

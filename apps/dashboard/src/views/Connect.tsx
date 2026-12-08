@@ -9,7 +9,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { Account, Me, RepoRow } from "../account.js";
-import { approveCode, signInUrl } from "../account.js";
+import { approveCode, scanAndWait, signInUrl } from "../account.js";
 import { Card, MicroLabel, Pill, Spinner } from "../components/ui.js";
 import { relativeTime } from "../format.js";
 
@@ -20,7 +20,20 @@ function scoreTone(score: number | null): "good" | "warn" | "bad" | "neutral" {
   return "bad";
 }
 
-function RepoLine({ repo, onOpen }: { repo: RepoRow; onOpen: (fullName: string) => void }) {
+/** What the row is doing about a repository that has never been scored. */
+type ScanState = "idle" | "queued" | "failed";
+
+function RepoLine({
+  repo,
+  scan,
+  onOpen,
+  onScan,
+}: {
+  repo: RepoRow;
+  scan: ScanState;
+  onOpen: (fullName: string) => void;
+  onScan: (fullName: string) => void;
+}) {
   const tone = scoreTone(repo.score);
   return (
     <li className="connect-repo">
@@ -31,12 +44,20 @@ function RepoLine({ repo, onOpen }: { repo: RepoRow; onOpen: (fullName: string) 
       </button>
       <span className={`connect-repo-score tone-text-${tone}`}>{repo.score ?? "—"}</span>
       <span className="connect-repo-meta">
-        {repo.score === null ? (
-          <span className="muted small">not scanned</span>
-        ) : (
+        {repo.score !== null ? (
           <span className="muted small">
             {repo.findings ?? 0} open · {repo.scannedAt === null ? "date unknown" : relativeTime(repo.scannedAt)}
           </span>
+        ) : scan === "queued" ? (
+          <span className="muted small">scanning the default branch…</span>
+        ) : scan === "failed" ? (
+          <button type="button" className="link small" onClick={() => onScan(repo.fullName)}>
+            scan failed — try again
+          </button>
+        ) : (
+          <button type="button" className="link small" onClick={() => onScan(repo.fullName)}>
+            not scanned — scan now
+          </button>
         )}
       </span>
     </li>
@@ -180,7 +201,37 @@ function SignInCard({ account, me }: { account: Account; me: Me | null }) {
   );
 }
 
-function RepositoriesCard({ me, installUrl, onOpen }: { me: Me | null; installUrl: string; onOpen: (fullName: string) => void }) {
+function RepositoriesCard({
+  me,
+  installUrl,
+  onOpen,
+  onRefresh,
+}: {
+  me: Me | null;
+  installUrl: string;
+  onOpen: (fullName: string) => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const [scans, setScans] = useState<Record<string, ScanState>>({});
+
+  /** Ask for a scan, watch the row until it has a score, then let the page reload the account. */
+  const startScan = async (fullName: string) => {
+    setScans((current) => ({ ...current, [fullName]: "queued" }));
+    let scored = false;
+    try {
+      scored = await scanAndWait(fullName);
+    } catch {
+      scored = false;
+    }
+    await onRefresh();
+    setScans((current) => {
+      const next = { ...current };
+      if (scored) delete next[fullName];
+      else next[fullName] = "failed";
+      return next;
+    });
+  };
+
   return (
     <Card
       title="Repositories"
@@ -219,7 +270,13 @@ function RepositoriesCard({ me, installUrl, onOpen }: { me: Me | null; installUr
                 {[...installation.repositories]
                   .sort((left, right) => left.name.localeCompare(right.name))
                   .map((repo) => (
-                    <RepoLine key={repo.fullName} repo={repo} onOpen={onOpen} />
+                    <RepoLine
+                      key={repo.fullName}
+                      repo={repo}
+                      scan={scans[repo.fullName] ?? "idle"}
+                      onOpen={onOpen}
+                      onScan={(fullName) => void startScan(fullName)}
+                    />
                   ))}
               </ul>
             )}
@@ -282,7 +339,12 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
 
       <div className="connect-grid">
         <SignInCard account={account} me={me} />
-        <RepositoriesCard me={me} installUrl={installUrl} onOpen={onOpen} />
+        <RepositoriesCard
+          me={me}
+          installUrl={installUrl}
+          onOpen={onOpen}
+          onRefresh={() => account.refresh()}
+        />
 
         <Card title="Terminal" subtitle="The same account, without pasting a token into your shell history">
           <p className="muted">

@@ -103,6 +103,28 @@ export async function signOut(): Promise<void> {
   await jsonOf("/api/auth/logout", { method: "POST" });
 }
 
+export interface ScanRequest {
+  queued: boolean;
+  branch?: string;
+  /** Present when the Worker already had a scan from the last couple of minutes. */
+  scannedAt?: string;
+  score?: number;
+}
+
+/**
+ * Ask for a whole-repository scan. The one action that fills in a repository the App is installed on
+ * but that has not been pushed to since: no webhook is coming for it, so the dashboard has to be
+ * able to say "look now" rather than wait.
+ */
+export async function requestScan(fullName: string): Promise<ScanRequest> {
+  const [owner, repo] = fullName.split("/");
+  if (!owner || !repo) throw new Error("a repository has an owner and a name");
+  return jsonOf<ScanRequest>(
+    `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/scan`,
+    { method: "POST" },
+  );
+}
+
 export async function approveCode(userCode: string, label: string): Promise<{ login: string }> {
   return jsonOf<{ login: string }>("/api/cli/approve", {
     method: "POST",
@@ -113,6 +135,30 @@ export async function approveCode(userCode: string, label: string): Promise<{ lo
 /** Where "Sign in with GitHub" goes: the Worker starts the exchange and comes back to the app. */
 export function signInUrl(next = "/#/connect"): string {
   return `${BASE}/api/auth/login?next=${encodeURIComponent(next)}`;
+}
+
+/**
+ * Ask for a scan and wait for the score to appear. The dashboard shows what the Worker has stored,
+ * so "done" means the repository came back with a score, never that a job was accepted.
+ */
+export async function scanAndWait(
+  fullName: string,
+  options: { attempts?: number; intervalMs?: number } = {},
+): Promise<boolean> {
+  const accepted = await requestScan(fullName);
+  if (!accepted.queued && typeof accepted.score === "number") return true;
+
+  const attempts = options.attempts ?? 20;
+  const intervalMs = options.intervalMs ?? 3000;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    const fresh = await fetchMe().catch(() => null);
+    const found = fresh?.installations
+      .flatMap((installation) => installation.repositories)
+      .find((repository) => repository.fullName === fullName);
+    if (found !== undefined && found.score !== null) return true;
+  }
+  return false;
 }
 
 export interface Account {

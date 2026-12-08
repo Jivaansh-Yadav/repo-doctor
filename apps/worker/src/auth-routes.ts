@@ -41,6 +41,7 @@ import {
 } from "./auth.js";
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
+import type { ScanJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
 import { createStore, type Store, type StoredReview } from "./store.js";
 
@@ -81,6 +82,15 @@ export interface MeView {
 export interface AuthDeps {
   /** Installation-scoped repository listing. Injected so the routes are testable without an App. */
   listInstallationRepositories?: (env: Env, installationId: number) => Promise<InstallationRepo[]>;
+  /** The repository as the installation token sees it. Injected for the same reason. */
+  lookupRepository?: (
+    env: Env,
+    installationId: number,
+    owner: string,
+    repo: string,
+  ) => Promise<{ id: number; private: boolean; defaultBranch: string }>;
+  /** Where a scan request goes. Injected so a test can assert the job without a queue. */
+  enqueue?: (env: Env, job: ScanJob) => Promise<void>;
   getStore?: (env: Env) => Store;
   /** `fetch` used for the OAuth exchange and the identity lookup. */
   fetch?: typeof fetch;
@@ -113,6 +123,24 @@ async function defaultListInstallationRepositories(env: Env, installationId: num
         isPrivate: repository.private === true,
       };
     });
+}
+
+/** Repository identity as the installation token sees it: id, visibility, default branch. */
+async function defaultLookupRepository(
+  env: Env,
+  installationId: number,
+  owner: string,
+  repo: string,
+): Promise<{ id: number; private: boolean; defaultBranch: string }> {
+  const octokit = await getInstallationOctokit(readAppSetup(env), installationId);
+  const response = await octokit.request("GET /repos/{owner}/{repo}", { owner, repo });
+  const body = response.data as { id?: number; private?: boolean; default_branch?: string };
+  if (typeof body.id !== "number") throw new Error("repository id missing");
+  return { id: body.id, private: body.private === true, defaultBranch: body.default_branch ?? "main" };
+}
+
+async function defaultEnqueue(env: Env, job: ScanJob): Promise<void> {
+  await env.REVIEW_QUEUE.send(job);
 }
 
 function sessionCookie(value: string, maxAge: number): string {
@@ -153,6 +181,8 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
   const listRepos = deps.listInstallationRepositories ?? defaultListInstallationRepositories;
   const now = deps.now ?? (() => Date.now());
   const storeFor = deps.getStore ?? ((env: Env) => createStore(env));
+  const lookupRepo = deps.lookupRepository ?? defaultLookupRepository;
+  const enqueue = deps.enqueue ?? defaultEnqueue;
 
   const authOf = (c: Context<{ Bindings: Env }>): KVNamespace | null => c.env.AUTH ?? null;
 
@@ -329,6 +359,91 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     };
     c.header("cache-control", "private, max-age=15");
     return c.json(view);
+  });
+
+  /**
+   * Ask for a whole-repository scan. The one way to get metrics for a repository that has been
+   * installed but has not seen a push: no webhook will ever arrive for it otherwise.
+   *
+   * The installation is resolved from the caller's own installations, never from the request, so a
+   * signed-in person can only scan what their App installation already covers.
+   */
+  app.post("/api/repos/:owner/:repo/scan", async (c) => {
+    const auth = authOf(c);
+    if (auth === null) return c.json({ error: "sign-in is not configured" }, 501);
+
+    const caller = await callerOf(c, auth);
+    if (caller === null) return c.json({ error: "not signed in" }, 401);
+
+    const owner = c.req.param("owner");
+    const repo = c.req.param("repo");
+    const fullName = `${owner}/${repo}`.toLowerCase();
+    const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
+
+    const minute = Math.floor(now() / 60_000);
+    if (!(await checkRateLimit(c.env.DEDUPE, `scan:${identity.login}:${minute}`, 30))) {
+      return c.json({ error: "too many scan requests" }, 429);
+    }
+
+    let installationId: number | null = null;
+    for (const installation of identity.installations) {
+      let listed: InstallationRepo[] = [];
+      try {
+        listed = await listRepos(c.env, installation.id);
+      } catch {
+        continue;
+      }
+      if (listed.some((entry) => entry.fullName.toLowerCase() === fullName)) {
+        installationId = installation.id;
+        break;
+      }
+    }
+    if (installationId === null) {
+      return c.json({ error: `the App is not installed on ${owner}/${repo}` }, 404);
+    }
+
+    // The installation token is the authority on the repository id and its default branch.
+    const store = storeFor(c.env);
+    let meta: { id: number; private: boolean; defaultBranch: string };
+    try {
+      meta = await lookupRepo(c.env, installationId, owner, repo);
+    } catch (error) {
+      log("warn", "scan target lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      return c.json({ error: `could not read ${owner}/${repo}` }, 502);
+    }
+
+    await store.upsertRepository({
+      id: meta.id,
+      owner,
+      name: repo,
+      fullName: `${owner}/${repo}`,
+      installationId,
+      isPrivate: meta.private,
+      isPublic: !meta.private,
+    });
+
+    // A scan of the same commit in the last two minutes is already the answer; do not queue again.
+    const recent = await store.getLatestScan(meta.id).catch(() => null);
+    if (recent !== null && now() - Date.parse(recent.createdAt) < 120_000) {
+      return c.json({ queued: false, scannedAt: recent.createdAt, score: recent.score }, 202);
+    }
+
+    try {
+      await enqueue(c.env, {
+        kind: "scan",
+        installationId,
+        repositoryId: meta.id,
+        owner,
+        repo,
+        requestedBy: identity.login,
+      });
+    } catch (error) {
+      log("error", "scan enqueue failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      return c.json({ error: "could not queue the scan" }, 503);
+    }
+
+    log("info", "scan queued", { repo: `${owner}/${repo}`, by: identity.login, installation: installationId });
+    return c.json({ queued: true, branch: meta.defaultBranch }, 202);
   });
 
   // ── CLI ──────────────────────────────────────────────────────────────────────────────────────

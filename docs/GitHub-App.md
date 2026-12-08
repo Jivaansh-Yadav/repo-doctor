@@ -156,6 +156,36 @@ issue labelled `repo-doctor` titled `Critical finding on <branch>`. The issue is
 fingerprint, so the same finding is never listed twice and a closed issue is reopened only by a new
 fingerprint. Both are bounded: at most ten commit comments per push, one issue read and one write.
 
+## Scanning on demand
+
+The App is reactive by design: a pull request, a push, a command. That leaves one hole — install the
+App on a repository and nothing happens until someone pushes to it. The dashboard showed "not
+scanned", which reads as broken.
+
+So a signed-in account can ask for a whole-repository scan:
+
+```
+POST /api/repos/:owner/:repo/scan   → 202 { queued: true, branch: "main" }
+```
+
+- The installation is resolved from the caller's own installations, never from the request: a person
+  can only scan what their App installation already covers. Anything else is `404`, the same answer
+  whether the repository exists or not.
+- The job is `{ kind: "scan" }` on the review queue, so it inherits the retries and the dead-letter
+  queue. The Worker reads the default branch, runs the `manual` pass and stores the review — the same
+  pass `repo-doctor scan` runs on a laptop, and the one `GET /api/me` reports as `latestScan`.
+- A scan of the same commit within two minutes is answered from the store instead of queued again, so
+  a double click costs one scan.
+- The report says what it did not read. Limits per scan: 1,500 files listed, 600 read (a Worker
+  invocation gets 1,000 subrequests and each unread file is one), 512 kB per file, binaries and
+  `node_modules`, `vendor`, `dist`, `build`, `coverage`, `.next` and `.turbo` skipped. A truncated
+  tree, an oversized file or a capped file count each adds a note to the report rather than shrinking
+  the score silently.
+
+The dashboard exposes it as "scan now" on every repository row that has no score, in the register and
+on the connect page. It polls `GET /api/me` until the score appears, so the row only changes when
+something was actually stored.
+
 ## Commands
 
 Comment on a pull request. Only the first non-empty line counts, and it must start with `/repodoctor`.
@@ -219,6 +249,7 @@ your own account:
 | `GET /api/public/repos`              | repositories that opted into public visibility: `{ owner, name, fullName }` |
 | `GET /api/public/repos/:owner/:repo` | the repository summary plus its last 30 reviews                             |
 | `GET /api/me`                        | your installations and their repositories, scores merged from the store     |
+| `POST /api/repos/:owner/:repo/scan`  | queues a whole-repository scan; `202 { queued }` or the score it already has |
 | `GET /healthz`                       | `{ ok: true, version }`                                                     |
 
 Private repositories are **absent**, not forbidden: an unlisted repository and a private one return

@@ -1,0 +1,185 @@
+/**
+ * A whole-repository pass, run on demand.
+ *
+ * Everything else the Worker does is about a diff: a pull request appeared, a commit landed. That
+ * leaves a hole in the product — installing the App on a repository that has not seen a push since
+ * gives the dashboard nothing to show, and "no metrics" reads as "broken", not "not scanned yet".
+ *
+ * So this is the `manual` pass: read the default branch, run every rule over the tree, store the
+ * score. It is the same `runPass` the pull request and push paths call, with an `fs` view instead
+ * of a diff view, which is exactly how `repo-doctor scan` works on a developer's machine.
+ */
+
+import {
+  countBySeverity,
+  loadConfig,
+  parseBaselineOrNull,
+  runPass,
+  type ReviewStats,
+} from "@repo-doctor/core";
+import { RULES } from "@repo-doctor/rules";
+import { getFileAtRef, type GhClient } from "@repo-doctor/github";
+import type { ReviewDeps } from "./review.js";
+import { githubRepoView } from "./repo-view.js";
+import { errorMessage, log } from "./log.js";
+
+export interface ScanTarget {
+  owner: string;
+  repo: string;
+  installationId: number;
+  repositoryId: number;
+  /** Anything the caller already knows about the default branch, to save one request. */
+  branch?: string;
+  sha?: string;
+}
+
+export interface ScanOutcome {
+  ok: boolean;
+  branch: string;
+  sha: string;
+  score: number;
+  conclusion: "success" | "failure" | "neutral";
+  findings: number;
+  filesReviewed: number;
+  notes: string[];
+}
+
+interface RepoPayload {
+  id: number;
+  default_branch: string;
+  private: boolean;
+}
+
+interface RefPayload {
+  object: { sha: string };
+}
+
+/** Read the default branch and its head commit. Two requests, both cheap, both cached by GitHub. */
+async function resolveHead(
+  client: GhClient,
+  target: ScanTarget,
+): Promise<{ branch: string; sha: string }> {
+  let branch = target.branch;
+  if (branch === undefined) {
+    const repo = await client.request<RepoPayload>("GET /repos/{owner}/{repo}", {
+      owner: target.owner,
+      repo: target.repo,
+    });
+    branch = repo.data.default_branch;
+  }
+
+  if (target.sha !== undefined) return { branch, sha: target.sha };
+
+  const ref = await client.request<RefPayload>("GET /repos/{owner}/{repo}/git/ref/{ref}", {
+    owner: target.owner,
+    repo: target.repo,
+    ref: `heads/${branch}`,
+  });
+  return { branch, sha: ref.data.object.sha };
+}
+
+/**
+ * Score the whole default branch and store it as a `manual` pass. Returns the outcome rather than
+ * throwing, because a scan that could not finish still has to leave a note rather than silence.
+ */
+export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Promise<ScanOutcome> {
+  const { branch, sha } = await resolveHead(deps.client, target);
+  const notes: string[] = [];
+
+  const built = await githubRepoView(deps.client, {
+    owner: target.owner,
+    repo: target.repo,
+    ref: sha,
+  });
+  // Configuration comes from the scanned commit: a scan reports the repository as it is now.
+  const parsed = await loadConfig((path) =>
+    getFileAtRef(deps.client, { owner: target.owner, repo: target.repo, path, ref: sha }),
+  );
+  notes.push(...parsed.warnings);
+
+  let baseline = null;
+  try {
+    const text = await getFileAtRef(deps.client, {
+      owner: target.owner,
+      repo: target.repo,
+      path: parsed.config.baseline,
+      ref: sha,
+    });
+    baseline = parseBaselineOrNull(text);
+  } catch (error) {
+    notes.push(`\`${parsed.config.baseline}\` could not be read: ${errorMessage(error)}`);
+  }
+
+  const suppressed = await deps.store.listIgnores(target.repositoryId).catch(() => [] as string[]);
+  const now = deps.now;
+
+  const run = await runPass({
+    pass: "manual",
+    view: built.view,
+    config: parsed.config,
+    rules: RULES,
+    suppressed: new Set(suppressed),
+    baseline,
+    ...(now ? { now: () => new Date(now()) } : {}),
+    clients: {
+      ...(deps.llm ? { llm: deps.llm } : {}),
+      ...(deps.osv ? { osv: deps.osv } : {}),
+      ...(deps.registry ? { registry: deps.registry } : {}),
+    },
+  });
+
+  // `built.notes` is read after the run: a rule that exhausts the read budget adds its note late.
+  notes.push(...built.notes, ...run.notes);
+  const all = run.findings;
+  const stats: ReviewStats = {
+    filesReviewed: built.stats.filesSelected,
+    filesTotal: built.stats.filesTotal,
+    notes,
+  };
+
+  await deps.store.saveReview({
+    repositoryId: target.repositoryId,
+    installationId: target.installationId,
+    owner: target.owner,
+    repo: target.repo,
+    pullNumber: null,
+    headSha: sha,
+    pass: "manual",
+    ref: `refs/heads/${branch}`,
+    commitSha: sha,
+    agentAuthored: false,
+    score: run.score,
+    conclusion: run.conclusion,
+    counts: countBySeverity(all),
+    findings: all.map((finding) => ({
+      id: finding.id,
+      rule: finding.ruleId,
+      severity: finding.severity,
+      path: finding.file,
+      line: finding.line,
+      title: finding.title,
+    })),
+    createdAt: new Date(now?.() ?? Date.now()).toISOString(),
+  });
+
+  log("info", "manual scan stored", {
+    repo: `${target.owner}/${target.repo}`,
+    branch,
+    sha,
+    score: run.score,
+    findings: all.length,
+    files: stats.filesReviewed,
+    notes: stats.notes.length,
+  });
+
+  return {
+    ok: true,
+    branch,
+    sha,
+    score: run.score,
+    conclusion: run.conclusion,
+    findings: all.length,
+    filesReviewed: stats.filesReviewed,
+    notes,
+  };
+}

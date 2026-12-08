@@ -58,4 +58,18 @@ export interface PushJob {
   deliveryId: string;
 }
 
-export type QueueJob = ReviewJob | PushJob;
+/**
+ * A whole-repository scan, asked for by a person rather than by an event. Covers the repository
+ * that was installed but has not been pushed to since, which no webhook will ever come for.
+ */
+export interface ScanJob {
+  kind: "scan";
+  installationId: number;
+  repositoryId: number;
+  owner: string;
+  repo: string;
+  /** Login that asked for it, for the log line. Absent for a scan the App started itself. */
+  requestedBy?: string;
+}
+
+export type QueueJob = ReviewJob | PushJob | ScanJob;

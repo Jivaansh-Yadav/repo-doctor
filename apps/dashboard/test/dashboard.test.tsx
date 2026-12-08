@@ -473,3 +473,46 @@ describe("workflows and test results", () => {
     expect(screen.queryByText("Workflows and test results live in GitHub.")).toBeNull();
   });
 });
+
+describe("scanning an installed repository", () => {
+  it("offers a scan for a repository that has no score, and posts to the Worker", async () => {
+    const calls: string[] = [];
+    const repo = { owner: "acme", name: "private-app", fullName: "acme/private-app" };
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/me")) {
+        return new Response(
+          JSON.stringify({
+            user: { login: "acme", name: "Acme", avatarUrl: "" },
+            app: { slug: "repo-doctor-app", installUrl: "https://github.com/apps/repo-doctor-app", oauth: true },
+            installations: [
+              { id: 1, account: "acme", type: "User", repositories: [{ ...repo, isPrivate: true, score: null, counts: null, findings: null, conclusion: null, pass: null, scannedAt: null }] },
+            ],
+            totals: { repositories: 1, scanned: 0, findings: 0 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/repos/acme/private-app/scan") && init?.method === "POST") {
+        calls.push(url);
+        return new Response(JSON.stringify({ queued: true, branch: "main" }), {
+          status: 202,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("/api/auth/config")) {
+        return new Response(JSON.stringify({ oauth: true, appSlug: "repo-doctor-app", installUrl: "" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ repositories: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+
+    render(<App />);
+    const button = await screen.findByRole("button", { name: /scan now/i });
+    fireEvent.click(button);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toContain("/api/repos/acme/private-app/scan");
+  });
+});
