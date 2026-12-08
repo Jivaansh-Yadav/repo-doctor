@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+The service and the terminal became one product: one account across the dashboard, the GitHub App and
+the CLI, and a scan you can start from any of them.
+
+### Features
+
+* one account across the dashboard, the App and the CLI — OAuth or a token for the browser, a device
+  code for a terminal, and the same repository list in both ([b09e35c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/b09e35c))
+* `repo-doctor login`, `logout`, `whoami` and `status`: the terminal reads the account's repositories
+  and scores, stored in `~/.config/repo-doctor/credentials.json` at mode 600 ([b09e35c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/b09e35c))
+* a whole-repository scan on demand, from the dashboard or from `repo-doctor scan --remote`, so an
+  installed repository has metrics without waiting for a push ([68a6031](https://github.com/Jivaansh-Yadav/repo-doctor/commit/68a6031), [1940f1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1940f1a))
+* the account's own repositories are readable through `/api/me/repos/...`, private ones included ([1940f1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1940f1a))
+
+### Bug Fixes
+
+* every pass stored a repository as neither public nor private, which kept the public directory empty
+  and made an opened report answer "not reviewed" for a repository that had a score ([1940f1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1940f1a))
+* the CLI device flow pointed at `#/cli`, which the dashboard did not route ([75f55f0](https://github.com/Jivaansh-Yadav/repo-doctor/commit/75f55f0))
+* the deployed Worker fell back to an in-isolate store, so the dashboard listed nothing ([a1c82e3](https://github.com/Jivaansh-Yadav/repo-doctor/commit/a1c82e3))
+
 ## [0.4.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.3.0...v0.4.0) (2026-12-06)
 
 Twenty-six commits, and the largest release so far: the engine was rebuilt around passes and a rule

@@ -3,4 +3,4 @@
  * cannot read package.json at runtime; `test/package.test.ts` holds it equal to the manifest, so a
  * release cannot ship a binary that lies about itself.
  */
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
