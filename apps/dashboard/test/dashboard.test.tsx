@@ -516,3 +516,74 @@ describe("scanning an installed repository", () => {
     expect(calls[0]).toContain("/api/repos/acme/private-app/scan");
   });
 });
+
+describe("a repository with no stored reviews", () => {
+  const empty = {
+    repository: { owner: "acme", name: "api", fullName: "acme/api", isPrivate: true },
+    reviews: [],
+    rules: [],
+    summary: { reviews: 0, findings: 0, critical: 0, high: 0, medium: 0, low: 0 },
+  };
+
+  it("offers a scan instead of a dead end, and opens the report once one lands", async () => {
+    window.location.hash = "#/r/acme/api";
+    let scanned = false;
+    const posts: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url);
+        if (path.includes("/api/repos/acme/api/scan") && init?.method === "POST") {
+          posts.push(path);
+          scanned = true;
+          return jsonResponse({ queued: true, branch: "main" }, 202);
+        }
+        if (path.includes("/report")) {
+          // The private repository answers on the account route, which is the one that matters here.
+          expect(path).toContain("/api/me/repos/acme/api/report");
+          return jsonResponse(scanned ? reportBody() : empty);
+        }
+        if (path.includes("/api/me")) {
+          return jsonResponse({
+            user: { login: "acme", name: "Acme", avatarUrl: "" },
+            app: { slug: "repo-doctor-app", installUrl: "", oauth: true },
+            installations: [
+              {
+                id: 1,
+                account: "acme",
+                type: "User",
+                repositories: [
+                  {
+                    owner: "acme",
+                    name: "api",
+                    fullName: "acme/api",
+                    isPrivate: true,
+                    score: scanned ? 62 : null,
+                    counts: null,
+                    findings: null,
+                    conclusion: null,
+                    pass: null,
+                    scannedAt: null,
+                  },
+                ],
+              },
+            ],
+            totals: { repositories: 1, scanned: scanned ? 1 : 0, findings: 0 },
+          });
+        }
+        return jsonResponse({ repositories: [] });
+      }),
+    );
+
+    render(<App />);
+
+    const scanButton = await screen.findByRole("button", { name: /scan now/i });
+    fireEvent.click(scanButton);
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    // After the scan the page re-reads the report and shows it rather than the empty state.
+    // The command waits for the stored score rather than for the queue's acknowledgement.
+    expect(await screen.findByLabelText("Health score 62 out of 100", {}, { timeout: 8000 })).toBeTruthy();
+  }, 20_000);
+});
