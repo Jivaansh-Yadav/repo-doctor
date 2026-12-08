@@ -108,12 +108,16 @@ function Step({
   );
 }
 
-function Steps({ me }: { me: Me | null }) {
+function Steps({ me, oauth }: { me: Me | null; oauth: boolean }) {
   const installed = me !== null && me.installations.length > 0;
   return (
     <ol className="connect-steps">
       <Step state={me === null ? "next" : "done"} title="Sign in">
-        {me === null ? "GitHub is the only account: no password, no email." : `Signed in as ${me.user.login}.`}
+        {me === null
+          ? oauth
+            ? "GitHub is the only account: no password, no email."
+            : "A token this deployment can verify; it is dropped once your login is read."
+          : `Signed in as ${me.user.login}.`}
       </Step>
       <Step
         state={me === null ? "later" : installed ? "done" : "next"}
@@ -153,8 +157,8 @@ function SignInCard({ account, me }: { account: Account; me: Me | null }) {
               ? "The Worker exchanges the code server-side and keeps only your login and installations."
               : "The token signs you in and is then dropped: nothing replayable is stored."}
           </p>
-          <details className="connect-fallback">
-            <summary>Use a personal access token instead</summary>
+          <details className="connect-fallback" open={!oauth}>
+            <summary>{oauth ? "Use a personal access token instead" : "Sign in with a token"}</summary>
             <TokenForm onToken={account.signIn} />
           </details>
         </>
@@ -170,7 +174,7 @@ function SignInCard({ account, me }: { account: Account; me: Me | null }) {
           </Pill>
         </div>
       )}
-      <Steps me={me} />
+      <Steps me={me} oauth={oauth} />
     </Card>
   );
 }
@@ -281,8 +285,8 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
 
         <Card title="Terminal" subtitle="The same account, without pasting a token into your shell history">
           <p className="muted">
-            <code>npx repo-doctor-cli login</code> prints a code and opens this page. Approving it mints a token that
-            lives in <code>~/.config/repo-doctor/credentials.json</code> with mode 600.
+            <code>npx repo-doctor-cli login</code> prints a code and the URL of this page. Approving it there mints a
+            token that lives in <code>~/.config/repo-doctor/credentials.json</code> with mode 600.
           </p>
           <pre className="connect-snippet">
             <code>{`npx repo-doctor-cli login\nnpx repo-doctor-cli status   # same scores as this page`}</code>

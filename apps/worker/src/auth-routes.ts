@@ -341,7 +341,7 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     if (!(await checkRateLimit(c.env.DEDUPE, `cli:device:${minute}`, 60))) {
       return c.json({ error: "too many attempts" }, 429);
     }
-    return c.json(await startDevice(auth, `${originOf(c)}/cli`, now()));
+    return c.json(await startDevice(auth, `${originOf(c)}/#/cli`, now()));
   });
 
   app.post("/api/cli/device/poll", async (c) => {

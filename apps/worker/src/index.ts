@@ -62,6 +62,10 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
 
   registerAuthRoutes(app, { getStore, ...(overrides.auth ?? {}) });
 
+  // `/cli` is what a terminal prints as the verification URI. The dashboard routes on the hash, so
+  // send the path form to the fragment form instead of serving the portfolio and looking broken.
+  app.get("/cli", (c) => c.redirect("/#/cli", 302));
+
   app.post("/webhook", async (c) => {
     // Refuse a huge body before it is buffered: this endpoint is public and unauthenticated until
     // the signature is checked, so the size check has to come first.

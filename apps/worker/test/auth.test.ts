@@ -306,7 +306,7 @@ describe("CLI device flow", () => {
       verificationUri: string;
       interval: number;
     };
-    expect(device.verificationUri).toBe("https://rd.test/cli");
+    expect(device.verificationUri).toBe("https://rd.test/#/cli");
     expect(device.interval).toBeGreaterThan(0);
 
     // Nothing is redeemable before a human approves it.
