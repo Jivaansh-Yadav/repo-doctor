@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.js";
+import { CHART_SLOTS } from "../src/chart.js";
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body } as Response;
@@ -881,5 +882,23 @@ describe("the two readings of a report", () => {
     expect(await screen.findByText("Test panels")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Report sections" })).toBeTruthy();
     expect(localStorage.getItem("repo-doctor-report-view")).toBe("clinical");
+  });
+
+  it("reads its sections in the order its own index promises", async () => {
+    window.location.hash = "#/r/acme/api";
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+    fireEvent.click(screen.getByRole("button", { name: "Clinical" }));
+    await screen.findByText("Test panels");
+
+    // The index says it lists the slots "in the order they are read", so the page has to agree with
+    // it: a reader who jumps Dx, Hx, Sx, Tx must never be sent backwards. Treatment therefore sits
+    // after the findings ledger, not in the row above it.
+    const order = [...document.querySelectorAll("[id]")]
+      .map((node) => `#${node.id}`)
+      .filter((href) => CHART_SLOTS.some((slot) => slot.href === href));
+    expect(order).toEqual(CHART_SLOTS.map((slot) => slot.href));
   });
 });

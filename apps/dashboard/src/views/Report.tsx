@@ -344,6 +344,15 @@ export function ReportView({
         </div>
       </Card>
 
+      <Card
+        id="findings"
+        title={<ChartTitle slot="sx">Symptoms</ChartTitle>}
+        subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
+        scroll
+      >
+        <Ledger findings={report.ledger} />
+      </Card>
+
       {/*
         A clean repository prescribes nothing, which leaves the left column holding one short card
         beside two in the right column. `split--fill` lets that card take the column height and
@@ -394,15 +403,6 @@ export function ReportView({
           </Card>
         </div>
       </div>
-
-      <Card
-        id="findings"
-        title={<ChartTitle slot="sx">Symptoms</ChartTitle>}
-        subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
-        scroll
-      >
-        <Ledger findings={report.ledger} />
-      </Card>
 
       <Card id="commits" title="Scored commits" subtitle="Every pass stored for this repository, newest first.">
         <div className="table-scroll">
