@@ -3373,21 +3373,25 @@ hr {
 
 .modal h2 {
   margin-bottom: 6px;
+  /* Room for the close control, so a long title wraps before it rather than under it. */
+  padding-right: 62px;
   font-size: var(--text-xl);
 }
 
+/* A word, not a glyph: the box has to be as wide as the label or "Close" spills out of the card. */
 .modal-close {
   position: absolute;
   top: 12px;
   right: 12px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  height: 24px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text-tertiary);
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
