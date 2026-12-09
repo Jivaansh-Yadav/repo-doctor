@@ -110,6 +110,51 @@
   --tone-bad: var(--rose-500);
   --tone-neutral: var(--n-500);
 
+  /* --- semantic: state ramps ------------------------------------------------
+     One ramp per reading, built from the tokens above so both themes move together: a critical
+     strip in dark mode is the same red, one step brighter, and nothing has to be re-tuned when a
+     theme changes. Every bar, rail and wash in the product draws from these five. */
+  --grad-critical: linear-gradient(
+    90deg,
+    var(--sev-critical),
+    color-mix(in oklch, var(--sev-critical) 52%, var(--sev-high))
+  );
+  --grad-high: linear-gradient(
+    90deg,
+    var(--sev-high),
+    color-mix(in oklch, var(--sev-high) 58%, var(--sev-medium))
+  );
+  --grad-medium: linear-gradient(
+    90deg,
+    var(--sev-medium),
+    color-mix(in oklch, var(--sev-medium) 60%, var(--ok))
+  );
+  --grad-low: linear-gradient(
+    90deg,
+    var(--sev-low),
+    color-mix(in oklch, var(--sev-low) 55%, var(--accent))
+  );
+  --grad-good: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--ok) 72%, var(--teal-500)),
+    var(--ok)
+  );
+  --grad-brand: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in oklch, var(--accent) 52%, var(--violet-500))
+  );
+  --grad-warn-wash: linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--sev-high-soft) 88%, var(--surface-card)),
+    var(--surface-card) 62%
+  );
+  --grad-card: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--surface-card) 94%, var(--n-0)),
+    var(--surface-card)
+  );
+
   /* --- semantic: chart shorthand ---------------------------------------------
      Dx, Hx, Sx, Tx each own one ink, because the mark is meant to be recognised before it is read.
      Every one of them is a dark step of its hue rather than the display colour: they are set at
@@ -138,9 +183,15 @@
   --control-h: 32px;
   --control-h-sm: 26px;
 
-  --font-sans: "DM Sans", ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Manrope", var(--font-sans);
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  /* Three faces with three jobs. Inter for everything read at 12–14px, because it holds its
+     counters at small sizes better than a geometric face; Space Grotesk for the numbers and the
+     headings, where its squared terminals and narrow apertures give the product a voice without
+     turning a security report into a poster; JetBrains Mono for anything a machine printed. */
+  --font-sans:
+    "Inter", ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Space Grotesk", var(--font-sans);
+  --font-mono:
+    "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
   --text-2xs: 11px;
   --text-xs: 12px;
@@ -177,13 +228,23 @@
     radial-gradient(44% 34% at 94% -16%, oklch(0.7 0.172 52 / 13%), transparent 66%),
     radial-gradient(46% 36% at 12% -16%, oklch(0.55 0.175 262 / 11%), transparent 64%),
     radial-gradient(50% 42% at 2% 106%, oklch(0.55 0.11 205 / 10%), transparent 62%);
+  /* The atmosphere layers read these three, not --amb-wash: one warm light, one brand light, one
+     cool counter-light, each a separate stop so the grain and the grid can sit between them. */
+  --amb-light-warm: oklch(0.72 0.17 52 / 15%);
+  --amb-light-brand: oklch(0.55 0.175 262 / 13%);
+  --amb-light-cool: oklch(0.58 0.11 205 / 10%);
+  --amb-grain-opacity: 0.05;
   --amb-grid: oklch(0.42 0.032 260 / 4%);
   --amb-grid-step: 36px;
   /* On white the same grid that reads as a surface in dark mode reads as graph paper, so light
      mode gets a weaker line and a shorter fade. */
   --amb-mask-a: 24%;
   --amb-mask-b: 66%;
-  --amb-vignette: radial-gradient(140% 100% at 50% 0%, transparent 64%, oklch(0.235 0.04 260 / 5%) 100%);
+  --amb-vignette: radial-gradient(
+    140% 100% at 50% 0%,
+    transparent 64%,
+    oklch(0.235 0.04 260 / 5%) 100%
+  );
 
   /* console signal tokens — off in light mode; the dark console remap switches them on so the
      grid / scanline / corner / glow overlays only ever paint on the phosphor theme. */
@@ -267,7 +328,14 @@
 
   /* A single cool wash at the top of the window, no stronger than a hairline's worth of light. */
   --amb-wash: radial-gradient(64% 42% at 50% -18%, rgba(59, 130, 246, 0.06), transparent 70%);
-  --amb-grid: transparent;
+  /* The console carries the same three lights as the paper theme, dimmer and wider: a scan of
+     colour over near-black reads as depth, and three small glows are what stops a dark dashboard
+     from looking like a spreadsheet in night mode. */
+  --amb-light-warm: rgba(251, 193, 57, 0.09);
+  --amb-light-brand: rgba(59, 130, 246, 0.14);
+  --amb-light-cool: rgba(46, 194, 126, 0.06);
+  --amb-grain-opacity: 0.06;
+  --amb-grid: rgba(255, 255, 255, 0.028);
   --amb-grid-step: 36px;
   --amb-mask-a: 34%;
   --amb-mask-b: 80%;
@@ -352,8 +420,16 @@ body::after {
     linear-gradient(var(--amb-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--amb-grid) 1px, transparent 1px);
   background-size: var(--amb-grid-step) var(--amb-grid-step);
-  -webkit-mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
-  mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
+  -webkit-mask-image: radial-gradient(
+    120% 88% at 50% 0%,
+    #000 var(--amb-mask-a),
+    transparent var(--amb-mask-b)
+  );
+  mask-image: radial-gradient(
+    120% 88% at 50% 0%,
+    #000 var(--amb-mask-a),
+    transparent var(--amb-mask-b)
+  );
 }
 
 /* Corner ticks: two 7px brackets at the top of an instrument panel, the one decoration that
@@ -880,7 +956,9 @@ hr {
   font-size: var(--text-xs);
   font-weight: 500;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 .rail-add:hover {
@@ -2129,7 +2207,9 @@ tr:hover .copy--icon,
 
 .dist-col--healthy .dist-fill {
   background: color-mix(in oklch, var(--ok) 32%, transparent);
-  box-shadow: inset 0 2px 0 var(--ok), 0 0 14px -4px var(--con-glow-weak);
+  box-shadow:
+    inset 0 2px 0 var(--ok),
+    0 0 14px -4px var(--con-glow-weak);
 }
 
 .dist-col--stable .dist-fill {
@@ -2398,7 +2478,9 @@ tr:hover .copy--icon,
   font-size: var(--text-xs);
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 .chip:hover {
@@ -2530,7 +2612,11 @@ tr:hover .copy--icon,
   /* The component hands over the ramp colour as `--ring-colour`; how much of it survives is a theme
      decision. Neon belongs on near-black; on white the same hue has to be mixed toward the ink or
      the ring is a highlighter. */
-  stroke: color-mix(in srgb, var(--ring-colour, currentColor) var(--ring-mix, 100%), var(--text-primary));
+  stroke: color-mix(
+    in srgb,
+    var(--ring-colour, currentColor) var(--ring-mix, 100%),
+    var(--text-primary)
+  );
   stroke-width: 9;
   stroke-linecap: round;
   /* The length and the filled part arrive as custom properties from the component, so the draw-on
@@ -2689,7 +2775,10 @@ tr:hover .copy--icon,
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
-  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 .chart-index-item:hover {
@@ -2724,7 +2813,11 @@ tr:hover .copy--icon,
 
 .card.assessment {
   border-left: 3px solid var(--accent);
-  background: linear-gradient(180deg, var(--surface-card), color-mix(in oklch, var(--accent-soft) 34%, var(--surface-card)));
+  background: linear-gradient(
+    180deg,
+    var(--surface-card),
+    color-mix(in oklch, var(--accent-soft) 34%, var(--surface-card))
+  );
 }
 
 .assessment .card-body {
@@ -3708,7 +3801,9 @@ tr:hover .copy--icon,
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
 .row-go:hover {
@@ -3740,7 +3835,9 @@ tr:hover .copy--icon,
   font: inherit;
   font-size: var(--text-sm);
   outline: none;
-  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
 }
 
 .field input:focus,
@@ -4732,7 +4829,9 @@ html[data-perf="low"] {
   font: inherit;
   font-size: var(--text-sm);
   outline: none;
-  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
 }
 
 .connect-form .input:focus {
@@ -5656,9 +5755,452 @@ html[data-perf="low"] {
   }
 }
 
+/* ================================================================ finish pass
+
+   The last layer of the surface. Everything above this point is structure; this is the pass that
+   makes the page feel like one designed object — atmosphere behind it, a gradient where a colour
+   needs to carry a state, a glow where a surface has to say it is alive, and the two pieces of
+   chrome (toasts, the sound toggle) that turn a report into something that behaves like software.
+
+   It sits at the end of the file on purpose: it is written to win on specificity, never with
+   !important, so anything below can still be tuned one rule at a time. */
+
+/* ---------------------------------------------------------------- atmosphere */
+
+/* The wash used to hang off `body::before` / `body::after`. It now lives in one fixed element the
+   app renders, because a page needs three layers — lights, grain, grid — and a pseudo-element pair
+   can only hold two. All three are static: no animation, no repaint on scroll. */
+body::before,
+body::after {
+  content: none;
+}
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--surface-page);
+  background-image:
+    radial-gradient(52% 42% at 82% -10%, var(--amb-light-warm), transparent 66%),
+    radial-gradient(48% 40% at 4% -12%, var(--amb-light-brand), transparent 64%),
+    radial-gradient(64% 48% at 98% 104%, var(--amb-light-cool), transparent 70%);
+}
+
+/* Grain is drawn, not fetched: an feTurbulence tile at 180px repeats below the eye's threshold for
+   pattern and above its threshold for texture. It is what keeps a flat colour from looking like a
+   screenshot of a colour, and it costs one static composited layer. */
+.atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--amb-grain-opacity);
+}
+
+/* Graph paper near the top of the window, gone by the fold: structure where the eye lands first,
+   nothing behind the table that has to be read. */
+.atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 420px;
+  background-image:
+    linear-gradient(var(--amb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--amb-grid) 1px, transparent 1px);
+  background-size: var(--amb-grid-step) var(--amb-grid-step);
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 10%, transparent 74%);
+  mask-image: radial-gradient(120% 100% at 50% 0%, #000 10%, transparent 74%);
+}
+
+/* The product's own three colours as a 2px hairline across the top of the window, with the light it
+   throws underneath. Light mode already had the line; dark gets it here on the same gradient. */
+[data-theme="dark"] .app::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--brand-yellow) 56%,
+    var(--violet-500) 100%
+  );
+  box-shadow: 0 2px 20px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- surface */
+
+/* A card is a slab, not a rectangle: six percent of white at the top edge, falling to the token
+   colour, is the whole difference between "box" and "surface" on a page with a wash behind it. */
+.card {
+  background: var(--grad-card);
+}
+
+/* Hover keeps the existing inset highlight and adds the light the card throws at the accent. */
+.card:hover {
+  border-color: color-mix(in oklch, var(--accent) 20%, var(--line-hair));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 9%),
+    0 16px 36px -26px color-mix(in srgb, var(--accent) 60%, transparent),
+    var(--shadow-hover);
+}
+
+/* A metric's tone stays the 2px line under the cell — see the component rebuild — but the line
+   becomes a ramp, and the cell breathes a corner of that same colour when it is hovered. */
+.kpi[data-tone] {
+  overflow: hidden;
+  border-bottom-color: transparent;
+}
+
+.kpi[data-tone]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: var(--kpi-ramp, var(--tone-neutral));
+  opacity: 0.9;
+}
+
+.kpi[data-tone]::after {
+  content: "";
+  position: absolute;
+  right: -30px;
+  bottom: -54px;
+  width: 150px;
+  height: 120px;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    color-mix(in srgb, var(--kpi-tone) 26%, transparent),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+  pointer-events: none;
+}
+
+.kpi[data-tone]:hover::after {
+  opacity: 1;
+}
+
+.kpi[data-tone="brand"] {
+  --kpi-ramp: var(--grad-brand);
+}
+
+.kpi[data-tone="good"] {
+  --kpi-ramp: var(--grad-good);
+}
+
+.kpi[data-tone="warn"] {
+  --kpi-ramp: var(--grad-high);
+}
+
+.kpi[data-tone="bad"] {
+  --kpi-ramp: var(--grad-critical);
+}
+
+/* The one primary action on a page is a lit surface: lighter at the top edge, and on hover it
+   stops being a colour and starts being a light. */
+.button:not(.button--ghost) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--action) 84%, var(--n-0)),
+    var(--action)
+  );
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 20%),
+    0 1px 1px oklch(0.2 0.03 260 / 22%);
+}
+
+.button:not(.button--ghost):hover {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--action-strong) 86%, var(--n-0)),
+    var(--action-strong)
+  );
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 24%),
+    0 10px 24px -12px color-mix(in srgb, var(--action) 75%, transparent);
+}
+
+.button--ghost:hover {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--surface-raised) 92%, var(--n-0)),
+    var(--surface-raised)
+  );
+}
+
+/* Tonal state fills get a direction, so a warning reads as a strip of light rather than a swatch. */
+.pill--warn,
+.badge--warn {
+  background: linear-gradient(
+    135deg,
+    var(--sev-high-soft),
+    color-mix(in oklch, var(--sev-high-soft) 42%, transparent)
+  );
+}
+
+.pill--bad,
+.badge--bad {
+  background: linear-gradient(
+    135deg,
+    var(--sev-critical-soft),
+    color-mix(in oklch, var(--sev-critical-soft) 42%, transparent)
+  );
+}
+
+.pill--good,
+.badge--good {
+  background: linear-gradient(
+    135deg,
+    var(--sev-good-soft, var(--sev-low-soft)),
+    color-mix(in oklch, var(--sev-good-soft, var(--sev-low-soft)) 42%, transparent)
+  );
+}
+
+/* The banner is the one place in the product that has to look like a warning and not like a card:
+   a hazard-striped rail on the left edge, a wash of the warning colour coming off it, the ink
+   unchanged so it still reads. */
+.banner {
+  position: relative;
+  padding-left: 18px;
+  border-left-color: transparent;
+  background: var(--grad-warn-wash);
+}
+
+.banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sev-high) 0 4px,
+    color-mix(in oklch, var(--sev-high) 45%, var(--sev-high-soft)) 4px 8px
+  );
+}
+
+/* Severity: each segment of the distribution bar carries its own ramp and a hint of light. */
+.sev-seg--critical {
+  background: var(--grad-critical);
+}
+
+.sev-seg--high {
+  background: var(--grad-high);
+}
+
+.sev-seg--medium {
+  background: var(--grad-medium);
+}
+
+.sev-seg--low {
+  background: var(--grad-low);
+}
+
+.sev-track {
+  box-shadow: inset 0 1px 2px oklch(0.2 0.03 260 / 18%);
+}
+
+/* The score ring glows in its own colour — the same light the KPI corner throws, at the one place
+   on the page where a single number has to hold the eye. */
+.ring-fill {
+  filter: drop-shadow(
+    0 0 5px color-mix(in srgb, var(--ring-colour, var(--accent)) 38%, transparent)
+  );
+}
+
+/* ---------------------------------------------------------------- chrome */
+
+/* The rail's active item already had a bar and a tint. It gets the tint as a direction and the bar
+   as a light, so "where am I" is legible from across the room. */
+.rail-nav a.is-active {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 92%);
+}
+
+.rail-nav a.is-active::before {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* The view switch is the one segmented control: the pressed side is a raised surface with a rim. */
+.view-switch-option[aria-pressed="true"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--surface-raised) 92%, var(--n-0)),
+    var(--surface-raised)
+  );
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 8%),
+    0 1px 2px oklch(0.2 0.03 260 / 16%);
+}
+
+/* Chart shorthand slots get the same treatment on hover: the code is a chip, and a chip that can be
+   clicked says so. */
+.chart-index-item:hover .chart-code {
+  border-color: color-mix(in srgb, var(--slot-ink) 40%, transparent);
+  background: color-mix(in srgb, var(--slot-ink) 16%, transparent);
+}
+
+/* ---------------------------------------------------------------- notifications */
+
+.toaster {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 40px));
+  pointer-events: none;
+}
+
+.toast {
+  --toast-tone: var(--accent);
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 12px 12px 13px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-md);
+  background: var(--grad-card);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 8%),
+    0 20px 44px -28px oklch(0.18 0.03 260 / 60%),
+    var(--shadow-card);
+  pointer-events: auto;
+  animation: toast-in var(--dur-3) var(--ease-out) both;
+}
+
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--toast-ramp, var(--toast-tone));
+}
+
+.toast[data-tone="success"] {
+  --toast-tone: var(--ok);
+  --toast-ramp: var(--grad-good);
+}
+
+.toast[data-tone="warn"] {
+  --toast-tone: var(--sev-high);
+  --toast-ramp: var(--grad-high);
+}
+
+.toast[data-tone="error"] {
+  --toast-tone: var(--sev-critical);
+  --toast-ramp: var(--grad-critical);
+}
+
+.toast-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--toast-tone) 16%, transparent);
+  color: var(--toast-tone);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.toast-body {
+  min-width: 0;
+}
+
+.toast-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.toast-text {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  border-color: var(--line-hair);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The sound toggle is a sibling of the theme toggle, so it inherits the same hit area and only adds
+   the on/off state. */
+.sound-toggle[aria-pressed="false"] {
+  color: var(--text-tertiary);
+}
+
+.sound-toggle[aria-pressed="true"] {
+  color: var(--accent-ink);
+}
+
+@media (max-width: 720px) {
+  .toaster {
+    right: 12px;
+    left: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+
+  /* Three cards is a third of a phone screen. On a narrow window the two newest are the ones that
+     matter; the rest have already been read or will arrive again. */
+  .toast:nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
 @media print {
-  body::before,
-  body::after {
+  .atmosphere,
+  .toaster {
     display: none !important;
   }
 
@@ -5685,4 +6227,3 @@ html[data-perf="low"] {
     box-shadow: none;
   }
 }
-
