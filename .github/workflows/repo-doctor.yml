@@ -46,7 +46,7 @@ jobs:
 
       # Proves the SARIF document is valid: upload-sarif parses it before it stores anything.
       - if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.doctor.outputs.sarif }}
           category: repo-doctor
@@ -81,7 +81,7 @@ jobs:
           sarif-file: ${{ runner.temp }}/repo-doctor.sarif
 
       - if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.doctor.outputs.sarif }}
           category: repo-doctor-scan
