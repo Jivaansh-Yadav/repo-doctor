@@ -6,11 +6,12 @@
   "description": "Security review for pull request diffs: secrets, Supabase/SQL, vulnerable dependencies and AI-assisted review.",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "lint": "eslint .",
+    "links": "node scripts/links.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
@@ -24,7 +25,7 @@
     "quiet": "tsx bench/quiet/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "build": "pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter repo-doctor-cli build",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm rules:check && pnpm bench && pnpm gauntlet && pnpm build",
+    "check": "pnpm lint && pnpm links && pnpm typecheck && pnpm test && pnpm rules:check && pnpm bench && pnpm gauntlet && pnpm build",
     "dev": "pnpm --filter @repo-doctor/dashboard dev",
     "dev:worker": "pnpm --filter @repo-doctor/worker dev",
     "start": "pnpm --filter @repo-doctor/dashboard preview",
@@ -39,14 +40,14 @@
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@types/node": "^22.10.2",
-    "@vitest/coverage-v8": "^2.1.8",
+    "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.28.2",
     "eslint": "^9.17.0",
     "prettier": "^3.10.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.1",
-    "vitest": "^2.1.8",
-    "zod": "^3.24.1"
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
   }
 }

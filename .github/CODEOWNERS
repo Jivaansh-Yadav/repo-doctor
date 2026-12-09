@@ -2,11 +2,15 @@
 *                       @Jivaansh-Yadav
 
 /packages/core/         @Jivaansh-Yadav
+/packages/rules/        @Jivaansh-Yadav
 /packages/github/       @Jivaansh-Yadav
+/packages/action/       @Jivaansh-Yadav
+/packages/cli/          @Jivaansh-Yadav
 /apps/worker/           @Jivaansh-Yadav
 /apps/dashboard/        @Jivaansh-Yadav
 /supabase/migrations/   @Jivaansh-Yadav
 
 # Workflows, CODEOWNERS and the security rules deserve a second pair of eyes.
 /.github/               @Jivaansh-Yadav
-/packages/core/src/secret-rules.ts @Jivaansh-Yadav
+/packages/rules/src/sec/ @Jivaansh-Yadav
+/packages/rules/src/redact.ts @Jivaansh-Yadav

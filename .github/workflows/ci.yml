@@ -39,6 +39,16 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # The rule catalogue is generated from the registry, and the dashboard reads the same JSON.
+      # A rule merged without regenerating it leaves two pages describing different scanners.
+      - name: Rule docs and dashboard catalogue are current
+        run: pnpm rules:check
+
+      # Documentation is a product surface here: a link to a rule page that no longer exists is a
+      # reader who never finds the rule.
+      - name: Documentation links resolve
+        run: pnpm links
+
       - name: Typecheck
         run: pnpm typecheck
 
