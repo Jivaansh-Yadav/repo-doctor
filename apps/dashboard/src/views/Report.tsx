@@ -128,14 +128,17 @@ export function ReportView({
       </header>
 
       <div className="kpis" id="overview">
-        <div className="kpi">
+        <div className="kpi" data-tone="brand">
           <MicroLabel>Open findings</MicroLabel>
           <strong>{report.openFindings}</strong>
           <span className="kpi-foot">
             across {report.prescriptions.length} {report.prescriptions.length === 1 ? "rule" : "rules"}
           </span>
         </div>
-        <div className="kpi">
+        <div
+          className="kpi"
+          data-tone={report.counts.critical > 0 ? "bad" : report.counts.high > 0 ? "warn" : "good"}
+        >
           <MicroLabel>Critical / high</MicroLabel>
           <strong>
             <span className={report.counts.critical > 0 ? "tone-text-bad" : undefined}>{report.counts.critical}</span>
@@ -144,12 +147,12 @@ export function ReportView({
           </strong>
           <span className="kpi-foot">severity of what is open</span>
         </div>
-        <div className="kpi">
+        <div className="kpi" data-tone={report.exposure > 0 ? "warn" : "good"}>
           <MicroLabel>Risk exposure</MicroLabel>
           <strong>{report.exposure}</strong>
           <span className="kpi-foot">weighted points, lower is better</span>
         </div>
-        <div className="kpi">
+        <div className="kpi" data-tone="brand">
           <MicroLabel>Reviews</MicroLabel>
           <strong>{report.stats.reviews}</strong>
           <span className="kpi-foot">

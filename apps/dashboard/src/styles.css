@@ -155,9 +155,9 @@
   /* Three lights instead of two: warm at the top right, blue at the top left, teal at the bottom.
      Colour on a grey page is what keeps a light admin surface from reading as unstyled paper. */
   --amb-wash:
-    radial-gradient(38% 30% at 92% -14%, oklch(0.68 0.17 50 / 8%), transparent 66%),
-    radial-gradient(40% 32% at 14% -14%, oklch(0.55 0.17 262 / 7%), transparent 64%),
-    radial-gradient(44% 36% at 4% 104%, oklch(0.55 0.105 205 / 7%), transparent 62%);
+    radial-gradient(44% 34% at 94% -16%, oklch(0.7 0.172 52 / 13%), transparent 66%),
+    radial-gradient(46% 36% at 12% -16%, oklch(0.55 0.175 262 / 11%), transparent 64%),
+    radial-gradient(50% 42% at 2% 106%, oklch(0.55 0.11 205 / 10%), transparent 62%);
   --amb-grid: oklch(0.42 0.032 260 / 4%);
   --amb-grid-step: 36px;
   /* On white the same grid that reads as a surface in dark mode reads as graph paper, so light
@@ -3871,10 +3871,6 @@ hr {
   pointer-events: none;
 }
 
-[data-theme="light"] .rail-link.is-active {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
 /* ---------------------------------------------------------------- light: the colour pass
 
    The palette already existed — a blue selection system, one orange action, a severity ramp — but on
@@ -3931,6 +3927,49 @@ hr {
   color: var(--brand-600);
   font-size: var(--text-2xs);
   line-height: 18px;
+}
+
+/* ---------------------------------------------------------------- light: colour pass two
+
+   The first pass coloured the text and the tinted surfaces. What was still grey was the *structure*:
+   where you are in the rail, what each metric is worth, and the paper the page is printed on. Same
+   rule as before — colour only where it distinguishes one kind of thing from the next. */
+
+/* The current page in the rail is a filled pill, not a tinted one. Behind a 42%-brand rail the
+   old tint sat one shade away from hover, so "where am I" had no answer at a glance. */
+[data-theme="light"] .rail-nav a.is-active {
+  background: color-mix(in srgb, var(--brand-soft) 84%, var(--surface-card));
+  color: var(--brand-600);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* The title block opens with a small caps word naming the section. Grey, it read as a caption;
+   in brand blue it is the first mark on the page and it labels the one below it. */
+[data-theme="light"] .page-head .micro {
+  color: var(--brand-600);
+}
+
+/* A score is a verdict, not a count, so the number carries the same tone as the bar beside it.
+   `:has()` because the tone lives on the bar and only one of the two is worth recolouring — the
+   bar's fill uses `currentColor` and would go flat if it inherited instead. */
+[data-theme="light"] .score-cell:has(.tone-good) .score-number {
+  color: color-mix(in srgb, var(--tone-good) 88%, var(--text-primary));
+}
+
+[data-theme="light"] .score-cell:has(.tone-warn) .score-number {
+  color: color-mix(in srgb, var(--tone-warn) 88%, var(--text-primary));
+}
+
+[data-theme="light"] .score-cell:has(.tone-bad) .score-number {
+  color: color-mix(in srgb, var(--tone-bad) 88%, var(--text-primary));
+}
+
+/* Secondary buttons answered hover with grey-on-grey. On white the tinted answer is the one that
+   reads as pressable, and it matches the rail's selection colour. */
+[data-theme="light"] .button--ghost:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line-hair));
+  background: var(--tint-brand);
+  color: var(--brand-600);
 }
 
 /* ---------------------------------------------------------------- low-end tier
