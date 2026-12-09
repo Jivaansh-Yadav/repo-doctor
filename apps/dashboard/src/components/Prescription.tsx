@@ -2,6 +2,7 @@ import type { Prescription } from "../model.js";
 import { PRIORITY_LABEL } from "../model.js";
 import { relativeTime } from "../format.js";
 import { Pill } from "./ui.js";
+import { CopyButton } from "./Copy.js";
 
 const PRIORITY_TONE: Readonly<Record<Prescription["priority"], "bad" | "warn" | "accent" | "neutral">> = {
   now: "bad",
@@ -30,7 +31,10 @@ export function PrescriptionList({ items, showRepo = false }: { items: Prescript
           <div className="rx-main">
             <div className="rx-head">
               <Pill tone={PRIORITY_TONE[item.priority]}>{PRIORITY_LABEL[item.priority]}</Pill>
-              <code className="rule-id">{item.rule}</code>
+              <span className="with-copy">
+                <code className="rule-id">{item.rule}</code>
+                <CopyButton value={item.rule} iconOnly title="Rule id" />
+              </span>
               <h3 className="rx-title">{item.ruleTitle}</h3>
             </div>
 
@@ -42,9 +46,12 @@ export function PrescriptionList({ items, showRepo = false }: { items: Prescript
               </span>
               {showRepo && item.files[0] ? <span className="mono">{item.files[0].path}</span> : null}
               {!showRepo && item.files[0] ? (
-                <span className="mono">
-                  {item.files[0].path}:{item.files[0].line}
-                  {item.count > 1 ? ` +${item.count - 1}` : ""}
+                <span className="with-copy">
+                  <span className="mono">
+                    {item.files[0].path}:{item.files[0].line}
+                  </span>
+                  <CopyButton value={`${item.files[0].path}:${item.files[0].line}`} iconOnly title="File and line" />
+                  {item.count > 1 ? <span className="muted">+{item.count - 1}</span> : null}
                 </span>
               ) : null}
               <span title={new Date(item.firstSeen).toISOString()}>first seen {relativeTime(item.firstSeen)}</span>

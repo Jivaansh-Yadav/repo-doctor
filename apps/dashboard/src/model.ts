@@ -458,6 +458,14 @@ function buildStats(reviews: readonly ReportReview[], series: Series): ReportSta
   };
 }
 
+/** How each verdict is said out loud. Shared so the page, the PDF and the Markdown agree. */
+export const VERDICT_LABEL: Readonly<Record<Report["verdict"], string>> = {
+  healthy: "Healthy",
+  watch: "Watch",
+  "at-risk": "At risk",
+  critical: "Action needed",
+};
+
 function verdictOf(score: number, counts: SeverityCounts): Report["verdict"] {
   if (counts.critical > 0) return "critical";
   if (score < 70) return "at-risk";

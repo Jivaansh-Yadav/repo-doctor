@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { RepositoryReport } from "../api.js";
 import { buildReport } from "../model.js";
-import { PASS_LABEL } from "../model.js";
+import { PASS_LABEL, VERDICT_LABEL } from "../model.js";
+import { agentBrief, findingsMarkdown, reportMarkdown } from "../markdown.js";
 import { fullDate, relativeTime, shortSha, signed } from "../format.js";
 import { Card, MicroLabel, Pill, SeverityDot } from "../components/ui.js";
 import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, WeeklyBars } from "../components/charts.js";
@@ -9,6 +10,15 @@ import { CiPanel } from "../components/CiPanel.js";
 import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
 import { Ledger } from "../components/Ledger.js";
+import { CopyButton, CopyMenu } from "../components/Copy.js";
+
+/**
+ * Where this report lives, so the copied text carries a link back to it. The dashboard routes on the
+ * hash, which `window.location.href` includes but a pasted string would lose.
+ */
+function shareUrl(fullName: string): string {
+  return `${window.location.origin}${window.location.pathname}#/r/${fullName}`;
+}
 
 export function ReportView({
   raw,
@@ -57,6 +67,35 @@ export function ReportView({
               {exportError}
             </span>
           )}
+          <CopyMenu
+            label="Copy"
+            items={[
+              {
+                id: "markdown",
+                label: "Full report as Markdown",
+                hint: "Markdown",
+                value: () => reportMarkdown(report, { url: shareUrl(report.fullName) }),
+              },
+              {
+                id: "agent",
+                label: "Brief for a coding agent",
+                hint: "Prompt",
+                value: () => agentBrief(report, { url: shareUrl(report.fullName) }),
+              },
+              {
+                id: "findings",
+                label: "Findings table only",
+                hint: "Table",
+                value: () => findingsMarkdown(report),
+              },
+              {
+                id: "link",
+                label: "Link to this report",
+                hint: "URL",
+                value: () => shareUrl(report.fullName),
+              },
+            ]}
+          />
           <button
             type="button"
             className="button button--ghost button--small"
@@ -86,18 +125,25 @@ export function ReportView({
         <div className="report-identity">
           <div className="report-tags">
             <Pill tone="accent">{report.repository.isPrivate ? "Private" : "Public"}</Pill>
-            <Pill tone={report.verdict === "critical" ? "bad" : report.verdict === "watch" ? "warn" : "good"}>
-              {report.verdict === "critical"
-                ? "Action needed"
-                : report.verdict === "at-risk"
-                  ? "At risk"
-                  : report.verdict === "watch"
-                    ? "Watch"
-                    : "Healthy"}
+            <Pill
+              tone={
+                report.verdict === "critical"
+                  ? "bad"
+                  : report.verdict === "at-risk"
+                    ? "warn"
+                    : report.verdict === "watch"
+                      ? "warn"
+                      : "good"
+              }
+            >
+              {VERDICT_LABEL[report.verdict]}
             </Pill>
             {report.latest ? <span className="muted small">last review {relativeTime(report.latest.createdAt)}</span> : null}
           </div>
-          <h1>{report.fullName}</h1>
+          <h1 className="with-copy">
+            {report.fullName}
+            <CopyButton value={report.fullName} iconOnly title="Repository name" />
+          </h1>
           <p className="report-meta">
             {report.scan ? (
               <>
@@ -242,7 +288,10 @@ export function ReportView({
               <ul className="file-list">
                 {report.files.slice(0, 5).map((file) => (
                   <li key={file.path}>
-                    <span className="file-path mono">{file.path}</span>
+                    <span className="with-copy">
+                      <span className="file-path mono">{file.path}</span>
+                      <CopyButton value={file.path} iconOnly title="File path" />
+                    </span>
                     <span className="file-counts">
                       {file.counts.critical > 0 ? <SeverityDot severity="critical" /> : null}
                       {file.counts.high > 0 ? <SeverityDot severity="high" /> : null}
@@ -295,9 +344,12 @@ export function ReportView({
               {report.commits.slice(0, 12).map((commit) => (
                 <tr key={`${commit.sha}-${commit.at}`}>
                   <td>
-                    <a className="mono sha" href={commit.url} target="_blank" rel="noreferrer">
-                      {shortSha(commit.sha)}
-                    </a>
+                    <span className="with-copy">
+                      <a className="mono sha" href={commit.url} target="_blank" rel="noreferrer">
+                        {shortSha(commit.sha)}
+                      </a>
+                      <CopyButton value={commit.sha} iconOnly title="Full commit SHA" />
+                    </span>
                   </td>
                   <td className="nowrap">
                     {commit.pullUrl === null ? null : (

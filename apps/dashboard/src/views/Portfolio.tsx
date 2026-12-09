@@ -3,6 +3,8 @@ import type { RepositoryListItem, RepositoryReport } from "../api.js";
 import { assessmentOf, buildPortfolio, buildReport, portfolioActions, riskOf, type Report } from "../model.js";
 import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
+import { CopyMenu } from "../components/Copy.js";
+import { portfolioMarkdown } from "../markdown.js";
 import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
 
 export function PortfolioView({
@@ -98,6 +100,23 @@ export function PortfolioView({
                 ? "All scans from today"
                 : `Oldest scan ${portfolio.staleAfter} days ago`}
           </span>
+          <CopyMenu
+            label="Copy"
+            items={[
+              {
+                id: "markdown",
+                label: "Portfolio as Markdown",
+                hint: "Markdown",
+                value: () => portfolioMarkdown(portfolio),
+              },
+              {
+                id: "link",
+                label: "Link to this page",
+                hint: "URL",
+                value: () => `${window.location.origin}${window.location.pathname}#/`,
+              },
+            ]}
+          />
           <button type="button" className="button" onClick={onAdd}>
             Add repository
           </button>

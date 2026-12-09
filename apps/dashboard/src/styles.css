@@ -1056,6 +1056,230 @@ hr {
   font-size: var(--text-2xs);
 }
 
+/* ---------------------------------------------------------------- copy
+   Three sizes of the same idea. `.copy` is the labelled control that sits in a card head or beside a
+   snippet. `.copy--icon` rides along with a value that already reads as itself — a rule id, a sha, a
+   path — and stays invisible until its row is hovered or it takes focus, so a table of findings does
+   not turn into a column of buttons. `.copy--quiet` drops the border entirely for a snippet's header,
+   where the block below it is already the frame. */
+
+.with-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.copy svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.copy:hover {
+  border-color: var(--line-hair);
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+
+.copy.is-copied {
+  border-color: color-mix(in oklch, var(--tone-good) 34%, transparent);
+  color: var(--tone-good);
+}
+
+.copy.is-failed {
+  border-color: color-mix(in oklch, var(--tone-bad) 38%, transparent);
+  color: var(--tone-bad);
+}
+
+.copy--icon {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  opacity: 0;
+}
+
+/* Revealed by the row it belongs to. Still focusable while invisible, which is what keeps it usable
+   without a pointer — and on a touch screen there is no hover to wait for, so it is always shown. */
+tr:hover .copy--icon,
+.with-copy:hover .copy--icon,
+.copy--icon:focus-visible,
+.copy--icon.is-copied,
+.copy--icon.is-failed {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .copy--icon {
+    opacity: 1;
+  }
+}
+
+.copy--quiet {
+  height: 22px;
+  padding: 0 6px;
+  color: var(--text-tertiary);
+}
+
+.copy--quiet:hover {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
+/* ---------------------------------------------------------------- copy menu
+   The report has four texts worth copying and they are not interchangeable, so the trigger opens a
+   named list instead of guessing. Anchored right, because it is always the last control in a row. */
+
+.copy-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.copy-trigger svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.copy-trigger > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.copy-trigger .copy-chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: -1px;
+  opacity: 0.65;
+}
+
+.copy-trigger.is-copied {
+  border-color: color-mix(in oklch, var(--tone-good) 40%, transparent);
+  color: var(--tone-good);
+}
+
+.copy-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 1px;
+  min-width: 248px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.copy-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.copy-menu button:hover,
+.copy-menu button:focus-visible {
+  background: var(--surface-hover);
+}
+
+.copy-menu-hint {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- snippet
+   A command or a config block with its copy control already attached. The header carries the label,
+   so two snippets on one screen are never ambiguous about which one you just copied. */
+
+.snippet {
+  margin: 10px 0;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 4px 3px 11px;
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.snippet-head .micro {
+  color: var(--text-tertiary);
+}
+
+.snippet-body {
+  margin: 0;
+  padding: 11px 14px;
+  overflow-x: auto;
+}
+
+.snippet-body code {
+  /* The global `code` rule paints an inline chip, and inside a block that chip covers the block's own
+     surface — a block is not a chip. */
+  padding: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ledger-tools-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ---------------------------------------------------------------- kpi strip
    One border around four aligned cells: the numbers read as a row of instruments rather than
    four cards competing for attention. */
@@ -3913,15 +4137,38 @@ hr {
 /* A command block is a different kind of surface from a panel: you copy out of it rather than read
    it in. On white it was another grey box, so it now gets the one dark block on the page — the same
    move Cloudflare's dashboard makes with its Wrangler snippets. */
-[data-theme="light"] .connect-snippet {
+[data-theme="light"] .snippet {
   border-color: oklch(0.32 0.022 262);
   background: oklch(0.235 0.018 262);
-  color: oklch(0.945 0.006 262);
+}
+
+[data-theme="light"] .snippet-head {
+  border-color: oklch(0.34 0.02 262);
+}
+
+[data-theme="light"] .snippet-head .micro {
+  color: oklch(0.74 0.01 262);
 }
 
 /* The block's own text colour lives on the `code` element, which is set for a light panel. */
-[data-theme="light"] .connect-snippet code {
-  color: inherit;
+[data-theme="light"] .snippet-body code {
+  color: oklch(0.93 0.006 262);
+}
+
+/* The copy control inside a dark block wears dark-mode ink whatever the page is doing. */
+[data-theme="light"] .snippet .copy {
+  color: oklch(0.74 0.01 262);
+}
+
+[data-theme="light"] .snippet .copy:hover {
+  border-color: oklch(0.38 0.02 262);
+  background: oklch(0.28 0.018 262);
+  color: oklch(0.96 0.006 262);
+}
+
+[data-theme="light"] .snippet .copy.is-copied {
+  border-color: color-mix(in oklch, var(--tone-good) 45%, transparent);
+  color: var(--tone-good);
 }
 
 /* The count beside a rail section is a number you glance at while scanning; the tint makes it the
@@ -4529,27 +4776,6 @@ html[data-perf="low"] {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--text-primary);
-}
-
-.connect-snippet {
-  margin: 10px 0;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line-hair);
-  background: var(--surface-sunken);
-  overflow-x: auto;
-}
-
-.connect-snippet code {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  /* The global `code` rule paints an inline chip, and inside a block that chip covers the block's own
-     surface — on a dark snippet it turns every line into a pale bar of nothing. A block is not a chip. */
-  padding: 0;
-  background: none;
 }
 
 .connect-approved .state-title {

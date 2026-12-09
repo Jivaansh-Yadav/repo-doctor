@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 import type { Account, Me, RepoRow } from "../account.js";
 import { approveCode, scanAndWait, signInUrl } from "../account.js";
 import { Card, MicroLabel, Pill, Spinner } from "../components/ui.js";
+import { Snippet } from "../components/Copy.js";
 import { relativeTime } from "../format.js";
 
 function scoreTone(score: number | null): "good" | "warn" | "bad" | "neutral" {
@@ -377,9 +378,10 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
             <code>npx repo-doctor-cli login</code> prints a code and the URL of this page. Approving it there mints a
             token that lives in <code>~/.config/repo-doctor/credentials.json</code> with mode 600.
           </p>
-          <pre className="connect-snippet">
-            <code>{`npx repo-doctor-cli login\nnpx repo-doctor-cli status   # same scores as this page`}</code>
-          </pre>
+          <Snippet
+            label="Terminal"
+            value={"npx repo-doctor-cli login\nnpx repo-doctor-cli status   # same scores as this page"}
+          />
           <p className="muted small">
             Revoke it with <code>repo-doctor logout</code>. The token is stored hashed at the Worker, so a copy of that
             file is not a copy of your access.
@@ -391,9 +393,7 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
             The Action needs no installation and no token of ours: it runs the same engine inside your workflow on
             GitHub's minutes.
           </p>
-          <pre className="connect-snippet">
-            <code>{`- uses: Jivaansh-Yadav/repo-doctor@v1\n  with:\n    fail-on: high`}</code>
-          </pre>
+          <Snippet label="GitHub Actions" value={"- uses: Jivaansh-Yadav/repo-doctor@v1\n  with:\n    fail-on: high"} />
         </Card>
       </div>
     </div>

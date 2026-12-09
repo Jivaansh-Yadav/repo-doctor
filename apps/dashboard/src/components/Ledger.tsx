@@ -4,6 +4,8 @@ import type { LedgerFinding } from "../model.js";
 import { SEVERITIES, SEVERITY_LABEL } from "../model.js";
 import { relativeTime, shortSha } from "../format.js";
 import { SeverityDot } from "./ui.js";
+import { CopyButton } from "./Copy.js";
+import { findingsTableMarkdown } from "../markdown.js";
 
 type Filter = Severity | "all";
 
@@ -76,15 +78,23 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
             );
           })}
         </div>
-        <label className="search">
-          <span className="sr-only">Search findings</span>
-          <input
-            type="search"
-            value={query}
-            placeholder="Rule, title or path"
-            onChange={(event) => setQuery(event.target.value)}
+        <div className="ledger-tools-end">
+          <label className="search">
+            <span className="sr-only">Search findings</span>
+            <input
+              type="search"
+              value={query}
+              placeholder="Rule, title or path"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <CopyButton
+            value={() => findingsTableMarkdown(visible)}
+            label="Copy"
+            title="these findings as Markdown"
+            className="copy--quiet"
           />
-        </label>
+        </div>
       </div>
 
       <div className="table-scroll" aria-busy={deferredQuery !== query}>
@@ -109,13 +119,19 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
                   </span>
                 </td>
                 <td>
-                  <code className="rule-id">{finding.rule}</code>
+                  <span className="with-copy">
+                    <code className="rule-id">{finding.rule}</code>
+                    <CopyButton value={finding.rule} iconOnly title="Rule id" />
+                  </span>
                 </td>
                 <td className="loc">
-                  <a href={finding.fileUrl} target="_blank" rel="noreferrer" title={`${finding.path}:${finding.line}`}>
-                    {finding.path}
-                    <span className="loc-line">:{finding.line}</span>
-                  </a>
+                  <span className="with-copy">
+                    <a href={finding.fileUrl} target="_blank" rel="noreferrer" title={`${finding.path}:${finding.line}`}>
+                      {finding.path}
+                      <span className="loc-line">:{finding.line}</span>
+                    </a>
+                    <CopyButton value={`${finding.path}:${finding.line}`} iconOnly title="File and line" />
+                  </span>
                 </td>
                 <td className="finding-cell">{finding.title}</td>
                 <td className="nowrap" title={new Date(finding.firstSeen).toISOString()}>
