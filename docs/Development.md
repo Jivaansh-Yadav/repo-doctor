@@ -16,7 +16,7 @@ pnpm check        # the same five steps CI runs
 | `pnpm check`                   | lint → typecheck → test → bench → gauntlet → build. The one command before pushing. |
 | `pnpm lint`                    | ESLint 9 with typescript-eslint                                                     |
 | `pnpm format` / `format:check` | Prettier                                                                            |
-| `pnpm typecheck`               | `tsc --noEmit` in every package, in parallel                                        |
+| `pnpm typecheck`               | `tsc --noEmit` in every package, in parallel; see the note under it                |
 | `pnpm test`                    | Vitest, all workspaces, ~1 second                                                   |
 | `pnpm test:watch`              | Vitest in watch mode                                                                |
 | `pnpm test:coverage`           | Vitest with coverage                                                                |
@@ -51,6 +51,11 @@ dispatch at a time; now they appear in the terminal before the push.
 
 The dashboard needs no backend: with no `VITE_API_BASE` it renders `src/mock.ts`, which is how the
 design can be reviewed without deploying anything.
+
+One trap in `pnpm typecheck`: if `packages/core/dist` exists from an earlier `pnpm build`, a package
+that imports `@repo-doctor/core` type-checks against the emitted `.d.ts` instead of the source, and a
+type error can pass locally while CI — which checks out the source and has no `dist` — fails. `rm -rf
+packages/*/dist apps/*/dist` before you trust a green local typecheck after a dependency upgrade.
 
 ## Tests
 

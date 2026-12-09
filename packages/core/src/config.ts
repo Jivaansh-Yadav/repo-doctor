@@ -55,7 +55,7 @@ const ruleOverrideSchema = z.union([
   z.literal("off"),
   z.object({
     severity: z.enum(SEVERITIES as unknown as [Severity, ...Severity[]]).optional(),
-    options: z.record(z.unknown()).optional(),
+    options: z.record(z.string(), z.unknown()).optional(),
   }),
 ]);
 
@@ -76,10 +76,10 @@ const configSchema = z.object({
         .optional(),
     })
     .optional(),
-  rules: z.record(ruleOverrideSchema).optional(),
+  rules: z.record(z.string(), ruleOverrideSchema).optional(),
   verify: z
     .object({
-      commands: z.record(z.string()).optional(),
+      commands: z.record(z.string(), z.string()).optional(),
       timeoutSec: z.number().int().positive().max(3600).optional(),
     })
     .optional(),

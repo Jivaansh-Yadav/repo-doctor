@@ -54768,7 +54768,7 @@ var ruleOverrideSchema = external_exports.union([
   external_exports.literal("off"),
   external_exports.object({
     severity: external_exports.enum(SEVERITIES).optional(),
-    options: external_exports.record(external_exports.unknown()).optional()
+    options: external_exports.record(external_exports.string(), external_exports.unknown()).optional()
   })
 ]);
 var configSchema = external_exports.object({
@@ -54784,9 +54784,9 @@ var configSchema = external_exports.object({
       badge: external_exports.boolean().optional()
     }).optional()
   }).optional(),
-  rules: external_exports.record(ruleOverrideSchema).optional(),
+  rules: external_exports.record(external_exports.string(), ruleOverrideSchema).optional(),
   verify: external_exports.object({
-    commands: external_exports.record(external_exports.string()).optional(),
+    commands: external_exports.record(external_exports.string(), external_exports.string()).optional(),
     timeoutSec: external_exports.number().int().positive().max(3600).optional()
   }).optional(),
   agents: external_exports.object({
