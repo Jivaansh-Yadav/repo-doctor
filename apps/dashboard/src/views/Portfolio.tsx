@@ -98,7 +98,7 @@ export function PortfolioView({
                 ? "All scans from today"
                 : `Oldest scan ${portfolio.staleAfter} days ago`}
           </span>
-          <button type="button" className="button button--ghost" onClick={onAdd}>
+          <button type="button" className="button" onClick={onAdd}>
             Add repository
           </button>
         </div>

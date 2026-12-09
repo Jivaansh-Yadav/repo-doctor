@@ -64,20 +64,20 @@ export function gradeOf(score: number): string {
   return "E";
 }
 
-/** The console colour for a score: a phosphor-green-to-red ramp, borrowed from the flow-intel
-   grade map. Independent of gradeOf's letters so the two can tune separately — this one drives
-   the ring stroke and glow, gradeOf drives the text a human reads. */
+/** The colour of a score. One ramp, green to red, through the same five severities the tables use,
+   so a 92 in a ring and a 92 in a row are the same green. `gradeOf` letters tune separately — this
+   drives fills and strokes, that drives the text a human reads. */
 export function gradeColor(score: number): string {
-  if (score >= 87) return "#00ff88";
-  if (score >= 80) return "#00ee77";
-  if (score >= 67) return "#66ff99";
-  if (score >= 60) return "#a3e8ab";
-  if (score >= 47) return "#f7d774";
-  if (score >= 40) return "#f7b96e";
-  if (score >= 33) return "#ff8c5a";
-  if (score >= 27) return "#ff7042";
-  if (score >= 20) return "#ff5d5d";
-  return "#ff3b3b";
+  if (score >= 87) return "#2ec27e";
+  if (score >= 80) return "#3ecb8a";
+  if (score >= 67) return "#5ccf95";
+  if (score >= 60) return "#86d3a2";
+  if (score >= 47) return "#f5c451";
+  if (score >= 40) return "#f5b544";
+  if (score >= 33) return "#f5a353";
+  if (score >= 27) return "#ef8b4c";
+  if (score >= 20) return "#f2555a";
+  return "#e2484d";
 }
 
 export function toneOf(score: number): "good" | "warn" | "bad" {

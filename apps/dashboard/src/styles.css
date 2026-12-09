@@ -179,81 +179,80 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --surface-page: #0a0a0a;
-  /* Near-opaque on purpose. These were 0.78 / 0.58 when a backdrop blur sat under every card and
-     hid the grid for them; with the blur gone, that transparency just let the ambience grid stripe
-     through the middle of every panel. */
-  --surface-card: rgba(18, 18, 18, 0.94);
-  --surface-sunken: rgba(8, 8, 8, 0.86);
-  --surface-raised: rgba(22, 22, 22, 0.92);
-  --surface-inverse: #f0f0f0;
-  --surface-hover: rgba(0, 255, 136, 0.06);
-  --overlay: rgba(4, 4, 4, 0.74);
+  /* Cloudflare's dashboard, not a terminal. The page is near-black, a card is one step lighter and
+     separated by a hairline, and the only saturated colour is the one blue action plus whatever the
+     data is saying. Nothing glows, nothing is translucent, and no shadow is doing the work a border
+     should do. */
+  --surface-page: #0b0b0c;
+  --surface-card: #121214;
+  --surface-sunken: #0e0e10;
+  --surface-raised: #17171a;
+  --surface-inverse: #f4f4f5;
+  --surface-hover: #1b1b1f;
+  --overlay: rgba(0, 0, 0, 0.72);
 
-  --text-primary: #f0f0f0;
-  --text-secondary: rgba(240, 240, 240, 0.66);
-  --text-tertiary: #737373;
-  --text-inverse: #0a0a0a;
-  --text-link: #00ff88;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #78787f;
+  --text-inverse: #0b0b0c;
+  --text-link: #6ba6ff;
 
-  --line-hair: rgba(255, 255, 255, 0.13);
-  --line-soft: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.22);
-  --line-focus: rgba(0, 255, 136, 0.42);
+  --line-hair: #26262b;
+  --line-soft: #1d1d21;
+  --line-strong: #3a3a42;
+  --line-focus: rgba(59, 130, 246, 0.55);
 
-  --accent: #00ff88;
-  --accent-strong: #5effaf;
-  --accent-ink: #00ff88;
-  --accent-soft: rgba(0, 255, 136, 0.12);
+  --accent: #3b82f6;
+  --accent-strong: #60a5fa;
+  --accent-ink: #93c5fd;
+  --accent-soft: rgba(59, 130, 246, 0.16);
 
-  /* The console keeps its single signal colour: on near-black, a second button hue reads as an
-     error state rather than as a hierarchy. */
-  --action: #00ff88;
-  --action-strong: #5effaf;
-  --action-ink: #04140c;
+  /* One filled action per view, and it is blue: a second saturated hue on near-black reads as an
+     error state, not as hierarchy. Everything else is a bordered button on the card surface. */
+  --action: #2563eb;
+  --action-strong: #3b82f6;
+  --action-ink: #ffffff;
 
-  --tint-brand: rgba(0, 255, 136, 0.07);
-  --tint-good: rgba(0, 255, 136, 0.07);
-  --tint-warn: rgba(247, 215, 116, 0.07);
-  --tint-bad: rgba(255, 93, 93, 0.07);
-  --tint-violet: rgba(134, 167, 255, 0.07);
+  --tint-brand: rgba(59, 130, 246, 0.1);
+  --tint-good: rgba(52, 211, 153, 0.1);
+  --tint-warn: rgba(245, 181, 68, 0.1);
+  --tint-bad: rgba(242, 85, 90, 0.1);
+  --tint-violet: rgba(139, 124, 246, 0.1);
 
-  --sev-critical: #ff5d5d;
-  --sev-critical-soft: rgba(255, 93, 93, 0.14);
-  --sev-high: #f7b96e;
-  --sev-high-soft: rgba(247, 185, 110, 0.14);
-  --sev-medium: #f7d774;
-  --sev-medium-soft: rgba(247, 215, 116, 0.13);
-  --sev-low: #86a7ff;
-  --sev-low-soft: rgba(134, 167, 255, 0.13);
-  --sev-info: #737373;
+  --sev-critical: #f2555a;
+  --sev-critical-soft: rgba(242, 85, 90, 0.14);
+  --sev-high: #f5a353;
+  --sev-high-soft: rgba(245, 163, 83, 0.14);
+  --sev-medium: #f5c451;
+  --sev-medium-soft: rgba(245, 196, 81, 0.13);
+  --sev-low: #6ba6ff;
+  --sev-low-soft: rgba(107, 166, 255, 0.13);
+  --sev-info: #71717a;
   --sev-info-soft: rgba(255, 255, 255, 0.06);
-  --ok: #00ff88;
-  --ok-soft: rgba(0, 255, 136, 0.12);
-  --tone-good: #00ff88;
-  --tone-warn: #f7d774;
-  --tone-bad: #ff5d5d;
-  --tone-neutral: #737373;
+  --ok: #2ec27e;
+  --ok-soft: rgba(46, 194, 126, 0.13);
+  --tone-good: #34d399;
+  --tone-warn: #f5b544;
+  --tone-bad: #f2555a;
+  --tone-neutral: #7c7c85;
 
-  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.42);
-  --shadow-pop: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 255, 136, 0.08);
-  --shadow-hover: 0 18px 44px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 255, 136, 0.12);
+  /* Depth is a border here, not a shadow: cards sit on the page rather than float over it. */
+  --shadow-card: none;
+  --shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.62);
+  --shadow-hover: none;
 
-  /* Ambience on near-black: the same two lights, stronger, plus a green field so the top of the
-     page has a source. The grid is dimmer than it was — a grid that competes with text reads as a
-     filter over the product rather than a surface under it. */
-  --amb-wash:
-    radial-gradient(60% 48% at 78% -10%, rgba(0, 255, 136, 0.13), transparent 62%),
-    radial-gradient(48% 40% at 6% 106%, rgba(134, 167, 255, 0.11), transparent 64%);
-  --amb-grid: rgba(255, 255, 255, 0.028);
+  /* A single cool wash at the top of the window, no stronger than a hairline's worth of light. */
+  --amb-wash: radial-gradient(64% 42% at 50% -18%, rgba(59, 130, 246, 0.06), transparent 70%);
+  --amb-grid: transparent;
   --amb-grid-step: 36px;
   --amb-mask-a: 34%;
   --amb-mask-b: 80%;
-  --amb-vignette: radial-gradient(130% 110% at 50% 0%, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
+  --amb-vignette: none;
 
-  /* console-only signal tokens — light mode neutralises these so the overlays vanish */
-  --con-glow-weak: rgba(0, 255, 136, 0.22);
-  --con-corner: rgba(0, 255, 136, 0.3);
+  /* Console-only signal tokens: off. The green glow and the corner brackets were the terminal's
+     signature, and they are the first thing that made this look like anything but a dashboard. */
+  --con-glow-weak: transparent;
+  --con-corner: transparent;
 }
 
 /* ---------------------------------------------------------------- base */
@@ -870,17 +869,19 @@ hr {
   margin-inline: auto;
 }
 
+/* A notice, not a warning horn: the card surface plus one amber rule says "read this" without
+   painting a band of colour across the top of the page. */
 .banner {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 18px;
-  padding: 8px 12px;
-  border: 1px solid var(--sev-high-soft);
-  border-left: 3px solid var(--sev-high);
-  border-radius: var(--radius-sm);
-  background: var(--sev-high-soft);
+  padding: 9px 13px;
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--sev-high);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
@@ -1102,23 +1103,9 @@ hr {
   --kpi-tone: var(--tone-bad);
 }
 
-/* Mixed in sRGB, not OKLCH: at 5% over white, an OKLCH mix interpolates the white's undefined hue
-   and turns a green metric pink. 13% rather than 9% because at 9% a white card with a coloured
-   spine still read as a white card — the tint has to be visible across the whole cell to be a tone. */
-[data-theme="light"] .kpi[data-tone] {
-  border-left: 3px solid color-mix(in srgb, var(--kpi-tone) 72%, var(--line-hair));
-  background: color-mix(in srgb, var(--kpi-tone) 13%, var(--surface-card));
-}
-
-/* The number itself is the reading, so it carries the colour; a cell that already names its tone
-   with a `tone-text-*` class keeps the text colour it chose. */
-[data-theme="light"] .kpi[data-tone] > strong:not([class*="tone-text"]) {
-  color: color-mix(in srgb, var(--kpi-tone) 92%, var(--text-primary));
-}
-
-[data-theme="light"] .kpi[data-tone]:hover {
-  background: color-mix(in srgb, var(--kpi-tone) 17%, var(--surface-card));
-}
+/* A metric's tone is a 2px line under the card, in both themes — see the component rebuild below.
+   It used to be a tinted cell with a coloured spine in light mode, which made four pastel boxes
+   sitting in a row; the number is the reading, so the number stays ink and the tone stays a line. */
 
 .kpi:hover,
 .stat:hover {
@@ -2204,7 +2191,7 @@ hr {
 }
 
 .ring:hover {
-  filter: drop-shadow(0 0 14px color-mix(in oklch, currentColor 32%, transparent));
+  filter: drop-shadow(0 0 10px color-mix(in oklch, currentColor 22%, transparent));
 }
 
 .ring svg {
@@ -3814,14 +3801,14 @@ hr {
    severity ramp means exactly what it means in the console. Nothing here paints a surface for
    decoration alone. */
 
-/* A ring drawn with #00ff88 on a white card glows like a highlighter; 62% of the ramp colour mixed
-   into the ink keeps the hue and gives it a value that belongs on paper. */
+/* The ramp is tuned for near-black; on white the same hue needs to sit down. 80% of it mixed into the
+   ink keeps the meaning and gives it a value that belongs on paper. */
 [data-theme="light"] .ring-fill {
-  --ring-mix: 62%;
+  --ring-mix: 80%;
 }
 
 [data-theme="light"] .grade-badge {
-  --grade-mix: 62%;
+  --grade-mix: 80%;
   background: color-mix(in srgb, var(--grade, var(--accent)) 12%, white);
 }
 
@@ -3986,6 +3973,168 @@ hr {
 [data-theme="light"] .report-sections a:hover {
   background: var(--tint-brand);
   color: var(--accent-strong);
+}
+
+/* ---------------------------------------------------------------- dark: the component rebuild
+
+   The palette above is the reference's palette. This is the rest of it: the shapes, the fills and
+   the borders that carry a colour. Read against the reference, the old dark theme was a terminal —
+   cards lifted off the page, every edge had a bevel, the title glowed, and a grid sat under the
+   whole window. Cloudflare's dashboard does the opposite: a surface is separated from the page by a
+   hairline, depth is a border, and colour belongs to the data and to one button. Nothing below adds
+   a colour the tokens do not already define. */
+
+/* The page is one tone; a card is the next tone up; a hairline is the whole separation. */
+[data-theme="dark"] .card,
+[data-theme="dark"] .kpis,
+[data-theme="dark"] .modal {
+  background: var(--surface-card);
+  border-color: var(--line-hair);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .card:hover,
+[data-theme="dark"] .card:focus-within {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+/* The title is type, not a sign. */
+[data-theme="dark"] .page-title {
+  text-shadow: none;
+}
+
+/* No grid, no vignette, no corner brackets: three overlays that read as a filter over the product. */
+[data-theme="dark"] body::after {
+  display: none;
+}
+
+[data-theme="dark"] .corner::before,
+[data-theme="dark"] .corner::after {
+  display: none;
+}
+
+/* A metric is its own card, the way the reference's three tiles are: a label, a number, and the line
+   that says how the number got here. They sit on a gap, not inside one shared border. */
+.kpis {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.kpi {
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  padding: 15px 18px 14px;
+}
+
+.kpi:first-child {
+  border-left: 1px solid var(--line-hair);
+}
+
+/* A metric is a number first: the label is a sentence, the value is 26px of display face, and the
+   sentence under it says what the number covers. `strong` because the markup already uses it. */
+.kpi .micro {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.kpi > strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+[data-theme="dark"] .kpi {
+  padding-bottom: 16px;
+}
+
+[data-theme="dark"] .kpi:hover,
+[data-theme="dark"] .stat:hover {
+  background: var(--surface-raised);
+}
+
+/* The summary strip keeps its tones — they are the reading, not decoration — but as a line under
+   the cell rather than a spine down its side. */
+.kpi[data-tone] {
+  border-left: 1px solid var(--line-hair);
+  border-bottom: 2px solid color-mix(in srgb, var(--kpi-tone) 55%, transparent);
+}
+
+.kpi[data-tone]:hover {
+  border-left-color: var(--line-strong);
+}
+
+/* One filled button in the window. Everything next to it is a bordered surface, which is how the
+   reference keeps a row of controls from looking like a row of calls to action. */
+[data-theme="dark"] .button::after {
+  display: none;
+}
+
+[data-theme="dark"] .button--ghost {
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .button--ghost:hover {
+  border-color: #4a4a54;
+  background: #1f1f24;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* The rail is the page, with a hairline between it and the content; the current page is a raised
+   pill, not a neon tick. */
+[data-theme="dark"] .rail {
+  background: var(--surface-page);
+  border-right: 1px solid var(--line-soft);
+}
+
+[data-theme="dark"] .rail-nav a.is-active {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+[data-theme="dark"] .rail-nav a.is-active::before {
+  display: none;
+}
+
+[data-theme="dark"] .rail-nav a:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* A column header is a label, not a bar: one step up from the card, sentence-weight, quiet. */
+[data-theme="dark"] .table th {
+  background: var(--surface-raised);
+  color: var(--text-tertiary);
+}
+
+[data-theme="dark"] .table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+/* Chips and pills sit on cards, so on dark they need a fill that is not the card's own. */
+[data-theme="dark"] .chip,
+[data-theme="dark"] .pill {
+  background: var(--surface-raised);
+  border-color: var(--line-hair);
+}
+
+[data-theme="dark"] .chip:hover {
+  border-color: var(--line-strong);
+  color: var(--text-primary);
 }
 
 /* ---------------------------------------------------------------- low-end tier
