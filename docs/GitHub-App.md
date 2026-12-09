@@ -23,13 +23,20 @@ GitHub → Settings → Developer settings → **New GitHub App** —
 | Everything else                        | No access                                                       |
 | Subscribe to events                    | **Pull request**, **Push**, **Issue comment**, **Ping**         |
 
+A full scan — the weekly scheduled pass, a push to the default branch, or **Scan now** in the
+dashboard — writes the same `Repo health` issue the Action writes: one per repository, found by a
+hidden marker rather than by its title. It is updated in place, closed when the score is 100 with
+nothing to fix, and reopened on the next regression, so an issue list reads as what is wrong right
+now. Nothing is written when `passes.scheduled.openIssue` is `false`, and a scan never fails because
+the issue could not be filed — the report carries a note instead.
+
 That is the entire permission set: five repository permissions, no access to Actions secrets, no
 organisation administration. Two of them are not needed for a review, and both can be dropped:
 
 | Permission      | What it is for                                                                                                                                                                      | Turn it off                                                               |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Contents: write | the orphan `repo-doctor-data` branch that holds the badge and the health history — a plain blob/tree/commit/ref sequence, never a branch you merge from, and no workflow runs on it | `passes.scheduled.badge: false`                                           |
-| Issues: write   | the weekly health report and the issue that lists critical findings on the default branch                                                                                           | `passes.scheduled.openIssue: false`, `passes.commit.criticalIssue: false` |
+| Issues: write   | the `Repo health` report — kept current by every full scan, closed when the repository is clean — and the issue that lists critical findings on the default branch                  | `passes.scheduled.openIssue: false`, `passes.commit.criticalIssue: false` |
 
 With both off, the App runs on **Contents: read**, **Pull requests: write**, **Checks: write** and
 **Metadata: read**, and does exactly three things: a check run, a review with inline comments, and a

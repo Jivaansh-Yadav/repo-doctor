@@ -62,6 +62,7 @@ async function reviewScan(
   job: QueueJob & { kind: "scan" },
   env: Env,
 ): Promise<ScanOutcome> {
+  const reportUrl = reportUrlFor(env, job.owner, job.repo);
   return scanRepository(deps, {
     owner: job.owner,
     repo: job.repo,
@@ -80,7 +81,18 @@ async function reviewScan(
         maxFileBytes: MAX_FILE_BYTES,
       });
     },
+    ...(reportUrl === undefined ? {} : { reportUrl }),
   });
+}
+
+/**
+ * Where a reader can see the report behind the issue. The dashboard routes on the hash, and the same
+ * link answers for the sample estate, so there is one shape to remember.
+ */
+function reportUrlFor(env: Env, owner: string, repo: string): string | undefined {
+  const origin = env.PUBLIC_ORIGIN ?? env.DASHBOARD_ORIGIN;
+  if (origin === undefined) return undefined;
+  return `${origin.replace(/\/$/, "")}/#/r/${owner}/${repo}`;
 }
 
 export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Promise<void> {

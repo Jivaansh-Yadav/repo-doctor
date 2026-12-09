@@ -21,6 +21,7 @@ import { RULES } from "@repo-doctor/rules";
 import { getFileAtRef, type GhClient } from "@repo-doctor/github";
 import type { ReviewDeps } from "./review.js";
 import { githubRepoView } from "./repo-view.js";
+import { recordHealthIssue } from "./health-issue.js";
 import type { ArchiveTree } from "./archive.js";
 import { errorMessage, log } from "./log.js";
 
@@ -40,6 +41,11 @@ export interface ScanTarget {
    * at a time as before.
    */
   archive?: (ref: { owner: string; repo: string; sha: string }) => Promise<{ tree: ArchiveTree } | { error: string }>;
+  /**
+   * The dashboard page for this repository. The health issue links to it instead of repeating what
+   * the report already renders.
+   */
+  reportUrl?: string;
 }
 
 export interface ScanOutcome {
@@ -179,6 +185,29 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
     createdAt: new Date(now?.() ?? Date.now()).toISOString(),
   });
 
+  // The scan is stored, so the score exists whatever happens next. The issue is the durable half: it
+  // is the only place in the repository itself that says a scan ran and what it found.
+  const truncationNote = notes.find(
+    (note) => note.includes("subrequest budget") || note.includes("out of subrequests"),
+  );
+  // A partial pass still reports what it found — its findings are real even when its silence is not
+  // evidence. It just cannot close the issue, which `partial` enforces in publishHealthIssue.
+  const published = await recordHealthIssue(deps.client, {
+    owner: target.owner,
+    repo: target.repo,
+    branch,
+    sha,
+    score: run.score,
+    conclusion: run.conclusion,
+    findings: all,
+    notes,
+    openIssue: parsed.config.passes.scheduled.openIssue,
+    ...(truncationNote === undefined ? {} : { partial: true }),
+    ...(now ? { now: () => now() } : {}),
+    ...(target.reportUrl === undefined ? {} : { reportUrl: target.reportUrl }),
+  });
+  if (published.note !== null) notes.push(published.note);
+
   log("info", "manual scan stored", {
     repo: `${target.owner}/${target.repo}`,
     branch,
@@ -195,10 +224,6 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
     archiveFiles: built.archive?.files ?? 0,
     totalMs: Date.now() - startedAt,
   });
-
-  const truncationNote = notes.find(
-    (note) => note.includes("subrequest budget") || note.includes("out of subrequests"),
-  );
 
   return {
     ok: true,

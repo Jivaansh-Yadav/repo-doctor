@@ -105,6 +105,7 @@ two clients.
 | Octokit, retries, pagination               | `packages/github/src/*`                                         |
 | Compare, commit detail, commit comments    | `packages/github/src/commits.ts`                                |
 | The health issue: find, create, update     | `packages/github/src/issues.ts`                                 |
+| The App's scan writes that issue           | `apps/worker/src/health-issue.ts`                               |
 | A file on a data branch (the badge)        | `packages/github/src/data-branch.ts`                            |
 | Health report, trend marker, badge JSON    | `packages/core/src/health.ts`                                   |
 | Scan outputs: issue, badge, job summary    | `packages/action/src/health.ts`, `packages/action/src/scan.ts`  |

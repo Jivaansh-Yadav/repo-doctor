@@ -41704,7 +41704,7 @@ function renderHealthReport(input) {
   const where = input.branch === void 0 ? "" : ` on ${code(input.branch, 80)}`;
   const run = input.runUrl === void 0 ? "" : ` \xB7 [Run log](${input.runUrl})`;
   lines.push(
-    `<sub>Scanned ${code(snapshot.headSha.slice(0, 7) || "HEAD")}${where} at ${snapshot.at}${run}. This issue is updated by the scheduled repo-doctor scan; edits are overwritten.</sub>`,
+    `<sub>Scanned ${code(snapshot.headSha.slice(0, 7) || "HEAD")}${where} at ${snapshot.at}${run}. This issue is updated by ${input.source ?? "the scheduled repo-doctor scan"}; edits are overwritten.</sub>`,
     "",
     `${HEALTH_MARKER} ${JSON.stringify(snapshot)} -->`
   );

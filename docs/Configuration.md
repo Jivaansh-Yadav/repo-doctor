@@ -242,7 +242,7 @@ repo-doctor baseline show     # what is in it
 | ----------- | ----------- | --------------------------------------------------------------------------------------------------------------------- |
 | `cron`      | `0 3 * * 1` | What the App schedules and what `init` writes into the workflow. Informational for the Action.                        |
 | `history`   | `false`     | Reserve for the history rules; no rule reads it yet.                                                                  |
-| `openIssue` | `true`      | Keep one `Repo health` issue up to date. Needs `issues: write`.                                                       |
+| `openIssue` | `true`      | Keep one `Repo health` issue up to date — the Action's scheduled pass and every full scan from the App write it. Needs `issues: write`. |
 | `badge`     | `true`      | Publish `repo-doctor-badge.json` on the `repo-doctor-data` branch. Needs `contents: write`; public repositories only. |
 
 Both outputs are best-effort: without the permission the scan still runs and the check summary says

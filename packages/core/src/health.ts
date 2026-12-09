@@ -120,6 +120,11 @@ export interface HealthInput {
   runUrl?: string;
   /** The branch the scan read. Only shown when it is not the default branch. */
   branch?: string;
+  /**
+   * Who keeps this issue current, for the footer. The Action runs on a schedule and the App scans on
+   * demand, and a reader who wonders why a bot touched their issue should be told which one did.
+   */
+  source?: string;
 }
 
 export interface HealthReport {
@@ -242,7 +247,7 @@ export function renderHealthReport(input: HealthInput): HealthReport {
   const run = input.runUrl === undefined ? "" : ` · [Run log](${input.runUrl})`;
   lines.push(
     `<sub>Scanned ${code(snapshot.headSha.slice(0, 7) || "HEAD")}${where} at ${snapshot.at}${run}. ` +
-      "This issue is updated by the scheduled repo-doctor scan; edits are overwritten.</sub>",
+      `This issue is updated by ${input.source ?? "the scheduled repo-doctor scan"}; edits are overwritten.</sub>`,
     "",
     `${HEALTH_MARKER} ${JSON.stringify(snapshot)} -->`,
   );
