@@ -11,6 +11,25 @@ import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
 import { Ledger } from "../components/Ledger.js";
 import { CopyButton, CopyMenu } from "../components/Copy.js";
+import { PlainReport } from "../components/PlainReport.js";
+
+/**
+ * Two readings of one scan. `plain` is the default because the person who needs this page most is the
+ * one who did not write the code — they asked an agent to build it; `clinical` is every rule, line,
+ * panel and commit, for whoever is going to fix it by hand. The choice is remembered, because the
+ * person who picks one is not the person who picks the other.
+ */
+type View = "plain" | "clinical";
+
+const VIEW_KEY = "repo-doctor-report-view";
+
+function storedView(): View {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "clinical" ? "clinical" : "plain";
+  } catch {
+    return "plain";
+  }
+}
 
 /**
  * Where this report lives, so the copied text carries a link back to it. The dashboard routes on the
@@ -34,8 +53,18 @@ export function ReportView({
 }) {
   const report = useMemo(() => buildReport(raw), [raw]);
   const repoUrl = `https://github.com/${report.fullName}`;
+  const [view, setView] = useState<View>(storedView);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  function switchView(next: View) {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Private mode: the switch still works for this page, it just will not be remembered.
+    }
+  }
 
   async function exportPdf() {
     setExporting(true);
@@ -67,6 +96,26 @@ export function ReportView({
               {exportError}
             </span>
           )}
+          <div className="view-switch" role="group" aria-label="How much detail">
+            <button
+              type="button"
+              className="view-switch-option"
+              aria-pressed={view === "plain"}
+              onClick={() => switchView("plain")}
+              title="What it means, and what to do about it"
+            >
+              Plain
+            </button>
+            <button
+              type="button"
+              className="view-switch-option"
+              aria-pressed={view === "clinical"}
+              onClick={() => switchView("clinical")}
+              title="Rules, lines, panels and scans"
+            >
+              Clinical
+            </button>
+          </div>
           <CopyMenu
             label="Copy"
             items={[
@@ -107,13 +156,15 @@ export function ReportView({
         </span>
       </nav>
 
-      <nav className="report-sections" aria-label="Report sections">
-        <a href="#overview">Overview</a>
-        <a href="#findings">Findings</a>
-        <a href="#history">History</a>
-        <a href="#commits">Commits</a>
-        <a href="#workflows">Workflows</a>
-      </nav>
+      {view === "clinical" ? (
+        <nav className="report-sections" aria-label="Report sections">
+          <a href="#overview">Overview</a>
+          <a href="#findings">Findings</a>
+          <a href="#history">History</a>
+          <a href="#commits">Commits</a>
+          <a href="#workflows">Workflows</a>
+        </nav>
+      ) : null}
 
       {caveat === null ? null : (
         <p className="banner" role="status">
@@ -173,6 +224,10 @@ export function ReportView({
         </div>
       </header>
 
+      {view === "plain" ? (
+        <PlainReport report={report} url={shareUrl(report.fullName)} />
+      ) : (
+        <>
       <div className="kpis" id="overview">
         <div className="kpi" data-tone="brand">
           <MicroLabel>Open findings</MicroLabel>
@@ -396,7 +451,9 @@ export function ReportView({
         subtitle="The latest run of every GitHub Actions workflow, and the checks that guarded the commit the last full scan read. Read from GitHub with the reader's own token."
       >
         <CiPanel fullName={report.fullName} commitSha={report.scan?.commitSha ?? null} sample={demo} />
-      </Card>
+        </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -39,6 +39,14 @@ function reportBody() {
   };
 }
 
+/**
+ * The report opens on the plain reading. Tests about rules, panels and workflows are about the other
+ * one, so they ask for it the way a reader would: by remembering the choice.
+ */
+function clinicalView() {
+  localStorage.setItem("repo-doctor-report-view", "clinical");
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -61,6 +69,7 @@ describe("dashboard", () => {
   });
 
   it("falls back to the sample estate when the API is unreachable", async () => {
+    clinicalView();
     window.location.hash = "#/r/northwind/payments-api";
     vi.stubGlobal(
       "fetch",
@@ -76,6 +85,7 @@ describe("dashboard", () => {
   });
 
   it("renders the report from the live API", async () => {
+    clinicalView();
     window.location.hash = "#/r/acme/api";
     vi.stubGlobal(
       "fetch",
@@ -101,6 +111,7 @@ describe("dashboard", () => {
   });
 
   it("labels the trend axis once per date, however short the series", async () => {
+    clinicalView();
     // One review is one point: first, middle and last are the same review.
     window.location.hash = "#/r/acme/api";
     vi.stubGlobal(
@@ -238,6 +249,7 @@ describe("dashboard", () => {
   });
 
   it("links each scored pass to the pull request it read", async () => {
+    clinicalView();
     window.location.hash = "#/r/northwind/payments-api";
     vi.stubGlobal(
       "fetch",
@@ -259,6 +271,7 @@ describe("dashboard", () => {
   });
 
   it("keeps the worst files under the prescription", async () => {
+    clinicalView();
     window.location.hash = "#/r/northwind/payments-api";
     vi.stubGlobal(
       "fetch",
@@ -308,6 +321,7 @@ describe("panel folding", () => {
     Array.from(document.querySelectorAll<HTMLButtonElement>("[aria-controls^='panel-body-']"));
 
   it("opens a folded panel to what it found", async () => {
+    clinicalView();
     await openSampleReport();
 
     const toggle = await screen.findByRole("button", { name: "Secrets" });
@@ -328,6 +342,7 @@ describe("panel folding", () => {
   });
 
   it("starts folded and moves every panel from one control", async () => {
+    clinicalView();
     await openSampleReport();
     expect(panelToggles()).toHaveLength(8);
     expect(panelToggles().every((node) => node.getAttribute("aria-expanded") === "false")).toBe(true);
@@ -340,6 +355,7 @@ describe("panel folding", () => {
   });
 
   it("remembers an opened panel between visits", async () => {
+    clinicalView();
     const view = await openSampleReport();
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     view.unmount();
@@ -351,6 +367,7 @@ describe("panel folding", () => {
   });
 
   it("keeps one repository's folding out of another's", async () => {
+    clinicalView();
     const view = await openSampleReport();
     fireEvent.click(screen.getByRole("button", { name: "Secrets" }));
     expect(JSON.parse(localStorage.getItem("repo-doctor.folded-panels:northwind/payments-api") ?? "[]")).toHaveLength(7);
@@ -426,6 +443,7 @@ describe("workflows and test results", () => {
   }
 
   it("shows the sample pipeline in sample mode, and says it is made up", async () => {
+    clinicalView();
     window.location.hash = "#/r/northwind/payments-api";
     vi.stubGlobal(
       "fetch",
@@ -443,6 +461,7 @@ describe("workflows and test results", () => {
   });
 
   it("asks for a token when the report is live and there is none", async () => {
+    clinicalView();
     window.location.hash = "#/r/acme/api";
     const calls: string[] = [];
     vi.stubGlobal("fetch", liveFetch(calls));
@@ -457,6 +476,7 @@ describe("workflows and test results", () => {
   });
 
   it("reads the workflows and the checks with the token already in this tab", async () => {
+    clinicalView();
     sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
     window.location.hash = "#/r/acme/api";
     const calls: string[] = [];
@@ -475,6 +495,7 @@ describe("workflows and test results", () => {
   });
 
   it("shows the workflows even when GitHub refuses to return the checks", async () => {
+    clinicalView();
     sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
     window.location.hash = "#/r/acme/api";
     vi.stubGlobal(
@@ -495,6 +516,7 @@ describe("workflows and test results", () => {
   });
 
   it("takes a token from the card itself and remembers it for the tab", async () => {
+    clinicalView();
     window.location.hash = "#/r/acme/api";
     const calls: string[] = [];
     vi.stubGlobal("fetch", liveFetch(calls));
@@ -770,6 +792,7 @@ describe("a repository with nothing to prescribe", () => {
   }
 
   it("levels the two columns instead of leaving a hole under the empty prescription", async () => {
+    clinicalView();
     window.location.hash = "#/r/acme/api";
     vi.stubGlobal(
       "fetch",
@@ -788,6 +811,7 @@ describe("a repository with nothing to prescribe", () => {
   });
 
   it("keeps the columns natural when there is something to fix", async () => {
+    clinicalView();
     window.location.hash = "#/r/acme/api";
     vi.stubGlobal(
       "fetch",
@@ -800,5 +824,62 @@ describe("a repository with nothing to prescribe", () => {
 
     await screen.findByText("acme/api", { selector: "h1" });
     expect(document.querySelector(".split")?.classList.contains("split--fill")).toBe(false);
+  });
+});
+
+describe("the two readings of a report", () => {
+  function stubReport() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/report") ? jsonResponse(reportBody()) : jsonResponse({ repositories: [] }),
+      ),
+    );
+  }
+
+  it("opens on the plain reading, because the reader is not the author", async () => {
+    window.location.hash = "#/r/acme/api";
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(screen.getByRole("heading", { name: "Fix these first" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Plain" }).getAttribute("aria-pressed")).toBe("true");
+    // The technical reading is one click away, not printed underneath the plain one.
+    expect(screen.queryByText("Test panels")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Report sections" })).toBeNull();
+  });
+
+  it("says what the finding means before saying where it is", async () => {
+    window.location.hash = "#/r/acme/api";
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    // The catalog's title, not the API's: the plain reading is built from the rule's own docs.
+    expect(screen.getByText("GitHub token committed")).toBeTruthy();
+    expect(screen.getAllByText("Serious").length).toBeGreaterThan(0);
+    expect(screen.getByText("What to do")).toBeTruthy();
+    // The rule id is behind "Show me where", so a vibecoder is not asked to know it.
+    expect(screen.queryByText("SEC-002")).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Show me where" })[0]!);
+    expect(screen.getByText("SEC-002")).toBeTruthy();
+  });
+
+  it("switches to the clinical reading and remembers the choice", async () => {
+    window.location.hash = "#/r/acme/api";
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clinical" }));
+
+    expect(await screen.findByText("Test panels")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Report sections" })).toBeTruthy();
+    expect(localStorage.getItem("repo-doctor-report-view")).toBe("clinical");
   });
 });

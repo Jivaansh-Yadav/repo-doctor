@@ -25,7 +25,7 @@ export function PrescriptionList({ items, showRepo = false }: { items: Prescript
   return (
     <ol className="rx-list">
       {items.map((item, index) => (
-        <li key={item.rule} className="rx">
+        <li key={item.rule} className="rx" data-severity={item.severity}>
           <div className="rx-index" aria-hidden="true">
             {String(index + 1).padStart(2, "0")}
           </div>
