@@ -69,9 +69,16 @@ export async function fetchAuthConfig(): Promise<AuthConfig> {
  * Fetch the account and normalise it. A Worker that predates a field, or a proxy that answers with
  * something else entirely, must not be able to blank the dashboard: missing collections become
  * empty ones and the page renders as "signed in, nothing installed yet".
+ *
+ * `fresh` bypasses the Worker's cached installation listing. It is only worth asking for when the
+ * answer may have changed while this tab was away — an install, or a button that says "check again".
  */
-export async function fetchMe(): Promise<Me | null> {
-  const response = await fetch(`${BASE}/api/me`, { credentials: "same-origin", headers: { accept: "application/json" } });
+export async function fetchMe(options: { fresh?: boolean } = {}): Promise<Me | null> {
+  const query = options.fresh === true ? "?refresh=1" : "";
+  const response = await fetch(`${BASE}/api/me${query}`, {
+    credentials: "same-origin",
+    headers: { accept: "application/json" },
+  });
   if (response.status === 401 || response.status === 501) return null;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = (await response.json()) as Partial<Me> | null;
@@ -137,9 +144,21 @@ export function signInUrl(next = "/#/connect"): string {
   return `${BASE}/api/auth/login?next=${encodeURIComponent(next)}`;
 }
 
+/** Just the score of one repository, which is all a running scan needs to check. */
+export async function fetchLatest(fullName: string): Promise<RepoRow | null> {
+  const [owner, repo] = fullName.split("/");
+  if (!owner || !repo) throw new Error("a repository has an owner and a name");
+  return jsonOf<RepoRow>(
+    `/api/me/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/latest`,
+  );
+}
+
 /**
  * Ask for a scan and wait for the score to appear. The dashboard shows what the Worker has stored,
  * so "done" means the repository came back with a score, never that a job was accepted.
+ *
+ * The poll is one repository, not the whole estate: `/api/me` rebuilds every row for every
+ * installation, and asking it twenty times to watch one score is why the button felt slow.
  */
 export async function scanAndWait(
   fullName: string,
@@ -152,31 +171,34 @@ export async function scanAndWait(
   const intervalMs = options.intervalMs ?? 3000;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
-    const fresh = await fetchMe().catch(() => null);
-    const found = fresh?.installations
-      .flatMap((installation) => installation.repositories)
-      .find((repository) => repository.fullName === fullName);
-    if (found !== undefined && found.score !== null) return true;
+    const latest = await fetchLatest(fullName).catch(() => null);
+    if (latest !== null && latest.score !== null) return true;
   }
   return false;
 }
 
 export interface Account {
   state: AccountState;
-  refresh: () => Promise<void>;
+  /** `fresh` asks the Worker to re-read the installation from GitHub instead of its copy. */
+  refresh: (options?: { fresh?: boolean }) => Promise<void>;
   signIn: (token: string) => Promise<void>;
   signOutNow: () => Promise<void>;
 }
 
+/** How often a tab that comes back to the foreground may re-read the account. */
+const FOCUS_REFRESH_MS = 10_000;
+
 export function useAccount(): Account {
   const [state, setState] = useState<AccountState>({ status: "unknown" });
   const mounted = useRef(true);
+  const lastRefresh = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options: { fresh?: boolean } = {}) => {
+    lastRefresh.current = Date.now();
     try {
       const [config, me] = await Promise.all([
         fetchAuthConfig().catch(() => null),
-        fetchMe().catch(() => null),
+        fetchMe(options).catch(() => null),
       ]);
       if (!mounted.current) return;
       setState(
@@ -197,6 +219,21 @@ export function useAccount(): Account {
     return () => {
       mounted.current = false;
     };
+  }, [refresh]);
+
+  /**
+   * The install happens on github.com, in another tab, and this one never hears about it. Coming
+   * back to the tab is the signal that something may have changed, so the account is re-read then —
+   * cheaply, from the Worker's copy, unless the return address says an install just finished.
+   */
+  useEffect(() => {
+    const onFocus = () => {
+      if (Date.now() - lastRefresh.current < FOCUS_REFRESH_MS) return;
+      const installed = new URLSearchParams(window.location.search).get("connect") === "ok";
+      void refresh(installed ? { fresh: true } : {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
   const signIn = useCallback(

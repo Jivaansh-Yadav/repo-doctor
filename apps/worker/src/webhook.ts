@@ -21,6 +21,11 @@ const repositorySchema = z
 const installationSchema = z.object({ id: z.number() }).passthrough();
 const accountSchema = z.object({ login: z.string(), type: z.string() }).passthrough();
 
+/** `installation` and `installation_repositories`: the App's own lifecycle, not a repository's. */
+const installationEventSchema = z
+  .object({ action: z.string().optional(), installation: installationSchema })
+  .passthrough();
+
 const pullRequestEventSchema = z
   .object({
     action: z.string(),
@@ -61,6 +66,7 @@ const TRIGGERS: Record<string, ReviewTrigger> = {
 export type WebhookDecision =
   | { kind: "ping" }
   | { kind: "ignored"; reason: string }
+  | { kind: "installation"; installationId: number; action: string }
   | { kind: "review"; job: ReviewJob }
   | { kind: "commit"; job: PushJob }
   | { kind: "command"; job: ReviewJob }
@@ -94,7 +100,25 @@ export function decide(event: string, payload: unknown, deliveryId: string): Web
   if (event === "pull_request") return decidePullRequest(payload, deliveryId);
   if (event === "push") return decidePush(payload, deliveryId);
   if (event === "issue_comment") return decideIssueComment(payload, deliveryId);
+  if (event === "installation" || event === "installation_repositories") return decideInstallation(payload);
   return { kind: "ignored", reason: `event ${event || "(none)"} is not handled` };
+}
+
+/**
+ * The App was installed, suspended, deleted, or had repositories added or removed.
+ *
+ * Nothing is scanned here: the only thing that must not survive this event is the cached repository
+ * listing, which would otherwise keep showing a repository the App can no longer read — or hide one
+ * it just gained — for ten minutes.
+ */
+function decideInstallation(payload: unknown): WebhookDecision {
+  const parsed = installationEventSchema.safeParse(payload);
+  if (!parsed.success) return { kind: "invalid", reason: "installation payload did not match the schema" };
+  return {
+    kind: "installation",
+    installationId: parsed.data.installation.id,
+    action: parsed.data.action ?? "unknown",
+  };
 }
 
 function decidePullRequest(payload: unknown, deliveryId: string): WebhookDecision {

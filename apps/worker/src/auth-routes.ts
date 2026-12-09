@@ -42,18 +42,14 @@ import {
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import type { ScanJob } from "./jobs.js";
+import { cachedRepositories, type InstallationRepo } from "./listing.js";
 import { errorMessage, log } from "./log.js";
 import { createStore, repositoryRecord, type RepositoryRecord, type Store, type StoredReview } from "./store.js";
 import { isSafeName, reportFor, REPORT_LIMIT, summarizeRepository } from "./api.js";
 
 const STATE_TTL_SECONDS = 600;
 
-export interface InstallationRepo {
-  owner: string;
-  name: string;
-  fullName: string;
-  isPrivate: boolean;
-}
+export type { InstallationRepo } from "./listing.js";
 
 export interface RepositoryView extends InstallationRepo {
   /** Newest whole-repository pass, or the newest review as a fallback — what the dashboard shows. */
@@ -96,6 +92,8 @@ export interface AuthDeps {
   /** `fetch` used for the OAuth exchange and the identity lookup. */
   fetch?: typeof fetch;
   now?: () => number;
+  /** Where a stale listing's background refresh goes. Tests pass an await so it is deterministic. */
+  background?: (work: Promise<unknown>) => void;
 }
 
 type Caller =
@@ -156,6 +154,20 @@ function originOf(c: Context<{ Bindings: Env }>): string {
   return c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin;
 }
 
+/**
+ * `waitUntil` where there is an execution context, and a floating promise where there is not — the
+ * Workers runtime keeps the first alive after the response, a test environment has nothing to keep.
+ */
+function backgroundFor(c: Context<{ Bindings: Env }>): (work: Promise<unknown>) => void {
+  return (work) => {
+    try {
+      c.executionCtx.waitUntil(work);
+    } catch {
+      void work;
+    }
+  };
+}
+
 function identityFrom(subject: Session | CliToken): GithubIdentity {
   return {
     login: subject.login,
@@ -204,44 +216,77 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     return session === null ? null : { kind: "session", session, sessionId };
   }
 
+  /**
+   * The installation's repositories, from the cached listing when there is one.
+   *
+   * Every account route needs this: `/api/me`, the report, a scan request. GitHub answers it with
+   * 0.4–1.0 s of latency and a token mint, which is why a dashboard used to sit on a spinner and why
+   * polling a scan cost a second per tick. The cache turns all of them into one KV read.
+   */
+  async function repositoriesOf(
+    c: Context<{ Bindings: Env }>,
+    installationId: number,
+    options: { fresh?: boolean } = {},
+  ): Promise<InstallationRepo[]> {
+    return cachedRepositories({
+      auth: c.env.AUTH ?? null,
+      installationId,
+      list: () => listRepos(c.env, installationId),
+      now,
+      ...(options.fresh === true ? { fresh: true } : {}),
+      background: deps.background ?? backgroundFor(c),
+    });
+  }
+
   /** One merge, used by the browser and the terminal alike. */
-  async function installationsFor(c: Context<{ Bindings: Env }>, identity: GithubIdentity): Promise<InstallationView[]> {
+  async function installationsFor(
+    c: Context<{ Bindings: Env }>,
+    identity: GithubIdentity,
+    options: { fresh?: boolean } = {},
+  ): Promise<InstallationView[]> {
     const store = storeFor(c.env);
-    const out: InstallationView[] = [];
 
-    for (const installation of identity.installations) {
-      let repositories: InstallationRepo[] = [];
-      try {
-        repositories = await listRepos(c.env, installation.id);
-      } catch (error) {
-        // A revoked or suspended installation must not blank the whole dashboard.
-        log("warn", "installation listing failed", { installation: installation.id, error: errorMessage(error) });
-      }
+    // Installations are independent, so one person with an organisation and a personal account must
+    // not pay for two GitHub round trips in series.
+    return Promise.all(
+      identity.installations.map(async (installation) => {
+        let repositories: InstallationRepo[] = [];
+        try {
+          repositories = await repositoriesOf(c, installation.id, options);
+        } catch (error) {
+          // A revoked or suspended installation must not blank the whole dashboard.
+          log("warn", "installation listing failed", { installation: installation.id, error: errorMessage(error) });
+        }
 
-      const rows = await Promise.all(
-        repositories.map(async (listed) => {
-          const record = await store.findRepository(listed.fullName).catch(() => null);
-          // The listing is the authority on visibility. A record written by an older pass said
-          // "neither public nor private", which kept public repositories out of the directory; a
-          // signed-in visit repairs it without waiting for the next push.
-          if (record !== null && (record.isPrivate !== listed.isPrivate || record.isPublic === listed.isPrivate)) {
-            await store
-              .upsertRepository({ ...record, isPrivate: listed.isPrivate, isPublic: !listed.isPrivate })
-              .catch(() => undefined);
-          }
-          const review =
-            record === null
-              ? null
-              : ((await store.getLatestScan(record.id).catch(() => null)) ??
-                (await store.getLatestReview(record.id).catch(() => null)));
-          return viewOf(listed, review);
-        }),
-      );
+        const rows = await Promise.all(
+          repositories.map(async (listed) => {
+            const record = await store.findRepository(listed.fullName).catch(() => null);
+            // The listing is the authority on visibility. A record written by an older pass said
+            // "neither public nor private", which kept public repositories out of the directory; a
+            // signed-in visit repairs it without waiting for the next push.
+            if (record !== null && (record.isPrivate !== listed.isPrivate || record.isPublic === listed.isPrivate)) {
+              await store
+                .upsertRepository({ ...record, isPrivate: listed.isPrivate, isPublic: !listed.isPrivate })
+                .catch(() => undefined);
+            }
+            const review =
+              record === null
+                ? null
+                : ((await store.getLatestScan(record.id).catch(() => null)) ??
+                  (await store.getLatestReview(record.id).catch(() => null)));
+            return viewOf(listed, review);
+          }),
+        );
 
-      out.push({ id: installation.id, account: installation.account, type: installation.type, repositories: rows });
-    }
-
-    return out;
+        const view: InstallationView = {
+          id: installation.id,
+          account: installation.account,
+          type: installation.type,
+          repositories: rows,
+        };
+        return view;
+      }),
+    );
   }
 
   /**
@@ -353,7 +398,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     if (caller === null) return c.json({ error: "not signed in" }, 401);
 
     const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
-    const installations = await installationsFor(c, identity);
+    // `refresh=1` is the one place that asks GitHub again: the button on the connect page, and the
+    // return trip from an install. Everything else takes the copy.
+    const fresh = c.req.query("refresh") === "1";
+    const installations = await installationsFor(c, identity, fresh ? { fresh: true } : {});
     const all = installations.flatMap((installation) => installation.repositories);
 
     const view: MeView = {
@@ -366,7 +414,7 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         findings: all.reduce((sum, repository) => sum + (repository.findings ?? 0), 0),
       },
     };
-    c.header("cache-control", "private, max-age=15");
+    c.header("cache-control", fresh ? "private, no-store" : "private, max-age=15");
     return c.json(view);
   });
 
@@ -384,7 +432,7 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     for (const installation of identity.installations) {
       let listed: InstallationRepo[] = [];
       try {
-        listed = await listRepos(c.env, installation.id);
+        listed = await repositoriesOf(c, installation.id);
       } catch {
         continue;
       }
@@ -485,6 +533,34 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     const reviews = await storeFor(c.env).listReviews(record.id, 30);
     c.header("cache-control", "private, no-store");
     return c.json(summarizeRepository(record, reviews));
+  });
+
+  /**
+   * Only the score. This is what a running scan is polled with, so it reads two keys and returns:
+   * asking "has it landed yet" by listing thirty reviews — or by rebuilding the whole estate — is
+   * what made a scan feel slower than the code it was checking.
+   */
+  app.get("/api/me/repos/:owner/:repo/latest", async (c) => {
+    const subject = await subjectOf(c);
+    if ("refusal" in subject) return subject.refusal;
+
+    const owner = c.req.param("owner");
+    const repo = c.req.param("repo");
+    if (!isSafeName(owner) || !isSafeName(repo)) return c.json({ error: "not found" }, 404);
+
+    const scope = await scopeOf(c, subject.identity, owner, repo);
+    if (scope === null) return c.json({ error: "not found" }, 404);
+
+    const store = storeFor(c.env);
+    const record = await store.findRepository(scope.listed.fullName).catch(() => null);
+    const review =
+      record === null
+        ? null
+        : ((await store.getLatestScan(record.id).catch(() => null)) ??
+          (await store.getLatestReview(record.id).catch(() => null)));
+
+    c.header("cache-control", "private, no-store");
+    return c.json(viewOf(scope.listed, review));
   });
 
   /**

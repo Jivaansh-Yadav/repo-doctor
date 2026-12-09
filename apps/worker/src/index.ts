@@ -16,12 +16,13 @@ import { registerAuthRoutes, type AuthDeps } from "./auth-routes.js";
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import { errorMessage, log } from "./log.js";
+import { forgetListing } from "./listing.js";
 import { handleQueue } from "./queue.js";
 import { createStore, type Store } from "./store.js";
 import { verifySignature } from "./verify.js";
 import { decide } from "./webhook.js";
 
-const VERSION = "0.4.0"; // x-release-please-version
+const VERSION = "0.5.0"; // x-release-please-version
 const DELIVERY_TTL_SECONDS = 24 * 60 * 60;
 /** GitHub's largest pull_request payloads are a few hundred KB; anything far past that is abuse. */
 const MAX_WEBHOOK_BYTES = 10 * 1024 * 1024;
@@ -115,6 +116,18 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const dedupeKey = `delivery:${delivery}`;
     if ((await c.env.DEDUPE.get(dedupeKey)) !== null) {
       return c.json({ ok: true, duplicate: true }, 202);
+    }
+
+    if (decision.kind === "installation") {
+      // The cached listing is what makes the dashboard open instantly; this event is the only thing
+      // that can invalidate it, so it is handled here rather than waiting out the ten-minute window.
+      if (c.env.AUTH !== undefined) await forgetListing(c.env.AUTH, decision.installationId);
+      log("info", "installation changed", {
+        installation: decision.installationId,
+        action: decision.action,
+        delivery,
+      });
+      return c.json({ ok: true, installation: decision.action }, 202);
     }
 
     if (decision.kind === "review") {

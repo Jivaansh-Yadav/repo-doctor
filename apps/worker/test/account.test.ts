@@ -65,7 +65,9 @@ function reviewOf(repositoryId: number, owner: string, repo: string): StoredRevi
   };
 }
 
-async function harness(input: { store?: ReturnType<typeof memoryStore> } = {}) {
+async function harness(
+  input: { store?: ReturnType<typeof memoryStore>; now?: () => number; listFails?: () => boolean } = {},
+) {
   const { kv: authKv, map } = fakeKv();
   const { kv: dataKv } = fakeKv();
   const { kv: dedupe } = fakeKv();
@@ -85,16 +87,27 @@ async function harness(input: { store?: ReturnType<typeof memoryStore> } = {}) {
   } as unknown as Env;
 
   const lookups: string[] = [];
+  const listings: number[] = [];
+  const pending: Promise<unknown>[] = [];
   const app = createApp({
     getStore: () => store,
     auth: {
       getStore: () => store,
-      listInstallationRepositories: async (_env, id) => REPOS[id] ?? [],
+      listInstallationRepositories: async (_env, id) => {
+        listings.push(id);
+        if (input.listFails?.() === true) throw new Error("github is down");
+        return REPOS[id] ?? [];
+      },
       lookupRepository: async (_env, _installationId, owner, repo) => {
         lookups.push(`${owner}/${repo}`);
         return { id: owner === "acme" && repo === "api" ? 4242 : 4343, private: repo === "api", defaultBranch: "main" };
       },
-      now: () => Date.parse("2026-12-08T10:00:00Z"),
+      now: input.now ?? (() => Date.parse("2026-12-08T10:00:00Z")),
+      // The production path hands the stale refresh to `waitUntil`; a test awaits it through
+      // `settle()` so the write has happened by the time the assertion runs.
+      background: (work) => {
+        pending.push(work);
+      },
     },
   });
 
@@ -112,7 +125,17 @@ async function harness(input: { store?: ReturnType<typeof memoryStore> } = {}) {
   );
   const cookie = `${SESSION_COOKIE}=${encodeURIComponent(await signSessionId(SECRET, sessionId))}`;
 
-  return { app, env, store, cookie, lookups };
+  return {
+    app,
+    env,
+    store,
+    cookie,
+    lookups,
+    listings,
+    authKv,
+    /** Wait for the background refreshes the routes floated. */
+    settle: () => Promise.all(pending),
+  };
 }
 
 describe("account report", () => {
@@ -229,5 +252,100 @@ describe("visibility", () => {
     expect(privateRecord?.isPrivate).toBe(true);
     expect(privateRecord?.isPublic).toBe(false);
     expect((await store.listPublicRepositories()).map((entry) => entry.fullName)).not.toContain("acme/api");
+  });
+});
+
+/**
+ * The listing cache. `GET /installation/repositories` costs 0.4–1.0 s and used to sit in front of
+ * every dashboard load, every report and every poll while a scan ran; these tests hold the two
+ * promises that replaced it — one GitHub call per window, and never a blank page because GitHub
+ * would not answer.
+ */
+describe("the cached installation listing", () => {
+  it("asks GitHub once and answers the next request from KV", async () => {
+    const { app, env, cookie, listings } = await harness();
+
+    const first = await app.request("/api/me", { headers: { cookie } }, env);
+    expect(first.status).toBe(200);
+    expect(listings).toHaveLength(1);
+
+    const second = await app.request("/api/me", { headers: { cookie } }, env);
+    expect(second.status).toBe(200);
+    expect(listings).toHaveLength(1);
+
+    const body = (await second.json()) as { installations: Array<{ repositories: Array<{ fullName: string }> }> };
+    expect(
+      body.installations.flatMap((installation) => installation.repositories).map((repo) => repo.fullName),
+    ).toEqual(["acme/api", "acme/site"]);
+  });
+
+  it("re-reads GitHub only when the caller says the installation changed", async () => {
+    const { app, env, cookie, listings } = await harness();
+    await app.request("/api/me", { headers: { cookie } }, env);
+
+    const refreshed = await app.request("/api/me?refresh=1", { headers: { cookie } }, env);
+    expect(refreshed.status).toBe(200);
+    expect(listings).toHaveLength(2);
+    // A forced read is not something a proxy may answer from its own cache.
+    expect(refreshed.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("serves the stored listing, and refills it after the response, once the copy is stale", async () => {
+    let clock = Date.parse("2026-12-08T10:00:00Z");
+    const { app, env, cookie, listings, authKv, settle } = await harness({ now: () => clock });
+    await app.request("/api/me", { headers: { cookie } }, env);
+
+    clock += 11 * 60_000; // past the fresh window
+    const stale = await app.request("/api/me", { headers: { cookie } }, env);
+    expect(stale.status).toBe(200);
+    // Answered from KV, then refilled: the caller did not wait for GitHub, but the copy is new.
+    expect(listings).toHaveLength(2);
+    await settle();
+    const stored = JSON.parse((await authKv.get("repos:11")) ?? "null") as { at: number } | null;
+    expect(stored?.at).toBe(clock);
+  });
+
+  it("keeps working when GitHub stops answering", async () => {
+    let down = false;
+    const { app, env, cookie } = await harness({ listFails: () => down });
+    await app.request("/api/me", { headers: { cookie } }, env);
+
+    down = true;
+    const response = await app.request("/api/me?refresh=1", { headers: { cookie } }, env);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { installations: Array<{ repositories: unknown[] }> };
+    expect(body.installations[0]!.repositories).toHaveLength(2);
+  });
+
+  it("does not spend a GitHub call on a scan poll", async () => {
+    const store = memoryStore();
+    await store.upsertRepository({
+      id: 4242,
+      owner: "acme",
+      name: "api",
+      fullName: "acme/api",
+      installationId: 11,
+      isPrivate: true,
+      isPublic: false,
+    });
+    await store.saveReview(reviewOf(4242, "acme", "api"));
+
+    const { app, env, cookie, listings } = await harness({ store });
+    await app.request("/api/me", { headers: { cookie } }, env);
+
+    for (let poll = 0; poll < 3; poll += 1) {
+      const response = await app.request("/api/me/repos/acme/api/latest", { headers: { cookie } }, env);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { score: number; fullName: string };
+      expect(body.score).toBe(91);
+      expect(body.fullName).toBe("acme/api");
+    }
+    expect(listings).toHaveLength(1);
+  });
+
+  it("answers only for a repository the caller's installation covers", async () => {
+    const { app, env, cookie } = await harness();
+    const response = await app.request("/api/me/repos/acme/other/latest", { headers: { cookie } }, env);
+    expect(response.status).toBe(404);
   });
 });

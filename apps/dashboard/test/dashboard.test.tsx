@@ -475,26 +475,55 @@ describe("workflows and test results", () => {
 });
 
 describe("scanning an installed repository", () => {
-  it("offers a scan for a repository that has no score, and posts to the Worker", async () => {
+  it("offers a scan for a repository that has no score, then fills the row in", async () => {
     const calls: string[] = [];
+    let scanned = false;
     const repo = { owner: "acme", name: "private-app", fullName: "acme/private-app" };
+    const row = {
+      ...repo,
+      isPrivate: true,
+      score: null as number | null,
+      counts: null,
+      findings: null,
+      conclusion: null,
+      pass: null,
+      scannedAt: null,
+    };
+
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes("/latest")) {
+        // The poll is one repository, and it is how the row learns the score arrived.
+        return new Response(JSON.stringify({ ...row, score: scanned ? 62 : null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("/report")) {
+        // Once the row has a score the register previews its report, so this has to answer too.
+        return new Response(
+          JSON.stringify({
+            repository: { owner: "acme", name: "private-app", fullName: "acme/private-app", isPrivate: true },
+            reviews: [{ ...latest(), ref: "refs/heads/main", agentAuthored: false, findings: [] }],
+            generatedAt: new Date().toISOString(),
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
       if (url.includes("/api/me")) {
         return new Response(
           JSON.stringify({
             user: { login: "acme", name: "Acme", avatarUrl: "" },
             app: { slug: "repo-doctor-app", installUrl: "https://github.com/apps/repo-doctor-app", oauth: true },
-            installations: [
-              { id: 1, account: "acme", type: "User", repositories: [{ ...repo, isPrivate: true, score: null, counts: null, findings: null, conclusion: null, pass: null, scannedAt: null }] },
-            ],
-            totals: { repositories: 1, scanned: 0, findings: 0 },
+            installations: [{ id: 1, account: "acme", type: "User", repositories: [{ ...row, score: scanned ? 62 : null }] }],
+            totals: { repositories: 1, scanned: scanned ? 1 : 0, findings: 0 },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
       if (url.includes("/api/repos/acme/private-app/scan") && init?.method === "POST") {
         calls.push(url);
+        scanned = true;
         return new Response(JSON.stringify({ queued: true, branch: "main" }), {
           status: 202,
           headers: { "content-type": "application/json" },
@@ -514,7 +543,11 @@ describe("scanning an installed repository", () => {
     fireEvent.click(button);
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toContain("/api/repos/acme/private-app/scan");
-  });
+
+    // Waiting for the scan to land is part of the behaviour: the test ends when the row does, which
+    // is also what keeps this test's polling out of the next one.
+    expect(await screen.findByText("62", { selector: ".score-number" }, { timeout: 8000 })).toBeTruthy();
+  }, 20_000);
 });
 
 describe("a repository with no stored reviews", () => {
@@ -529,6 +562,7 @@ describe("a repository with no stored reviews", () => {
     window.location.hash = "#/r/acme/api";
     let scanned = false;
     const posts: string[] = [];
+    const polls: string[] = [];
 
     vi.stubGlobal(
       "fetch",
@@ -543,6 +577,22 @@ describe("a repository with no stored reviews", () => {
           // The private repository answers on the account route, which is the one that matters here.
           expect(path).toContain("/api/me/repos/acme/api/report");
           return jsonResponse(scanned ? reportBody() : empty);
+        }
+        if (path.includes("/latest")) {
+          // Watching one score must not rebuild the estate: this is the cheap route.
+          polls.push(path);
+          return jsonResponse({
+            owner: "acme",
+            name: "api",
+            fullName: "acme/api",
+            isPrivate: true,
+            score: scanned ? 62 : null,
+            counts: null,
+            findings: null,
+            conclusion: null,
+            pass: null,
+            scannedAt: null,
+          });
         }
         if (path.includes("/api/me")) {
           return jsonResponse({
@@ -585,5 +635,7 @@ describe("a repository with no stored reviews", () => {
     // After the scan the page re-reads the report and shows it rather than the empty state.
     // The command waits for the stored score rather than for the queue's acknowledgement.
     expect(await screen.findByLabelText("Health score 62 out of 100", {}, { timeout: 8000 })).toBeTruthy();
+    expect(polls.length).toBeGreaterThan(0);
+    expect(polls.every((poll) => poll.endsWith("/api/me/repos/acme/api/latest"))).toBe(true);
   }, 20_000);
 });

@@ -327,7 +327,7 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
             <a className="button button--ghost" href={installUrl} target="_blank" rel="noreferrer">
               {me.installations.length === 0 ? "Install the App" : "Add repositories"}
             </a>
-            <button type="button" className="link" onClick={() => void account.refresh()}>
+            <button type="button" className="link" onClick={() => void account.refresh({ fresh: true })}>
               Refresh
             </button>
             <button type="button" className="link" onClick={() => void account.signOutNow()}>
@@ -343,7 +343,7 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
           me={me}
           installUrl={installUrl}
           onOpen={onOpen}
-          onRefresh={() => account.refresh()}
+          onRefresh={() => account.refresh({ fresh: true })}
         />
 
         <Card title="Terminal" subtitle="The same account, without pasting a token into your shell history">

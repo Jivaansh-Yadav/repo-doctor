@@ -345,3 +345,57 @@ describe("POST /webhook", () => {
     expect(sent[0]?.command?.name).toBe("rerun");
   });
 });
+
+/**
+ * `installation` and `installation_repositories` are the App's own lifecycle events. They carry no
+ * code to review; the only thing they must do is drop the cached repository listing, or a
+ * repository that was just removed from the installation stays in the dashboard for ten minutes.
+ */
+describe("installation events", () => {
+  it("is a decision, not an ignored event", () => {
+    expect(decide("installation", { action: "created", installation: { id: 7 } }, "d")).toEqual({
+      kind: "installation",
+      installationId: 7,
+      action: "created",
+    });
+    expect(decide("installation_repositories", { action: "added", installation: { id: 7 } }, "d").kind).toBe(
+      "installation",
+    );
+    expect(decide("installation", { action: "created" }, "d").kind).toBe("invalid");
+  });
+
+  it("empties the cached listing for that installation", async () => {
+    const { kv, map } = fakeKv();
+    map.set("repos:7", JSON.stringify({ at: Date.now(), repositories: [] }));
+    map.set("repos:8", JSON.stringify({ at: Date.now(), repositories: [] }));
+
+    const env = {
+      GITHUB_APP_ID: "1",
+      GITHUB_PRIVATE_KEY: "key",
+      GITHUB_WEBHOOK_SECRET: SECRET,
+      DEDUPE: kv,
+      AUTH: kv,
+      REVIEW_QUEUE: { send: async () => ({}) } as unknown as Queue<never>,
+    } as unknown as Env;
+
+    const raw = JSON.stringify({ action: "removed", installation: { id: 7 } });
+    const response = await createApp({ getClient: async () => fakeClient() }).fetch(
+      new Request("http://worker.test/webhook", {
+        method: "POST",
+        body: raw,
+        headers: {
+          "content-type": "application/json",
+          "x-github-event": "installation",
+          "x-github-delivery": "d-install",
+          "x-hub-signature-256": await signBody(SECRET, raw),
+        },
+      }),
+      env,
+    );
+
+    expect(response.status).toBe(202);
+    expect(map.has("repos:7")).toBe(false);
+    // Another account's installation is not this event's business.
+    expect(map.has("repos:8")).toBe(true);
+  });
+});
