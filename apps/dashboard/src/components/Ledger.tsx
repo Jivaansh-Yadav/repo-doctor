@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import type { Severity } from "../api.js";
 import type { LedgerFinding } from "../model.js";
 import { SEVERITIES, SEVERITY_LABEL } from "../model.js";
@@ -7,9 +7,21 @@ import { SeverityDot } from "./ui.js";
 
 type Filter = Severity | "all";
 
+/**
+ * How many rows the table will commit at once. A whole-repository scan can carry thousands of
+ * findings; rendering all of them on every keystroke is what turns a search box into a lag, and no
+ * one reads past the first screen of a filtered list anyway. The count below the table says how many
+ * were held back, so the limit is never a lie about what the scan found.
+ */
+const ROW_LIMIT = 200;
+
 export function Ledger({ findings }: { findings: LedgerFinding[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+
+  /* The box paints at the speed of the keyboard; the table catches up in a transition React can
+     interrupt. Without this, every keystroke waits for a filter and a commit of the full result. */
+  const deferredQuery = useDeferredValue(query);
 
   const counts = useMemo(() => {
     const map = new Map<Filter, number>([["all", findings.length]]);
@@ -20,7 +32,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
   }, [findings]);
 
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = deferredQuery.trim().toLowerCase();
     return findings.filter((finding) => {
       if (filter !== "all" && finding.severity !== filter) return false;
       if (needle === "") return true;
@@ -30,7 +42,9 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
         finding.path.toLowerCase().includes(needle)
       );
     });
-  }, [findings, filter, query]);
+  }, [findings, filter, deferredQuery]);
+
+  const shown = visible.length > ROW_LIMIT ? visible.slice(0, ROW_LIMIT) : visible;
 
   if (findings.length === 0) {
     return (
@@ -73,7 +87,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
         </label>
       </div>
 
-      <div className="table-scroll">
+      <div className="table-scroll" aria-busy={deferredQuery !== query}>
         <table className="table ledger-table">
           <thead>
             <tr>
@@ -86,7 +100,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
             </tr>
           </thead>
           <tbody>
-            {visible.map((finding) => (
+            {shown.map((finding) => (
               <tr key={`${finding.id}-${finding.path}-${finding.line}`}>
                 <td>
                   <span className="sev-cell">
@@ -119,6 +133,11 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
       </div>
 
       {visible.length === 0 ? <p className="muted ledger-empty">No finding matches that filter.</p> : null}
+      {visible.length > ROW_LIMIT ? (
+        <p className="muted ledger-empty">
+          Showing {ROW_LIMIT} of {visible.length} matches. Narrow the search to see the rest.
+        </p>
+      ) : null}
     </div>
   );
 }

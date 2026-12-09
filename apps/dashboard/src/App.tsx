@@ -235,8 +235,6 @@ export default function App() {
 
   return (
     <div className={`app${navOpen ? " is-nav-open" : ""}`}>
-      <div className="breathing-orb orb-1" aria-hidden="true" style={{ top: "-20vmax", right: "-24vmax" }} />
-      <div className="breathing-orb orb-2" aria-hidden="true" style={{ bottom: "-26vmax", left: "-22vmax" }} />
       <header className="mobile-bar">
         <button
           type="button"

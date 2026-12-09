@@ -11,7 +11,9 @@ export function GradeBadge({ score, size = "sm" }: { score: number; size?: "sm" 
   return (
     <span
       className={`grade-badge grade-badge--${size}`}
-      style={{ color, borderColor: `${color}55`, background: `${color}14` }}
+      // The ramp colour travels as a custom property so the stylesheet decides how much of it a
+      // theme can use: neon on near-black, the same hue mixed toward the ink on white.
+      style={{ "--grade": color } as React.CSSProperties}
       aria-label={`Grade ${gradeOf(score)}`}
     >
       {gradeOf(score)}

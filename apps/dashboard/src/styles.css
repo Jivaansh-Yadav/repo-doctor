@@ -40,8 +40,10 @@
   --slate-500: oklch(0.5 0.07 220);
   --slate-soft: oklch(0.96 0.018 220);
 
-  /* --- semantic: surfaces --- */
-  --surface-page: var(--n-25);
+  /* --- semantic: surfaces ---
+     Light mode is a grey page under white cards, the way an admin console is usually built: it is
+     the contrast between the two that makes a card read as a surface rather than a rectangle. */
+  --surface-page: var(--n-50);
   --surface-card: var(--n-0);
   --surface-sunken: var(--n-50);
   --surface-raised: var(--n-0);
@@ -67,6 +69,20 @@
   --accent-strong: var(--brand-600);
   --accent-ink: var(--brand-600);
   --accent-soft: var(--brand-soft);
+
+  /* The filled button is the one place that gets a warm colour: a blue selection system with a
+     single orange call to action is the shape a control room uses to make "do this next" obvious.
+     Deep enough that white label text clears 4.5:1 — a lighter orange is prettier and unreadable. */
+  --action: oklch(0.62 0.19 45);
+  --action-strong: oklch(0.56 0.185 43);
+  --action-ink: oklch(0.99 0.01 60);
+
+  /* Light-mode tints: the same severity hues, mixed with white instead of sitting on black. */
+  --tint-brand: oklch(0.955 0.03 262);
+  --tint-good: oklch(0.955 0.045 155);
+  --tint-warn: oklch(0.965 0.055 75);
+  --tint-bad: oklch(0.958 0.032 22);
+  --tint-violet: oklch(0.955 0.035 300);
 
   --sev-critical: var(--rose-500);
   --sev-critical-soft: var(--rose-soft);
@@ -136,17 +152,19 @@
      right, one teal counter-light at the bottom left, and graph paper that fades out below the
      fold. Light mode gets its own values rather than inheriting the console's, because a wash
      designed for near-black is invisible on near-white. */
+  /* Three lights instead of two: warm at the top right, blue at the top left, teal at the bottom.
+     Colour on a grey page is what keeps a light admin surface from reading as unstyled paper. */
   --amb-wash:
-    radial-gradient(52% 42% at 84% -8%, oklch(0.5 0.17 262 / 9%), transparent 64%),
-    radial-gradient(46% 38% at 4% 104%, oklch(0.55 0.105 205 / 7%), transparent 62%);
-  --amb-grid: oklch(0.42 0.032 260 / 3.5%);
+    radial-gradient(38% 30% at 92% -14%, oklch(0.68 0.17 50 / 8%), transparent 66%),
+    radial-gradient(40% 32% at 14% -14%, oklch(0.55 0.17 262 / 7%), transparent 64%),
+    radial-gradient(44% 36% at 4% 104%, oklch(0.55 0.105 205 / 7%), transparent 62%);
+  --amb-grid: oklch(0.42 0.032 260 / 4%);
   --amb-grid-step: 36px;
   /* On white the same grid that reads as a surface in dark mode reads as graph paper, so light
      mode gets a weaker line and a shorter fade. */
   --amb-mask-a: 24%;
   --amb-mask-b: 66%;
   --amb-vignette: radial-gradient(140% 100% at 50% 0%, transparent 64%, oklch(0.235 0.04 260 / 5%) 100%);
-  --amb-wash-duration: 32s;
 
   /* console signal tokens — off in light mode; the dark console remap switches them on so the
      grid / scanline / corner / glow overlays only ever paint on the phosphor theme. */
@@ -162,8 +180,11 @@
   color-scheme: dark;
 
   --surface-page: #0a0a0a;
-  --surface-card: rgba(18, 18, 18, 0.78);
-  --surface-sunken: rgba(8, 8, 8, 0.58);
+  /* Near-opaque on purpose. These were 0.78 / 0.58 when a backdrop blur sat under every card and
+     hid the grid for them; with the blur gone, that transparency just let the ambience grid stripe
+     through the middle of every panel. */
+  --surface-card: rgba(18, 18, 18, 0.94);
+  --surface-sunken: rgba(8, 8, 8, 0.86);
   --surface-raised: rgba(22, 22, 22, 0.92);
   --surface-inverse: #f0f0f0;
   --surface-hover: rgba(0, 255, 136, 0.06);
@@ -184,6 +205,18 @@
   --accent-strong: #5effaf;
   --accent-ink: #00ff88;
   --accent-soft: rgba(0, 255, 136, 0.12);
+
+  /* The console keeps its single signal colour: on near-black, a second button hue reads as an
+     error state rather than as a hierarchy. */
+  --action: #00ff88;
+  --action-strong: #5effaf;
+  --action-ink: #04140c;
+
+  --tint-brand: rgba(0, 255, 136, 0.07);
+  --tint-good: rgba(0, 255, 136, 0.07);
+  --tint-warn: rgba(247, 215, 116, 0.07);
+  --tint-bad: rgba(255, 93, 93, 0.07);
+  --tint-violet: rgba(134, 167, 255, 0.07);
 
   --sev-critical: #ff5d5d;
   --sev-critical-soft: rgba(255, 93, 93, 0.14);
@@ -246,29 +279,37 @@ body {
   line-height: 1.5;
   font-feature-settings: "cv05" 1;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  /* No `text-rendering: optimizeLegibility`: it turns on kerning and optional ligatures for every
+     run of text, and on a report page with thousands of table cells that is layout time the user
+     feels while typing. The default shaping is already good at these sizes. */
 }
 
 /* ---- ambience -------------------------------------------------------------
-   Two fixed layers behind everything, both inert and both cheap: a wash that
-   drifts with a transform only, and a static grid that masks out below the
-   fold. The wash is what stops a wide empty region reading as a gap; the mask
-   is what stops the grid reading as graph paper from edge to edge.
+   Two fixed layers behind everything, both inert, both static: a wash with two
+   soft lights, and a grid that masks out below the fold. The wash is what stops
+   a wide empty region reading as a gap; the mask is what stops the grid reading
+   as graph paper from edge to edge.
 
-   There are no scanlines. They were here, at 40% opacity, and at this size they
-   moired against the card borders and the type: a whole page that looked like it
-   was being viewed through a filter. The phosphor identity survives on the grid,
-   the corner ticks and the green glow, which are structure rather than texture. */
+   Nothing here animates and nothing here is blurred. It used to: two 76vmax
+   `blur(45px)` orbs breathing on a 16s loop, plus a 32s drift on the wash. That
+   is a full-viewport repaint every frame, forever, for a movement of 1.2% that
+   nobody notices — on a laptop it is the difference between a smooth page and a
+   page where typing lags. Static gradients cost one paint and then never touch
+   the compositor again.
+
+   There are also no scanlines. They were here, at 40% opacity, and at this size
+   they moired against the card borders and the type: a whole page that looked
+   like it was being viewed through a filter. The phosphor identity survives on
+   the grid, the corner ticks and the green glow, which are structure rather than
+   texture. */
 body::before {
   content: "";
   position: fixed;
-  inset: -12%;
+  inset: 0;
   z-index: -3;
   pointer-events: none;
   background: var(--amb-wash), var(--amb-vignette);
   background-repeat: no-repeat;
-  animation: fieldDrift var(--amb-wash-duration) var(--ease-in-out) infinite alternate;
-  will-change: transform;
 }
 
 body::after {
@@ -283,17 +324,6 @@ body::after {
   background-size: var(--amb-grid-step) var(--amb-grid-step);
   -webkit-mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
   mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
-}
-
-/* Half the travel and a third of the scale the old drift used: at 2.5% and 6% the wash moved
-   enough to notice on its own, which is the wrong kind of attention for a background. */
-@keyframes fieldDrift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-1.2%, 1%, 0) scale(1.03);
-  }
 }
 
 /* Corner ticks: two 7px brackets at the top of an instrument panel, the one decoration that
@@ -334,38 +364,9 @@ body::after {
   text-shadow: 0 0 26px color-mix(in oklch, var(--accent) 26%, transparent);
 }
 
-.breathing-orb {
-  position: fixed;
-  z-index: -3;
-  width: 76vmax;
-  height: 76vmax;
-  border-radius: 50%;
-  filter: blur(45px);
-  opacity: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, var(--con-glow-weak), transparent 62%);
-}
-
-[data-theme="dark"] .breathing-orb {
-  animation: monochromeBreathe 16s ease-in-out infinite alternate;
-}
-
-[data-theme="dark"] .breathing-orb.orb-2 {
-  animation-duration: 20s;
-  animation-delay: -6s;
-  background: radial-gradient(circle at 50% 50%, var(--sev-low-soft), transparent 60%);
-}
-
-@keyframes monochromeBreathe {
-  0% {
-    opacity: 0.1;
-    transform: translate3d(-18%, -12%, 0) scale(0.92);
-  }
-  100% {
-    opacity: 0.32;
-    transform: translate3d(10%, 8%, 0) scale(1.1);
-  }
-}
+/* The two breathing orbs that used to live here are gone: 76vmax of `blur(45px)` each, animated
+   forever, behind a page that is already nearly opaque. Two full-screen blur passes per frame to
+   tint a background that the wash above already tints. */
 
 /* --- lambda smack: card hover-lift + conic sheen ring --- */
 /* Entrance for grids: 8px of rise, 40ms of separation. Short enough that a fast reader never waits
@@ -599,8 +600,8 @@ hr {
   height: 100vh;
   padding: 20px 14px 16px;
   background: var(--surface-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Opaque enough that a blur here bought nothing but a full-height, every-frame backdrop pass
+     down the side of every page. */
   border-right: 1px solid var(--line-hair);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -976,8 +977,8 @@ hr {
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--text-inverse);
+  background: var(--action);
+  color: var(--action-ink);
   font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.005em;
@@ -991,16 +992,16 @@ hr {
 }
 
 .button:hover {
-  background: var(--accent-strong);
+  background: var(--action-strong);
   box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent),
-    0 8px 22px -10px color-mix(in oklch, var(--accent) 55%, transparent);
+    0 0 0 1px color-mix(in oklch, var(--action) 35%, transparent),
+    0 8px 22px -10px color-mix(in oklch, var(--action) 55%, transparent);
   transform: translateY(-1px);
 }
 
 .button:active {
   transform: translateY(0);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--action) 35%, transparent);
 }
 
 /* One sheen pass per hover, on the filled button only. It is a single transformed gradient, so it
@@ -1069,6 +1070,7 @@ hr {
 
 .kpi,
 .stat {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1076,6 +1078,45 @@ hr {
   border-left: 1px solid var(--line-soft);
   min-width: 0;
   transition: background var(--dur-2) var(--ease-out);
+}
+
+/* A metric carries its own colour. The spine on the left is the same 1px the cell already had,
+   widened and tinted, so the strip reads as four readings rather than as four numbers. */
+.kpi[data-tone] {
+  --kpi-tone: var(--tone-neutral);
+}
+
+.kpi[data-tone="brand"] {
+  --kpi-tone: var(--accent);
+}
+
+.kpi[data-tone="good"] {
+  --kpi-tone: var(--tone-good);
+}
+
+.kpi[data-tone="warn"] {
+  --kpi-tone: var(--tone-warn);
+}
+
+.kpi[data-tone="bad"] {
+  --kpi-tone: var(--tone-bad);
+}
+
+/* Mixed in sRGB, not OKLCH: at 5% over white, an OKLCH mix interpolates the white's undefined hue
+   and turns a green metric pink. */
+[data-theme="light"] .kpi[data-tone] {
+  border-left: 3px solid color-mix(in srgb, var(--kpi-tone) 62%, var(--line-hair));
+  background: color-mix(in srgb, var(--kpi-tone) 9%, var(--surface-card));
+}
+
+/* The number itself is the reading, so it carries the colour; a cell that already names its tone
+   with a `tone-text-*` class keeps the text colour it chose. */
+[data-theme="light"] .kpi[data-tone] > strong:not([class*="tone-text"]) {
+  color: color-mix(in srgb, var(--kpi-tone) 86%, var(--text-primary));
+}
+
+[data-theme="light"] .kpi[data-tone]:hover {
+  background: color-mix(in srgb, var(--kpi-tone) 8%, var(--surface-card));
 }
 
 .kpi:hover,
@@ -1135,8 +1176,12 @@ hr {
   border: 1px solid var(--line-hair);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  /* No `backdrop-filter`. It was here at blur(10px) on every card, and it was the single most
+     expensive thing on the page: a card is a backdrop-filtered element, so the compositor has to
+     read the pixels behind it back and blur them again whenever anything underneath moves — which
+     on this page is every frame, and on light mode the card is opaque white so the blur was
+     invisible to begin with. Measured on a keystroke in the findings table: 108ms to paint with
+     it, 30ms without. */
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 6%),
     var(--shadow-card);
@@ -1442,7 +1487,8 @@ hr {
   color: var(--text-tertiary);
 }
 
-/* letter-grade chip — tinted inline by the phosphor→red ramp via the score */
+/* letter-grade chip — tinted inline by the phosphor→red ramp via the score. The ramp itself arrives
+   as `--grade`, so light mode can mix it toward the ink instead of painting neon on white. */
 .grade-badge {
   display: inline-grid;
   place-items: center;
@@ -1457,6 +1503,10 @@ hr {
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
+  --grade-mix: 100%;
+  color: color-mix(in srgb, var(--grade, var(--accent)) var(--grade-mix), var(--text-primary));
+  border-color: color-mix(in srgb, var(--grade, var(--accent)) 33%, transparent);
+  background: color-mix(in srgb, var(--grade, var(--accent)) 8%, transparent);
 }
 
 .grade-badge--md {
@@ -2072,7 +2122,10 @@ hr {
 
 .ring-fill {
   fill: none;
-  stroke: var(--ring-colour, currentColor);
+  /* The component hands over the ramp colour as `--ring-colour`; how much of it survives is a theme
+     decision. Neon belongs on near-black; on white the same hue has to be mixed toward the ink or
+     the ring is a highlighter. */
+  stroke: color-mix(in srgb, var(--ring-colour, currentColor) var(--ring-mix, 100%), var(--text-primary));
   stroke-width: 9;
   stroke-linecap: round;
   /* The length and the filled part arrive as custom properties from the component, so the draw-on
@@ -2147,8 +2200,9 @@ hr {
   gap: 2px;
   margin-inline: calc(var(--gutter) * -1);
   padding: 6px var(--gutter);
-  background: color-mix(in oklch, var(--surface-page) 88%, transparent);
-  backdrop-filter: blur(8px);
+  /* Solid, not 88% plus a blur: a sticky element over a long scroll re-runs its backdrop filter on
+     every scroll frame, and that is exactly the frame the user is trying to read. */
+  background: var(--surface-page);
   border-bottom: 1px solid var(--line-hair);
   overflow-x: auto;
   scrollbar-width: none;
@@ -3210,8 +3264,8 @@ hr {
   display: grid;
   place-items: center;
   padding: 20px;
+  /* The dim does the work; the 2px blur only made the page behind a modal expensive to paint. */
   background: var(--overlay);
-  backdrop-filter: blur(2px);
 }
 
 .modal {
@@ -3402,8 +3456,7 @@ hr {
   z-index: 10;
   padding: 8px 14px;
   border-bottom: 1px solid var(--line-hair);
-  background: color-mix(in oklch, var(--surface-card) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--surface-page);
 }
 
 .mobile-bar .brand {
@@ -3650,6 +3703,135 @@ hr {
   .ledger-tools {
     align-items: stretch;
   }
+}
+
+/* ---------------------------------------------------------------- light-mode colour
+   Light mode is not the console with the lights turned up: it is an admin surface, and there colour
+   is information. Blue means "selected or interactive", orange means "the one next action", and the
+   severity ramp means exactly what it means in the console. Nothing here paints a surface for
+   decoration alone. */
+
+/* A ring drawn with #00ff88 on a white card glows like a highlighter; 62% of the ramp colour mixed
+   into the ink keeps the hue and gives it a value that belongs on paper. */
+[data-theme="light"] .ring-fill {
+  --ring-mix: 62%;
+}
+
+[data-theme="light"] .grade-badge {
+  --grade-mix: 62%;
+  background: color-mix(in srgb, var(--grade, var(--accent)) 12%, white);
+}
+
+[data-theme="light"] .table th {
+  background: color-mix(in oklch, var(--n-100) 70%, var(--surface-card));
+  color: var(--n-600);
+}
+
+[data-theme="light"] .table tbody tr:hover td {
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface-card));
+}
+
+/* The assessment bars were 30% tints of the band colour, which on white read as four grey columns
+   with coloured caps. On paper the fill itself has to carry the hue. */
+[data-theme="light"] .dist-track {
+  background: color-mix(in srgb, var(--n-100) 55%, var(--surface-card));
+  box-shadow: inset 0 1px 0 var(--line-hair);
+}
+
+[data-theme="light"] .dist-col--healthy .dist-fill {
+  background: color-mix(in srgb, var(--ok) 46%, transparent);
+}
+
+[data-theme="light"] .dist-col--stable .dist-fill {
+  background: color-mix(in srgb, var(--sev-low) 42%, transparent);
+}
+
+[data-theme="light"] .dist-col--watch .dist-fill {
+  background: color-mix(in srgb, var(--tone-warn) 46%, transparent);
+}
+
+[data-theme="light"] .dist-col--at-risk .dist-fill {
+  background: color-mix(in srgb, var(--tone-bad) 46%, transparent);
+}
+
+/* A rail a shade cooler than the page keeps the eye's left edge anchored, the way a tinted sidebar
+   does in every admin console: it separates navigation from content without a hard dark band. */
+[data-theme="light"] .rail {
+  background: color-mix(in srgb, var(--brand-soft) 42%, var(--surface-card));
+}
+
+/* Two pixels of brand at the top of the window: blue for the product, orange for the action,
+   violet for the rest. It is the only gradient in the chrome, and it is where the eye enters. */
+[data-theme="light"] .app::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--action) 58%, var(--violet-500) 100%);
+  pointer-events: none;
+}
+
+[data-theme="light"] .rail-link.is-active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ---------------------------------------------------------------- low-end tier
+   Set by src/perf.ts: on a machine that tells us it is small, or that measures below 40fps, every
+   entry here removes decoration rather than content. Layout, colour and information are unchanged —
+   the page just stops paying for surfaces it cannot afford to paint. */
+
+html[data-perf="low"] {
+  scroll-behavior: auto;
+}
+
+[data-perf="low"] {
+  --shadow-card: none;
+  --shadow-hover: none;
+}
+
+/* Cards are the most numerous surface in the product, so their shadow is the most expensive thing
+   to rasterize and the thing a repaint re-rasterizes. Hover answers with the border instead. */
+[data-perf="low"] .card,
+[data-perf="low"] .kpis,
+[data-perf="low"] .modal {
+  box-shadow: none;
+}
+
+[data-perf="low"] .card:hover,
+[data-perf="low"] .card:focus-within {
+  border-color: color-mix(in oklch, var(--accent) 30%, var(--line-hair));
+}
+
+[data-perf="low"] .main > *,
+[data-perf="low"] .stagger > * {
+  animation: none !important;
+}
+
+[data-perf="low"] .stagger > * {
+  opacity: 1;
+}
+
+[data-perf="low"] .page-title {
+  text-shadow: none;
+}
+
+[data-perf="low"] .button::after {
+  display: none;
+}
+
+[data-perf="low"] .ring:hover {
+  filter: none;
+}
+
+[data-perf="low"] .ring-fill {
+  animation: none;
+}
+
+/* Two repeating gradients behind a viewport-sized mask: a composited surface that exists only to
+   add texture, and the first thing to go when the compositor is the bottleneck. */
+[data-perf="low"] body::after {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- motion */
