@@ -49,6 +49,8 @@ afterEach(() => {
 
 beforeEach(() => {
   window.location.hash = "#/";
+  // Every test starts without a query string: `?connect=ok` is a state one test needs and no other.
+  window.history.replaceState(null, "", "/#/");
 });
 
 describe("dashboard", () => {
@@ -638,4 +640,24 @@ describe("a repository with no stored reviews", () => {
     expect(polls.length).toBeGreaterThan(0);
     expect(polls.every((poll) => poll.endsWith("/api/me/repos/acme/api/latest"))).toBe(true);
   }, 20_000);
+});
+
+describe("coming back from an install", () => {
+  it("asks the Worker to re-read the installation instead of trusting its copy", async () => {
+    window.history.replaceState(null, "", "/?connect=ok#/connect");
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return jsonResponse({ repositories: [] });
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() => expect(urls.some((url) => url.includes("/api/me?refresh=1"))).toBe(true));
+    // The plain read is what a settled visit does; the forcing one is what an install does.
+    expect(urls.filter((url) => url.includes("/api/me?refresh=1"))).toHaveLength(1);
+  });
 });

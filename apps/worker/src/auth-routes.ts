@@ -414,7 +414,9 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         findings: all.reduce((sum, repository) => sum + (repository.findings ?? 0), 0),
       },
     };
-    c.header("cache-control", fresh ? "private, no-store" : "private, max-age=15");
+    // Never from the browser's cache: a scan that just finished must be visible on the very next
+    // read, and the Worker has its own copy of the listing for speed.
+    c.header("cache-control", "private, no-store");
     return c.json(view);
   });
 

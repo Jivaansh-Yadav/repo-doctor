@@ -188,6 +188,15 @@ export interface Account {
 /** How often a tab that comes back to the foreground may re-read the account. */
 const FOCUS_REFRESH_MS = 10_000;
 
+/**
+ * The Worker keeps its own copy of the installation's repository list, and an install is the one
+ * moment that copy is certainly wrong: the user comes back from github.com having just granted
+ * repositories it has never seen.
+ */
+function installedJustNow(): boolean {
+  return new URLSearchParams(window.location.search).get("connect") === "ok";
+}
+
 export function useAccount(): Account {
   const [state, setState] = useState<AccountState>({ status: "unknown" });
   const mounted = useRef(true);
@@ -215,7 +224,7 @@ export function useAccount(): Account {
 
   useEffect(() => {
     mounted.current = true;
-    void refresh();
+    void refresh(installedJustNow() ? { fresh: true } : {});
     return () => {
       mounted.current = false;
     };
@@ -229,8 +238,7 @@ export function useAccount(): Account {
   useEffect(() => {
     const onFocus = () => {
       if (Date.now() - lastRefresh.current < FOCUS_REFRESH_MS) return;
-      const installed = new URLSearchParams(window.location.search).get("connect") === "ok";
-      void refresh(installed ? { fresh: true } : {});
+      void refresh(installedJustNow() ? { fresh: true } : {});
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);

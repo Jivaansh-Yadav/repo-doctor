@@ -184,8 +184,29 @@ POST /api/repos/:owner/:repo/scan   → 202 { queued: true, branch: "main" }
 
 The dashboard exposes it as "scan now" on every repository row that has no score, in the register, on
 the connect page, and in the empty report of a repository that has been installed but never read. It
-polls `GET /api/me` until the score appears, so the row only changes when something was actually
-stored.
+polls `GET /api/me/repos/:owner/:repo/latest` — one repository, two KV reads — until the score appears,
+so the row only changes when something was actually stored.
+
+### Why the account is fast now
+
+`GET /installation/repositories` is GitHub's slowest answer in the account surface: measured at
+0.4–1.0 s from a Worker, against 5–15 ms for a KV read. It used to sit in front of every dashboard
+load, every report, and every one of the twenty polls a scan makes.
+
+The listing now lives in `AUTH` under `repos:<installationId>`:
+
+| state | what happens |
+| --- | --- |
+| younger than 10 minutes | answered from KV, no GitHub call |
+| older | answered from KV, refilled after the response, via `waitUntil` |
+| missing | read from GitHub and stored |
+| GitHub fails | the stored copy is served rather than an empty page |
+
+`?refresh=1` on `GET /api/me` bypasses and rewrites the copy — it is what the connect page's **Refresh**
+button and the return trip from an install use. The `installation` and `installation_repositories`
+webhooks delete the key outright, so adding a repository to the installation shows up on the next load
+rather than within ten minutes. Installations are read in parallel, and `/api/me` is `no-store`: the
+Worker's copy is the cache, so a finished scan is visible on the very next read.
 
 The CLI reaches the same endpoint:
 
@@ -262,6 +283,7 @@ your own account:
 | `POST /api/repos/:owner/:repo/scan`  | queues a whole-repository scan; `202 { queued }` or the score it already has |
 | `GET /api/me/repos/:owner/:repo`      | the summary for a repository your installation covers, private included  |
 | `GET /api/me/repos/:owner/:repo/report` | the full ledger for the same repository                                 |
+| `GET /api/me/repos/:owner/:repo/latest` | the newest score alone — what a running scan is polled with              |
 | `GET /healthz`                       | `{ ok: true, version }`                                                     |
 
 Private repositories are **absent** from the public endpoints, not forbidden: an unlisted
