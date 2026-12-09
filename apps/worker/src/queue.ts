@@ -4,9 +4,12 @@ import { createLlmClient, createOsvClient, createRegistryClient } from "@repo-do
 import {
   createOctokitClient,
   getInstallationOctokit,
+  getInstallationToken,
   withRetry,
   type GhClient,
 } from "@repo-doctor/github";
+import { fetchTreeArchive } from "./archive.js";
+import { MAX_FILE_BYTES } from "./repo-view.js";
 import { handleCommand } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import type { QueueJob } from "./jobs.js";
@@ -65,6 +68,18 @@ async function reviewScan(
     installationId: job.installationId,
     repositoryId: job.repositoryId,
     readBudget: scanBudgetFrom(env.SCAN_SUBREQUEST_BUDGET).reads,
+    // The whole commit arrives as one request, so the read budget stops deciding how much of the
+    // repository a score is about. An archive that cannot be fetched falls back to per-file reads.
+    archive: async ({ owner, repo, sha }) => {
+      const token = await getInstallationToken(readAppSetup(env), job.installationId);
+      return fetchTreeArchive({
+        owner,
+        repo,
+        sha,
+        token,
+        maxFileBytes: MAX_FILE_BYTES,
+      });
+    },
   });
 }
 

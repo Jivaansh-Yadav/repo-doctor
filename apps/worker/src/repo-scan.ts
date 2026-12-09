@@ -21,6 +21,7 @@ import { RULES } from "@repo-doctor/rules";
 import { getFileAtRef, type GhClient } from "@repo-doctor/github";
 import type { ReviewDeps } from "./review.js";
 import { githubRepoView } from "./repo-view.js";
+import type { ArchiveTree } from "./archive.js";
 import { errorMessage, log } from "./log.js";
 
 export interface ScanTarget {
@@ -33,6 +34,12 @@ export interface ScanTarget {
   /** Anything the caller already knows about the default branch, to save one request. */
   branch?: string;
   sha?: string;
+  /**
+   * The commit as one archive, so a scan is bounded by memory rather than by the Worker's subrequest
+   * allowance. The queue supplies it; a caller without a token simply does not, and reads one file
+   * at a time as before.
+   */
+  archive?: (ref: { owner: string; repo: string; sha: string }) => Promise<{ tree: ArchiveTree } | { error: string }>;
 }
 
 export interface ScanOutcome {
@@ -92,11 +99,13 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
   const headAt = Date.now();
   const notes: string[] = [];
 
+  const archive = target.archive;
   const built = await githubRepoView(deps.client, {
     owner: target.owner,
     repo: target.repo,
     ref: sha,
     ...(target.readBudget !== undefined ? { readBudget: target.readBudget } : {}),
+    ...(archive !== undefined ? { archive: () => archive({ owner: target.owner, repo: target.repo, sha }) } : {}),
   });
   const viewAt = Date.now();
   // Configuration comes from the scanned commit: a scan reports the repository as it is now.
@@ -183,6 +192,7 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
     passMs: Date.now() - viewAt,
     readCount: built.reads.count,
     readMs: built.reads.ms,
+    archiveFiles: built.archive?.files ?? 0,
     totalMs: Date.now() - startedAt,
   });
 

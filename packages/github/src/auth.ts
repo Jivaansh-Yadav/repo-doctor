@@ -15,6 +15,7 @@ export interface AppSetup {
 
 interface CachedInstallation {
   client: Octokit;
+  token: string;
   expiresAt: number;
 }
 
@@ -73,6 +74,26 @@ export function createOctokitClient(octokit: Octokit): GhClient {
   };
 }
 
+/**
+ * Mint (or reuse) an installation token.
+ *
+ * The same cache as the client, because the two are one credential: a caller that needs to talk to a
+ * GitHub host `octokit` does not route through (`codeload`, for a repository archive) should not pay
+ * for a second token, and must not get one that has already expired.
+ */
+export async function getInstallationToken(
+  setup: AppSetup,
+  installationId: number,
+  now: number = Date.now(),
+): Promise<string> {
+  const cached = cache.get(installationId);
+  if (cached && cached.expiresAt - TOKEN_SAFETY_WINDOW_MS > now) return cached.token;
+  await getInstallationOctokit(setup, installationId, now);
+  const minted = cache.get(installationId);
+  if (minted === undefined) throw new Error(`GitHub App auth for installation ${installationId} returned no token`);
+  return minted.token;
+}
+
 /** Mint (or reuse) an installation-scoped Octokit client. */
 export async function getInstallationOctokit(
   setup: AppSetup,
@@ -93,7 +114,7 @@ export async function getInstallationOctokit(
 
   const expiresAt = new Date(authentication.expiresAt).getTime();
   const client = createOctokitClientFrom(authentication.token);
-  cache.set(installationId, { client, expiresAt });
+  cache.set(installationId, { client, token: authentication.token, expiresAt });
   return client;
 }
 

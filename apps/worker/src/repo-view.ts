@@ -14,9 +14,10 @@
 
 import type { AddedLine, FileInfo, RepoView } from "@repo-doctor/core";
 import { getFileAtRef, type GhClient } from "@repo-doctor/github";
+import type { ArchiveTree } from "./archive.js";
 
 /** 512 kB: past this a file is a generated artifact or a data dump, and no rule improves for it. */
-const MAX_FILE_BYTES = 512 * 1024;
+export const MAX_FILE_BYTES = 512 * 1024;
 
 /** Files per scan. A repository larger than this is scanned in part, and the report says so. */
 export const MAX_FILES = 1500;
@@ -156,6 +157,8 @@ export interface RepoViewResult {
    * instead of guessed at: the number is what tells a slow scan apart from a slow rule.
    */
   reads: { count: number; ms: number };
+  /** Set when the whole tree arrived as one archive instead of one request per file. */
+  archive: { files: number; bytes: number } | null;
   /** True when the pass stopped before the end of the tree, so its score is a floor. */
   truncated: boolean;
 }
@@ -173,6 +176,11 @@ export async function githubRepoView(
     maxFiles?: number;
     /** Files this pass may fetch. Defaults to DEFAULT_READ_BUDGET; see src/budget.ts. */
     readBudget?: number;
+    /**
+     * The whole commit as one archive. When it loads, every read comes out of memory and the read
+     * budget stops bounding the pass; when it does not, the per-file path below is what runs.
+     */
+    archive?: () => Promise<{ tree: ArchiveTree } | { error: string }>;
   },
 ): Promise<RepoViewResult> {
   const notes: string[] = [];
@@ -215,11 +223,66 @@ export async function githubRepoView(
   let readCount = 0;
   let readMs = 0;
 
-  /** One blob, counted against the budget before the request rather than after it. */
+  /**
+   * The archive, fetched at most once and only when a rule asks for its first file. `undefined`
+   * before that, `null` when the deployment cannot use one, so the per-file path is the fallback
+   * rather than a second mode.
+   */
+  let archive: Map<string, Uint8Array> | null = null;
+  let archivePending: Promise<void> | null = null;
+  let archiveFiles = 0;
+  let archiveBytes = 0;
+
+  async function loadArchive(): Promise<void> {
+    if (options.archive === undefined) return;
+    archivePending ??= options.archive().then((result) => {
+      if ("error" in result) {
+        // Only worth saying when the budget was going to bind: otherwise every file is read anyway.
+        if (budget < selected.length) {
+          notes.push(
+            `The repository was read one file at a time because its archive could not be fetched (${result.error}); this pass can read ${budget} of ${selected.length} files, so the rest was skipped.`,
+          );
+        }
+        return;
+      }
+      archive = result.tree.files;
+      archiveFiles = result.tree.files.size;
+      archiveBytes = result.tree.bytes;
+    });
+    await archivePending;
+  }
+
+  /**
+   * One blob, counted against the budget before the request rather than after it.
+   *
+   * The in-flight entry is registered before the first `await`, not after it: loading the archive is
+   * asynchronous, and a neighbour's read-ahead window asks for the same key while that await is
+   * pending. Reserving late let two callers both pass the budget check and spend it twice, which is
+   * how a five-file allowance could serve one file.
+   */
   async function fetchBlob(key: string): Promise<string | null> {
     if (contents.has(key)) return contents.get(key) ?? null;
     const pending = inflight.get(key);
     if (pending !== undefined) return pending;
+
+    const request = resolve(key).finally(() => {
+      inflight.delete(key);
+    });
+    inflight.set(key, request);
+    return request;
+  }
+
+  async function resolve(key: string): Promise<string | null> {
+    await loadArchive();
+
+    const archived = archive?.get(key);
+    if (archived !== undefined) {
+      // No request, so nothing to spend: the whole tree arrived in one.
+      const decoded = new TextDecoder().decode(archived);
+      contents.set(key, decoded);
+      return decoded;
+    }
+
     if (reads >= budget) {
       if (!exhausted) {
         exhausted = true;
@@ -229,35 +292,32 @@ export async function githubRepoView(
       }
       return null;
     }
+
     reads += 1;
     readCount += 1;
     const blobStartedAt = Date.now();
-    const request = getFileAtRef(client, {
-      owner: options.owner,
-      repo: options.repo,
-      path: key,
-      ref: options.ref,
-    })
-      .catch((error: unknown) => {
-        // The invocation is out of subrequests. Stopping here and reporting what was read beats
-        // failing the whole pass: the score comes back saying it covers part of the tree.
-        if (!isSubrequestLimit(error)) throw error;
-        if (!exhausted) {
-          exhausted = true;
-          notes.push(
-            `The scan read ${reads} files and then ran out of subrequests: a Worker gets 50 per invocation on the free plan. Raise SCAN_SUBREQUEST_BUDGET on a paid plan, or scan from the CLI.`,
-          );
-        }
-        return null;
-      })
-      .then((text) => {
-        readMs += Date.now() - blobStartedAt;
-        contents.set(key, text);
-        inflight.delete(key);
-        return text;
+    try {
+      const text = await getFileAtRef(client, {
+        owner: options.owner,
+        repo: options.repo,
+        path: key,
+        ref: options.ref,
       });
-    inflight.set(key, request);
-    return request;
+      readMs += Date.now() - blobStartedAt;
+      contents.set(key, text);
+      return text;
+    } catch (error: unknown) {
+      // The invocation is out of subrequests. Stopping here and reporting what was read beats
+      // failing the whole pass: the score comes back saying it covers part of the tree.
+      if (!isSubrequestLimit(error)) throw error;
+      if (!exhausted) {
+        exhausted = true;
+        notes.push(
+          `The scan read ${reads} files and then ran out of subrequests: a Worker gets 50 per invocation on the free plan. Raise SCAN_SUBREQUEST_BUDGET on a paid plan, or scan from the CLI.`,
+        );
+      }
+      return null;
+    }
   }
 
   /**
@@ -302,11 +362,21 @@ export async function githubRepoView(
     },
   };
 
+  // Live, not snapshotted: a view is built before the pass runs and read while it runs, so a caller
+  // that asks afterwards — the log line, the partial-scan check — must see what the reads actually
+  // spent. Plain fields here reported zero for every scan.
   return {
     view,
     notes,
     stats: { filesTotal: blobs.length, filesSelected: selected.length },
-    reads: { count: readCount, ms: readMs },
-    truncated: exhausted,
+    get reads() {
+      return { count: readCount, ms: readMs };
+    },
+    get archive() {
+      return archive === null ? null : { files: archiveFiles, bytes: archiveBytes };
+    },
+    get truncated() {
+      return exhausted;
+    },
   };
 }
