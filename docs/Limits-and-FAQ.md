@@ -127,6 +127,20 @@ The check is patched to `neutral` with the error in the summary, the message is 
 times, and it lands in the dead-letter queue after that. A crashed review never leaves a check stuck on
 _pending_.
 
+**Why does a scan say "partial"?**
+Because it stopped before reading everything, and the report says so rather than pretending. On the
+Workers free plan one invocation gets 50 subrequests, shared by file reads, OSV queries and registry
+lookups, so the Worker divides that allowance before the pass starts (`SCAN_SUBREQUEST_BUDGET`,
+default 32; raise it to 600 on Workers Paid). A partial scan is a real score over part of the tree;
+it is not a clean bill of health. `repo-doctor scan` on a laptop has no such budget.
+
+**A scan never came back at all. What happened?**
+Check `/api/me/repos/:owner/:repo/latest`: `scanStatus` either explains the failure or is absent, in
+which case the job is still queued. Scans that fail are recorded and acked instead of retried until
+the consumer pauses, so "no score" always has a reason you can read somewhere. The deployment guide
+has the diagnostic order — tail, backlog, invocation history — under
+[Deployment](Deployment.md#the-plan-the-subrequest-limit-and-what-a-scan-does-about-it).
+
 **Is the dashboard public?**
 Only for repositories whose `is_public` flag was flipped in the database. Unknown and private
 repositories both return `404`, so the endpoint cannot be used to discover private repositories.

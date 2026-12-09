@@ -4,9 +4,14 @@ Three pieces of infrastructure, each optional in a different way:
 
 | Piece               | Needed for                                      | Without it                                                                           |
 | ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Supabase (Postgres) | dashboard history, `/repodoctor ignore`         | reviews work, dashboard shows the demo dataset, `ignore` returns "store unavailable" |
-| Cloudflare Worker   | the GitHub App and the dashboard                | use the Action, or run the dashboard locally                                         |
+| Supabase (Postgres) | durable history, cross-installation queries      | reviews and ignores are kept in the `DATA` KV namespace instead, which the dashboard reads |
+| Cloudflare Worker   | the GitHub App and the dashboard                | use the Action, `repo-doctor scan` locally, or the MCP server                        |
 | Cloudflare Pages    | nothing — an alternative host for the dashboard | serve the dashboard from the Worker, which is one deploy less                        |
+
+Storage order is Supabase, then KV, then memory (`createStore` in `src/store.ts`): a deployment with
+no database still has a dashboard and working `/repodoctor ignore`, because the `DATA` namespace keeps
+the same metadata. Postgres is the right choice when you want SQL over it, or history that outlives
+the namespace's size.
 
 The deploy workflow is written so that a repository **without** these credentials still has a green
 `Deploy` job: every credential-dependent step is skipped, while install, typecheck and the dashboard
@@ -34,7 +39,9 @@ RLS. A mistake in a future policy still cannot expose rows through the public an
 
 ```bash
 cd apps/worker
-pnpm exec wrangler kv namespace create DEDUPE       # → wrangler.toml
+pnpm exec wrangler kv namespace create DEDUPE       # delivery dedupe, rate limits
+pnpm exec wrangler kv namespace create AUTH         # sessions, device codes, CLI tokens
+pnpm exec wrangler kv namespace create DATA         # review metadata when Supabase is omitted
 pnpm exec wrangler queues create repo-doctor-review
 pnpm exec wrangler queues create repo-doctor-review-dlq
 ```
@@ -45,6 +52,14 @@ Edit `apps/worker/wrangler.toml`:
 [[kv_namespaces]]
 binding = "DEDUPE"
 id = "<the id printed by the command>"
+
+[[kv_namespaces]]
+binding = "AUTH"
+id = "<…>"
+
+[[kv_namespaces]]
+binding = "DATA"
+id = "<…>"
 
 [[queues.producers]]
 binding = "REVIEW_QUEUE"
@@ -64,6 +79,9 @@ Secrets:
 pnpm exec wrangler secret put GITHUB_APP_ID
 pnpm exec wrangler secret put GITHUB_PRIVATE_KEY     # paste the .pem; newlines are preserved
 pnpm exec wrangler secret put GITHUB_WEBHOOK_SECRET
+pnpm exec wrangler secret put SESSION_SECRET         # signs the dashboard cookie; no sign-in without it
+pnpm exec wrangler secret put GITHUB_CLIENT_ID       # App user authorisation; enables sign-in
+pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
 pnpm exec wrangler secret put LLM_API_KEY            # optional
 pnpm exec wrangler secret put SUPABASE_URL           # optional
 pnpm exec wrangler secret put SUPABASE_SERVICE_KEY   # optional
@@ -88,13 +106,63 @@ should get a green delivery and `{ "ok": true }`.
 | `LLM_BASE_URL`          | var    | no       | `https://api.openai.com/v1`                |
 | `SUPABASE_URL`          | secret | no       | in-memory store; dashboard unavailable     |
 | `SUPABASE_SERVICE_KEY`  | secret | no       | same                                       |
+| `SESSION_SECRET`        | secret | no       | no sign-in: `/api/me` answers 501, dashboard is read-only |
+| `GITHUB_CLIENT_ID`      | secret | no       | no OAuth sign-in, so no dashboard for anyone |
+| `GITHUB_CLIENT_SECRET`  | secret | no       | same                                       |
 | `ENVIRONMENT`           | var    | no       | telemetry label only                       |
 | `DASHBOARD_ORIGIN`      | var    | no       | CORS allows `http://localhost:3000`        |
+| `PUBLIC_ORIGIN`         | var    | no       | redirects fall back to the request's origin |
+| `GITHUB_APP_SLUG`       | var    | no       | no "Install" link in the dashboard          |
+| `SCAN_SUBREQUEST_BUDGET`| var    | no       | `32`, the free-plan size; see below         |
 | `OSV_ENDPOINT`          | var    | no       | `https://api.osv.dev/v1/query`             |
 | `NPM_ENDPOINT`          | var    | no       | `https://registry.npmjs.org`               |
 
 Rotating a secret takes effect on the next request; no redeploy is needed. Rotating the GitHub App
 private key is `wrangler secret put GITHUB_PRIVATE_KEY` and nothing else.
+
+### The plan, the subrequest limit, and what a scan does about it
+
+A Worker may make **50 subrequests per invocation on the free plan**, 1,000 on Workers Paid. A
+subrequest is any `fetch` — a GitHub call, an OSV query, a registry lookup. One on-demand scan does
+all three, and its allowance is not per-rule, so a scan can spend the whole thing twice over.
+
+What happens then is worth knowing, because it does not look like a bug in the scan:
+
+1. the invocation throws `Too many subrequests`;
+2. the queue counts a failed delivery and retries it — two more times, on the same message;
+3. after `max_retries` the message is gone, and the consumer pauses itself after repeated failures,
+   so later scans sit in the queue and the dashboard shows nothing at all.
+
+`src/budget.ts` prevents step 1 by dividing the allowance before the pass starts: `SCAN_SUBREQUEST_BUDGET`
+(default **32** on the free plan, raise to `600` on Workers Paid) is split between file reads,
+external lookups, and a reserve for the pass's own requests. A lookup that runs out throws, the rule
+records "dependency check unavailable" in the pass notes, and the score still covers the rest.
+
+You can see the split in the pass log line:
+
+```
+{"message":"manual scan stored","repo":"…","score":100,"files":678,"notes":7,
+ "headMs":496,"viewMs":257,"passMs":2956,"readCount":0,"readMs":0,"totalMs":3709}
+```
+
+`readCount` is the file reads; the rest of the budget went to lookups. A measured scan of a 678-file
+repository costs about 31 subrequests, so the default leaves the margin that keeps a scan from
+becoming a stalled queue.
+
+Two consequences to plan for:
+
+* **Large repositories are scanned in part on the free plan.** The pass says so — in its notes, in
+  `scanStatus` on `/api/me/repos/:owner/:repo/latest`, and in the dashboard as *partial scan* — and
+  the CLI prints the same sentence. A partial scan is a real score over part of the tree, not a
+  failure; it is also not a clean bill of health. Workers Paid: `SCAN_SUBREQUEST_BUDGET = "600"`.
+* **A scan that does fail is recorded, not retried forever.** `handleQueue` writes
+  `scanstatus:<repoId>` to `DEDUPE` with the reason and acks the message once it has failed twice, so
+  the consumer keeps delivering and the dashboard can explain the empty score.
+
+If scans look stuck, this is the order to check: `wrangler tail` (does a `queue batch` line appear?),
+`wrangler queues info repo-doctor-review` (`backlog_count`), then the Worker's own invocation history —
+`workersInvocationsAdaptive` filtered to `eventType: "queue"` shows `success` / `internalError` and the
+subrequest count per invocation.
 
 ## 3. Dashboard (served by the Worker)
 

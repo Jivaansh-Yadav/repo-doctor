@@ -2,8 +2,8 @@
 
 The Action takes one file and five minutes. The App takes a Worker, a webhook and about twenty
 minutes but adds commands, a dashboard and fork support. The CLI takes one command and a checkout:
-`repo-doctor init` writes the workflow, the config, the `AGENTS.md` block and the pre-commit hook into
-the repository you are already in. It is not on npm yet ([CLI](CLI.md#install)).
+`npx repo-doctor-cli init` writes the workflow, the config, the `AGENTS.md` block and the pre-commit
+hook into the repository you are already in ([CLI](CLI.md#install)).
 
 ## The Action — five minutes
 

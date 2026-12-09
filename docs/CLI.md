@@ -61,11 +61,26 @@ repo-doctor scan --remote acme/api     # or name it
 repo-doctor scan --remote acme/api --format json
 ```
 
-It needs `repo-doctor login`. The command posts to `POST /api/repos/:owner/:repo/scan`, then reads
-`/api/cli/repos` until the stored score appears and prints that — a queued job is not an answer. The
-Worker scans the default branch: 1,500 files listed, 600 read, 512 kB per file, and a note in the
-report for anything it skipped. A scan of the same commit within two minutes is not repeated; the
-stored score is returned instead.
+It needs `repo-doctor login`. The command posts to `POST /api/repos/:owner/:repo/scan`, remembers the
+`scannedAt` it saw first, then reads `/api/me/repos/:owner/:repo/latest` until **that** timestamp moves
+— a queued job is not an answer, and neither is the score the repository already had. It prints the
+new score, prints the reason when the scan failed (exit `3`), and prints the caveat when only part of
+the tree could be read:
+
+```
+88  acme/api · 4 open
+  No blocking findings.
+  Partial scan: Only 12 of the 79 files this pass would look at can be read: this deployment is
+  limited by the Worker's subrequest budget, so rules that need a file's contents saw the rest of
+  the tree as unread.
+```
+
+The Worker scans the default branch within its subrequest budget — 1,500 files listed, 512 kB per
+file, and a note in the report for anything it skipped; on the free plan that budget is 32 requests,
+so a large repository comes back as a partial scan rather than as a stalled queue (see
+[Deployment](Deployment.md#the-plan-the-subrequest-limit-and-what-a-scan-does-about-it)). A scan of
+the same commit within two minutes is not repeated; the stored score is returned instead, and the
+command says so before printing it.
 
 This is the command to reach for right after installing the App on a repository that has not been
 pushed to since, because no webhook will arrive to trigger anything by itself.

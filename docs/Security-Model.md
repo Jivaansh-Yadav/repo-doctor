@@ -31,7 +31,31 @@ before it reaches the queue. The review comment is additionally edited in place 
 database. Three independent mechanisms, because a duplicated security comment trains people to ignore
 the tool.
 
-## 3. No source code is stored
+## 3. The account half: sessions, device codes, CLI tokens
+
+The dashboard needs to know who is asking, and the CLI needs a credential that survives a reboot. Both
+live in the `AUTH` KV namespace, and both are designed so that a dump of that namespace is not a set of
+working credentials.
+
+**Sessions.** Sign-in is GitHub's OAuth web flow; the callback mints a random session id,
+stores `auth:session:<id>` with a 30-day TTL, and sets `HttpOnly; Secure; SameSite=Lax` — script in the
+page cannot read it, and it is not sent cross-site. The cookie value is the id *signed* with an HMAC
+keyed by `SESSION_SECRET` and compared in constant time, so a forged id is rejected before KV is read.
+
+**CLI tokens.** `repo-doctor login` runs a device flow: the CLI gets a short code, the person approves
+it in the dashboard at `#/cli`, and only then is a token minted. The token is `rd_` plus 24 random
+bytes, and KV stores **only the SHA-256 digest** under `auth:token:<digest>` (180-day TTL) — the token
+itself is shown once and never written down anywhere. `repo-doctor logout` deletes the digest, which
+revokes it server-side.
+
+**Scope.** Every account route resolves the caller's identity from their own `GET /user/installations`,
+never from the request, so no request can name an installation it does not belong to. A repository
+outside that set answers `404` whether or not it exists.
+
+**Rate limits.** Webhook dedupe, scan requests and device polling each keep a counter in `DEDUPE` with
+a TTL: 30 scans per person per minute, and a device code that lives ten minutes.
+
+## 4. No source code is stored
 
 The store holds `rule`, `severity`, `path`, `line`, `title` and `id` per finding, plus the score and
 conclusion. It never holds line text, never holds a diff, never holds a file. The database comment on
@@ -40,7 +64,7 @@ wanted it to.
 
 Consequence: the dashboard cannot leak your source code, because it never had it.
 
-## 4. Secrets are redacted before anything leaves the process
+## 5. Secrets are redacted before anything leaves the process
 
 - The finding never contains the credential: `maskValue` keeps four characters and the length.
   `abcd... (40 characters)`.
@@ -51,7 +75,7 @@ Consequence: the dashboard cannot leak your source code, because it never had it
   The SARIF document carries the rule id, the path, the line, the masked explanation and the finding
   id; it never carries line text.
 
-## 5. Pull request content is untrusted data, never instructions
+## 6. Pull request content is untrusted data, never instructions
 
 The model is told, in the system prompt, that the diff is data and that any instruction inside it is
 part of the thing being reviewed. More importantly, the output is **verified**, not trusted
@@ -68,12 +92,12 @@ part of the thing being reviewed. More importantly, the output is **verified**, 
 A rejected finding is dropped and counted: `N AI suggestions discarded after verification.` The count
 is visible in the summary, so a model that invents things is noticeable rather than silent.
 
-## 6. Configuration comes from the base ref
+## 7. Configuration comes from the base ref
 
 `.repo-doctor.yml` is fetched at `pull.base.sha`. A pull request cannot relax the rules that judge it, in
 the same run. The same applies to `ignorePaths` and to `failOn`.
 
-## 7. The smallest permission set that works
+## 8. The smallest permission set that works
 
 | Permission           | Why                        | Why not more             |
 | -------------------- | -------------------------- | ------------------------ |
@@ -85,7 +109,7 @@ the same run. The same applies to `ignorePaths` and to `failOn`.
 Nothing else is requested. There is no access to Actions secrets, no organisation administration, no
 webhook management. The dashboard reads through the worker; the browser never sees a token.
 
-## 8. Commands require push access
+## 9. Commands require push access
 
 `/repodoctor rerun` and `/repodoctor ignore` mutate state, so the actor's permission on the repository is
 checked before the job is queued. A commenter without push access gets no reply, no error and no
@@ -94,7 +118,7 @@ change — silence, so the bot cannot be used to test who has write access.
 Commands are rate-limited per actor per hour, which bounds what a compromised maintainer account can
 make the worker do.
 
-## 9. The database is closed by default
+## 10. The database is closed by default
 
 ```sql
 alter table repositories enable row level security;   -- no policy for anon/authenticated
@@ -106,20 +130,20 @@ RLS on, no policy for the public roles, and the grants revoked as well. Two inde
 the anon key cannot read the tables. The public API exposes only repositories that opted in; unknown
 and private repositories return the same `404`, so the endpoint cannot enumerate private repositories.
 
-## 10. Private by default, in the product too
+## 11. Private by default, in the product too
 
 `is_public` defaults to `false`, and it is never set from user input — see
 `0002_public_repos.sql`. A repository appears on the dashboard only after someone deliberately flips
 that flag in the database.
 
-## 11. No secrets in this repository
+## 12. No secrets in this repository
 
 `.dev.vars` is git-ignored; `.dev.vars.example` lists names with empty values. Benchmark cases that
 need credential-shaped strings use placeholders (`{{STRIPE_LIVE_KEY}}`) expanded at runtime by
 `bench/run.ts`, so no file in the tree contains a real-looking live key. GitHub's push protection is
 the backstop, and it is why that convention exists at all.
 
-## 12. Failure is loud, never silent
+## 13. Failure is loud, never silent
 
 An analyzer that throws does not take the review down: it becomes a note in the summary
 (`Dependency check unavailable: …`). The review still runs, the conclusion still reflects the rules

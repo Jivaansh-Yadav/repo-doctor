@@ -98,9 +98,9 @@ catalogue by family, severity or pass.
 
 ## What it reads
 
-The repository's own configuration: `.repo-doctor.json` (or the older `.prdoctor.json`), the
-baseline, and `.gitignore`-style ignore paths. A project that sets `preset: strict` or an
-`agents.profile` gets that behaviour over MCP too — there is no second configuration for agents.
+The repository's own configuration: `.repo-doctor.yml` (or the older `.prdoctor.yml`), the baseline,
+and `.gitignore`-style ignore paths. A project that sets `preset: strict` or an `agents.profile` gets
+that behaviour over MCP too — there is no second configuration for agents.
 
 Only added lines are reviewed, exactly as in a pull request. A pre-existing secret is not reported
 by `check_change`; `scan_repo` is the tool that sees it.

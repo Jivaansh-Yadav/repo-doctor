@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+A scan now fits inside the Worker's free-plan subrequest limit instead of dying at it, and a scan that
+could not read the whole tree says so — in the dashboard, on the stored report, and in the CLI.
+
+### Bug Fixes
+
+* the queue consumer stalled on large repositories because a scan spent its entire 50-subrequest
+  allowance on dependency lookups before reading a file: every dependency looked new, so OSV and
+  registry were asked once per package. One allowance per invocation is now split before work starts
+  (`apps/worker/src/budget.ts`), metered on both clients, and configurable with
+  `SCAN_SUBREQUEST_BUDGET` (32 on the deployed free plan; up to 950 on a paid one)
+* `repo-doctor scan --remote` returned as soon as the repository had *any* score, so on a repository
+  that had been scanned before it reported the old number and exited 0. It now waits for a newer
+  `scannedAt`, reports a failed scan with exit code 3, and prints `Partial scan: …` when only part of
+  the tree could be read
+* a scan that covered part of the tree stored a score with no mention of it. The dashboard's report
+  route now shows what the last scan could not finish, including on a later visit, and the CLI prints
+  the same caveat
+
+### Documentation
+
+* `docs/For-Agents.md`: what an agent should call for "is this change safe" versus "how healthy is
+  this repository", the exit codes, the JSON shape, the MCP tools and the Action inputs
+* the deployment guide explains the plan limit, the budget split and how to tell a stalled scan from a
+  slow one; the security model documents sessions, device codes and CLI tokens
+
 ## [0.5.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 The service and the terminal became one product: one account across the dashboard, the GitHub App and

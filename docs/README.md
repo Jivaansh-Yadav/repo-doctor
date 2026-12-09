@@ -36,6 +36,8 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 
 - **[Quick Start](Quick-Start.md)** — the Action in five minutes, the App in twenty.
 - **[Rules](Rules.md)** — every rule id, what makes it fire, how to fix it, and when it is wrong.
+- **[For agents](For-Agents.md)** — the pre-commit gate, the MCP tools, and what every number in
+  the dashboard means. Start here if a model, not a person, is doing the reading.
 - **[Comparison](Comparison.md)** — what an agent gets back, how it differs from the reviewers and
   scanners already in the loop, and where it is weaker.
 - **[Configuration](Configuration.md)** — the `.repo-doctor.yml` reference.

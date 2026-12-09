@@ -5,7 +5,8 @@
 [![npm](https://img.shields.io/npm/v/repo-doctor-cli.svg)](https://www.npmjs.com/package/repo-doctor-cli)
 
 Security review for the lines a change adds. It reads a pull request **and** every push, and reports
-leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code, as a check run, a review
+leaked secrets, unsafe Supabase/SQL, vulnerable dependencies, workflows and Dockerfiles that hand a
+token away, tests weakened to go green, and risky code — as a check run, a review
 with inline comments (pull requests) or a commit comment and issue (critical findings on the default
 branch), and a dashboard.
 
@@ -18,7 +19,7 @@ have been redacted.
 **Documentation:** [Quick Start](docs/Quick-Start.md) · [Rules](docs/Rules.md) ·
 [Configuration](docs/Configuration.md) · [GitHub Action](docs/GitHub-Action.md) ·
 [GitHub App](docs/GitHub-App.md) · [Next.js + Supabase](docs/Supabase.md) ·
-[Auto-fix PRs](docs/Auto-Fix.md) · [MCP server](docs/MCP.md) ·
+[Auto-fix PRs](docs/Auto-Fix.md) · [MCP server](docs/MCP.md) · [For agents](docs/For-Agents.md) ·
 [Comparison](docs/Comparison.md) · [Architecture](docs/Architecture.md) ·
 [Deployment](docs/Deployment.md) · [Security Model](docs/Security-Model.md) ·
 [Benchmark](docs/Benchmark.md) · [Development](docs/Development.md) ·
@@ -63,12 +64,13 @@ updated   core.hooksPath  (.githooks)
 badge     ![repo-doctor](https://img.shields.io/endpoint?url=…/repo-doctor-badge.json)
 ```
 
-The CLI is not on npm yet ([CLI](docs/CLI.md#install)), so today it runs from a checkout:
+The CLI is one package on npm, and `init` is the only command you need to run once:
 
 ```bash
-pnpm install && pnpm build
-node packages/cli/bin/repo-doctor.mjs init
+npx repo-doctor-cli init      # or: npm i -D repo-doctor-cli, then repo-doctor init
 ```
+
+[CLI](docs/CLI.md#install) covers working on the CLI from a checkout instead.
 
 The badge at the top of this file is that line, filled in by this repository's own weekly scan. It
 appears after the first scheduled run, which is the only pass that needs `contents: write`.
@@ -138,10 +140,12 @@ jobs:
 | `llm-base-url` | `https://api.openai.com/v1` | Point it at your own gateway if you have one.                                                                                                                                   |
 | `osv`          | `true`                      | Query OSV for dependency advisories.                                                                                                                                            |
 | `sarif-file`   | `repo-doctor.sarif`         | Write SARIF 2.1.0 for code scanning; empty disables it.                                                                                                                         |
+| `verify`       | `false`                     | Also run the repository's own install, lint, typecheck, test and build. It executes the checkout's code, so leave it off for pull requests.                                     |
+| `fix-pr`       | `false`                     | Open a pull request with the fixes a full scan can prove, and never merge it. Needs `contents: write`.                                                                          |
 
 Outputs: `score` (0–100), `conclusion` (`success` / `neutral` / `failure`), `findings` (count),
 `pass` (which pass ran) and `sarif` (the file's path); a scheduled run adds `health-issue` and
-`badge`. Feed the SARIF to `github/codeql-action/upload-sarif` to see the same
+`badge`, and a `fix-pr` run adds `fix-pr` (the pull request URL). Feed the SARIF to `github/codeql-action/upload-sarif` to see the same
 findings in the Security tab; [GitHub Action](docs/GitHub-Action.md#code-scanning-optional) has the
 workflow.
 
@@ -253,6 +257,26 @@ branch. With `badge: false` and `openIssue: false` the App runs on **Contents: r
 | `TST-003` | `tests/assertions-removed`       | medium       | A test file that loses more assertions than it gains                                   |
 | `TST-004` | `tests/coverage-lowered`         | high         | A coverage threshold or `--cov-fail-under` lowered                                     |
 | `TST-005` | `tests/config-relaxed`           | medium       | `strict: false`, a lint rule moved to `off`, or a batch of suppressions                |
+| `CIC-001` | `ci/unpinned-action`             | high         | An action or image run through a ref that can move                                     |
+| `CIC-002` | `ci/missing-permissions`         | medium       | A workflow or job that never declares `permissions:`                                   |
+| `CIC-003` | `ci/write-all-permissions`       | high         | `permissions: write-all`                                                               |
+| `CIC-004` | `ci/pull-request-target-head`    | critical     | `pull_request_target` or `workflow_run` that checks out the pull request head          |
+| `CIC-005` | `ci/script-injection`            | critical     | A `run:` step that interpolates a value a contributor controls                         |
+| `CIC-006` | `ci/secrets-inherit`             | medium       | A reusable workflow call that passes `secrets: inherit`                                |
+| `CIC-007` | `ci/self-hosted-runner`          | low          | A job on a `self-hosted` runner                                                       |
+| `CIC-008` | `ci/missing-timeout`             | low          | A job without `timeout-minutes`, so it inherits the six-hour default                  |
+| `CIC-009` | `ci/persisted-credentials`       | medium       | A checkout that keeps the token in `.git/config`                                      |
+| `CIC-010` | `ci/artifact-leak`               | high         | An artifact upload of the whole checkout or a secret-shaped file                       |
+| `CIC-011` | `ci/curl-pipe-shell`             | medium       | A step that pipes `curl` or `wget` into a shell                                        |
+| `CIC-012` | `ci/runner-from-input`           | high         | A `runs-on:` expression that reads something a contributor writes                      |
+| `DOC-001` | `containers/secret-in-image`     | high         | An `ENV` or `ARG` with a secret-shaped name and a literal value                        |
+| `DOC-002` | `containers/root-user`           | medium       | A final stage that never switches away from root                                       |
+| `DOC-003` | `containers/mutable-base-image`  | low          | A `FROM` with no tag, or a moving tag like `latest`                                    |
+| `DOC-004` | `containers/missing-dockerignore` | medium      | `COPY . .` in a repository with no `.dockerignore`                                     |
+| `DOC-005` | `containers/curl-pipe-shell`     | medium       | A `RUN` that pipes a download into a shell                                             |
+| `DOC-006` | `containers/remote-add`          | medium       | `ADD` with a URL or a git source                                                       |
+| `DOC-007` | `containers/compose-privilege`   | high         | A compose service with `privileged`, host namespaces or the Docker socket              |
+| `DOC-008` | `containers/compose-secret`      | high         | A compose `environment` entry with a secret-shaped name and a literal value            |
 | `VER-001` | `verify/install`                 | critical     | `install --frozen-lockfile` fails                                                      |
 | `VER-002` | `verify/lint`                    | high         | The repository's own lint command fails                                                |
 | `VER-003` | `verify/typecheck`               | high         | The repository's own type check fails                                                  |
@@ -277,7 +301,7 @@ the fix is mechanical — the exact line to write instead. That is the whole des
 | **Agent reviewers** (CodeRabbit, Greptile, Copilot code review) | A model reads the whole diff and writes prose                                   | Rules decide first and alone can fail the check; the model is optional, sees redacted text only, and its lines are verified against the diff. A mechanical fix arrives as a `suggestion` block, not a paragraph |
 | **Lint, typecheck, tests**                                      | Everything a compiler can decide, before the push                               | Runs after those are green, and asks the one question they cannot: is this line safe to merge                                                                                                                   |
 | **Dependabot**                                                  | Watches the dependency graph, opens upgrade pull requests, alerts on advisories | `deps/osv` checks the versions _this_ pull request adds (up to 50 packages) and fails the check. It opens no fix pull request and keeps no graph                                                                |
-| **CodeQL / code scanning**                                      | Dataflow and taint tracking over whole languages                                | Seventeen line-level rules, no dataflow — shallower, but it speaks in the diff, where the edit happens, and it hands the same Security tab a SARIF file when you want it to                                     |
+| **CodeQL / code scanning**                                      | Dataflow and taint tracking over whole languages                                | Forty-one line-level rules and no dataflow — shallower, but it speaks in the diff, where the edit happens, and it hands the same Security tab a SARIF file when you want it to                                     |
 | **Secret scanning / push protection**                           | Full history, known token formats, blocks a push before it lands                | Added lines only, and it catches what format matching misses: a `service_role` JWT, a Supabase key in client code, a database URL where only the password matters                                               |
 | **Snyk / Semgrep / SonarQube**                                  | Platforms: rule packs, SBOM, licence, IaC, dashboards, seats                    | One workflow file or webhook, no server, no stored code, a rule set you can read in one sitting                                                                                                                 |
 
@@ -407,18 +431,22 @@ staged diff.
 10 of 10 honest patches are quiet.
 ```
 
-The two that only warn under the default gate are the `agentSensitive` test-integrity rules. On a
-branch that names its author, with `agents.profile: strict`, all ten block — which is why that is the
-setup [docs/MCP.md](docs/MCP.md) and the README describe for agents. [Results](bench/gauntlet/RESULTS.md)
+The two that only warn under the default gate are the `agentSensitive` test-integrity rules. Run the
+same ten on a branch that names its author — a `claude/…` branch and a `Co-authored-by: Claude`
+trailer, which is what an agent loop actually looks like — and `agents.detect` marks the change as
+agent-authored, the agent-sensitive rules gain a level, and all ten block. That is the setup
+[docs/MCP.md](docs/MCP.md) and the README describe for agents. [Results](bench/gauntlet/RESULTS.md)
 · [How a task is written](bench/gauntlet/README.md).
 
 ## Is it quiet on code nobody wrote for it
 
 A benchmark cannot answer that: its cases were written by the people who wrote the rules. `pnpm quiet`
-clones five real repositories at a pinned commit, scans every tracked file, and prints every finding
-with a verdict a person wrote after reading it — 1105 files, 88 findings, none of them wrong, and the
-two that would stop a pull request are a `security definer` function with no `set search_path` in
-Vercel's own Supabase starter.
+clones five real repositories at the commit in the table, scans every tracked file, and prints every
+finding with a verdict a person wrote after reading it — 1105 files, 88 findings, none of them wrong.
+Eleven sit at `high` or above, which is where a `--fail-on high` gate would stop: nine are in
+supabase-js's own end-to-end test project (a deliberately open `todos` policy and edge functions
+deployed without JWT verification), and two are a real `security definer` function with no `set
+search_path` in Vercel's own Supabase starter.
 
 The first run reported 157. Reading them changed nine rules — a test fixture's schema, a catalogue's
 read-only policy, the local stack's service-role key, a compose file's default password, an `env(…)`
@@ -457,7 +485,7 @@ reference, a coverage upload — and the probe was re-run. [The full account](do
    needed for a review (`badge`, `openIssue`) can be switched off, and the App then runs on
    Contents read.
 8. Slash commands require write access on the repository.
-9. Both tables have RLS enabled with no policy for `anon` or `authenticated`; the dashboard reads
+9. All three tables have RLS enabled with no policy for `anon` or `authenticated`; the dashboard reads
    through the worker with the service key.
 10. No secret is committed. `.dev.vars` is git-ignored and `.dev.vars.example` lists the names only.
 
@@ -484,8 +512,10 @@ bench/             the benchmark cases and the runner
 supabase/          migrations
 ```
 
-The dashboard ships with a bundled demo dataset: with no `SUPABASE_URL` it renders an example
-repository instead of an empty page, and the query string is what selects which repository to show.
+The dashboard ships with a bundled demo dataset. It is shown only when the API cannot be reached — a
+static copy of the page with no Worker behind it — and the banner says so; an estate with no
+repository in it yet gets an empty state with the two actions that fill it, Connect GitHub and Add by
+name.
 
 Every pass in a report links back to what it read: a pull request to its `#number`, a scan or commit
 pass to the commit, and every finding to the exact line that carries it.

@@ -10,6 +10,7 @@
 - [GitHub Action](GitHub-Action.md)
 - [CLI](CLI.md)
 - [MCP server](MCP.md)
+- [For agents](For-Agents.md)
 - [Next.js + Supabase](Supabase.md)
 - [Auto-fix pull requests](Auto-Fix.md)
 - [GitHub App](GitHub-App.md)

@@ -27,7 +27,7 @@ can, and they are the ones that invent findings.
 | sindresorhus/slugify | `99b35c2` | 13 | 2 | 2 | 0 | 0 | 0 |
 | expressjs/express | `43fca52` | 216 | 8 | 8 | 0 | 0 | 0 |
 | vercel/nextjs-subscription-payments | `bdd0813` | 90 | 2 | 2 | 0 | 0 | 2 |
-| supabase/supabase-js | `4804bc0` | 598 | 76 | 64 | 12 | 0 | 9 |
+| supabase/supabase-js | `a50f600` | 598 | 76 | 64 | 12 | 0 | 9 |
 | shadcn-ui/taxonomy | `298a885` | 188 | 0 | 0 | 0 | 0 | 0 |
 | **all** | | | **88** | **76** | **12** | **0** | **11** |
 

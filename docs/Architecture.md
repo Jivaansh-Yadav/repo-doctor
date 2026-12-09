@@ -134,8 +134,21 @@ command without argument, non-PR comment — is a unit test with no Worker runti
 
 Queue consumption is one job per message, batch 3, 3 retries, then the DLQ. The consumer builds its
 dependencies (installation Octokit, OSV client, optional LLM client, store) per message so a failure
-cannot poison the next. One queue carries two job shapes, told apart by `kind`: `review` (a pull
-request, or a command on one) and `push` (a commit pass).
+cannot poison the next. One queue carries three job shapes, told apart by `kind`: `review` (a pull
+request, or a command on one), `push` (a commit pass) and `scan` (a whole-repository `manual` pass
+asked for from the dashboard or the CLI).
+
+Delivery is logged per batch (`queue batch`, with the size and the job kinds) because on a hosted
+Worker "the scan is slow" and "the consumer never ran" look identical from the outside. A failed
+`scan` is written to `scanstatus:<repoId>` in `DEDUPE` — `failed` with the reason, or `partial` when
+the pass stopped early — and acked after its second failure rather than skipped or retried to
+exhaustion: a scan that cannot finish must not be able to pause the consumer for every later job.
+
+External work is budgeted, not just attempted. File reads, OSV queries and registry lookups draw on
+one subrequest allowance per invocation (`SCAN_SUBREQUEST_BUDGET`, default 32 on the Workers free
+plan, 600 on the paid one) divided before the pass starts by `src/budget.ts`. Running out of reads
+truncates the view and notes it; running out of lookups throws, and the rule that asked records
+"dependency check unavailable". Both are visible in the report, and neither fails the pass.
 
 ## Storage
 

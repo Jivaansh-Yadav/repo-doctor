@@ -176,11 +176,14 @@ POST /api/repos/:owner/:repo/scan   → 202 { queued: true, branch: "main" }
   pass `repo-doctor scan` runs on a laptop, and the one `GET /api/me` reports as `latestScan`.
 - A scan of the same commit within two minutes is answered from the store instead of queued again, so
   a double click costs one scan.
-- The report says what it did not read. Limits per scan: 1,500 files listed, 600 read (a Worker
-  invocation gets 1,000 subrequests and each unread file is one), 512 kB per file, binaries and
-  `node_modules`, `vendor`, `dist`, `build`, `coverage`, `.next` and `.turbo` skipped. A truncated
-  tree, an oversized file or a capped file count each adds a note to the report rather than shrinking
-  the score silently.
+- The report says what it did not read. Limits per scan: 1,500 files listed, `SCAN_SUBREQUEST_BUDGET`
+  subrequests in total (32 on the free plan, 600 on Workers Paid — file reads, OSV and registry
+  lookups share it, see [Deployment](Deployment.md#the-plan-the-subrequest-limit-and-what-a-scan-does-about-it)),
+  512 kB per file, binaries and `node_modules`, `vendor`, `dist`, `build`, `coverage`, `.next` and
+  `.turbo` skipped. A truncated tree, an oversized file or a capped file count each adds a note to the
+  report rather than shrinking the score silently, and a partial scan is recorded as `scanStatus:
+  { state: "partial", message }` on `/api/me/repos/:owner/:repo/latest` so the dashboard and the CLI
+  can say why the number is what it is.
 
 The dashboard exposes it as "scan now" on every repository row that has no score, in the register, on
 the connect page, and in the empty report of a repository that has been installed but never read. It
@@ -255,6 +258,7 @@ the account is created, and it is the only place a person can approve a machine.
 | `POST /api/cli/approve`   | a browser only    | binds a device code to the signed-in account                        |
 | `POST /api/cli/device/poll` | the CLI         | `pending`, `approved` with a token, or `expired`                    |
 | `GET /api/cli/whoami`     | the CLI           | the login behind a bearer token                                     |
+| `POST /api/cli/logout`    | the CLI           | revokes that token in KV; `repo-doctor logout` calls it              |
 | `GET /api/cli/repos`      | the CLI           | the same merged view `/api/me` returns                              |
 
 Nothing stores a GitHub credential. An OAuth code, or a pasted token, is used once to read the login

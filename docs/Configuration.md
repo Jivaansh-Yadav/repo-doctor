@@ -174,8 +174,8 @@ change is reported as a mass suppression.
 ## `verify`
 
 The `VER` pack runs the repository's own commands. Nothing here runs unless the caller asked for it:
-the Action with `verify: true`, the CLI with `check --verify`, or MCP with the same flag. The Worker
-has no checkout, and the commit pass never executes a pull request's code.
+the Action with `verify: true`, or the CLI with `check --verify`. The Worker has no checkout, and the
+MCP server does not run commands at all.
 
 ```yaml
 verify:

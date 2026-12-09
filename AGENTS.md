@@ -14,6 +14,12 @@ History: M0-M15 (see `BUILD_GUIDE.md`) delivered the PR-only version (secrets, S
 
 ---
 
+**Agent-facing documentation:** `docs/For-Agents.md` is the page for a coding agent *using* repo-doctor
+(the pre-commit gate, the MCP tools, what each dashboard stat means). This file is for an agent
+*working on* repo-doctor. Keep them apart.
+
+---
+
 ## 2. Fixed technical decisions (change only via `DECISIONS.md`)
 
 | Area | Decision |
