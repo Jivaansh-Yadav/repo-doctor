@@ -44,7 +44,14 @@ import { readAppSetup, type Env } from "./env.js";
 import type { ScanJob } from "./jobs.js";
 import { cachedRepositories, type InstallationRepo } from "./listing.js";
 import { errorMessage, log } from "./log.js";
-import { createStore, repositoryRecord, type RepositoryRecord, type Store, type StoredReview } from "./store.js";
+import {
+  createStore,
+  repositoryRecord,
+  type RepositoryRecord,
+  type Store,
+  type StoredReview,
+} from "./store.js";
+import { readScanStatus } from "./scan-status.js";
 import { isSafeName, reportFor, REPORT_LIMIT, summarizeRepository } from "./api.js";
 
 const STATE_TTL_SECONDS = 600;
@@ -60,6 +67,18 @@ export interface RepositoryView extends InstallationRepo {
   conclusion: "success" | "failure" | "neutral" | null;
   pass: string | null;
   scannedAt: string | null;
+}
+
+/**
+ * `/latest` answers one question: what is the newest number for this repository, and if there is
+ * none, why. A queued scan that fails is invisible otherwise — the poll would never stop.
+ */
+export interface RepositoryLatestView extends RepositoryView {
+  /**
+   * Why the last scan produced nothing (`failed`), or why its score covers only part of the tree
+   * (`partial`). Null when the last scan was clean — the dashboard shows it, the CLI prints it.
+   */
+  scanStatus: { state: "failed" | "partial"; message: string; at: string } | null;
 }
 
 export interface InstallationView {
@@ -101,15 +120,25 @@ type Caller =
   | { kind: "token"; token: CliToken; bearer: string };
 
 const tokenBody = z.object({ token: z.string().min(8).max(4096) }).strict();
-const approveBody = z.object({ userCode: z.string().min(1).max(32), label: z.string().max(64).optional() }).strict();
+const approveBody = z
+  .object({ userCode: z.string().min(1).max(32), label: z.string().max(64).optional() })
+  .strict();
 const pollBody = z.object({ deviceCode: z.string().min(8).max(256) }).strict();
 
 /** Octokit's installation listing, flattened to the four fields the product actually uses. */
-async function defaultListInstallationRepositories(env: Env, installationId: number): Promise<InstallationRepo[]> {
+async function defaultListInstallationRepositories(
+  env: Env,
+  installationId: number,
+): Promise<InstallationRepo[]> {
   const octokit = await getInstallationOctokit(readAppSetup(env), installationId);
   const response = await octokit.request("GET /installation/repositories", { per_page: 100 });
   const body = response.data as {
-    repositories?: Array<{ owner?: { login?: string }; name?: string; full_name?: string; private?: boolean }>;
+    repositories?: Array<{
+      owner?: { login?: string };
+      name?: string;
+      full_name?: string;
+      private?: boolean;
+    }>;
   };
   return (body.repositories ?? [])
     .filter((repository) => typeof repository.full_name === "string")
@@ -135,7 +164,11 @@ async function defaultLookupRepository(
   const response = await octokit.request("GET /repos/{owner}/{repo}", { owner, repo });
   const body = response.data as { id?: number; private?: boolean; default_branch?: string };
   if (typeof body.id !== "number") throw new Error("repository id missing");
-  return { id: body.id, private: body.private === true, defaultBranch: body.default_branch ?? "main" };
+  return {
+    id: body.id,
+    private: body.private === true,
+    defaultBranch: body.default_branch ?? "main",
+  };
 }
 
 async function defaultEnqueue(env: Env, job: ScanJob): Promise<void> {
@@ -173,7 +206,8 @@ function identityFrom(subject: Session | CliToken): GithubIdentity {
     login: subject.login,
     githubId: "githubId" in subject ? subject.githubId : 0,
     name: "name" in subject ? subject.name : null,
-    avatarUrl: "avatarUrl" in subject ? subject.avatarUrl : `https://github.com/${subject.login}.png`,
+    avatarUrl:
+      "avatarUrl" in subject ? subject.avatarUrl : `https://github.com/${subject.login}.png`,
     installations: subject.installations,
   };
 }
@@ -200,7 +234,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
   const authOf = (c: Context<{ Bindings: Env }>): KVNamespace | null => c.env.AUTH ?? null;
 
   /** The identity a request carries: a session cookie or a bearer token, never both. */
-  async function callerOf(c: Context<{ Bindings: Env }>, auth: KVNamespace): Promise<Caller | null> {
+  async function callerOf(
+    c: Context<{ Bindings: Env }>,
+    auth: KVNamespace,
+  ): Promise<Caller | null> {
     const bearer = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     if (bearer !== "") {
       const token = await readCliToken(auth, bearer);
@@ -255,7 +292,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
           repositories = await repositoriesOf(c, installation.id, options);
         } catch (error) {
           // A revoked or suspended installation must not blank the whole dashboard.
-          log("warn", "installation listing failed", { installation: installation.id, error: errorMessage(error) });
+          log("warn", "installation listing failed", {
+            installation: installation.id,
+            error: errorMessage(error),
+          });
         }
 
         const rows = await Promise.all(
@@ -264,9 +304,16 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
             // The listing is the authority on visibility. A record written by an older pass said
             // "neither public nor private", which kept public repositories out of the directory; a
             // signed-in visit repairs it without waiting for the next push.
-            if (record !== null && (record.isPrivate !== listed.isPrivate || record.isPublic === listed.isPrivate)) {
+            if (
+              record !== null &&
+              (record.isPrivate !== listed.isPrivate || record.isPublic === listed.isPrivate)
+            ) {
               await store
-                .upsertRepository({ ...record, isPrivate: listed.isPrivate, isPublic: !listed.isPrivate })
+                .upsertRepository({
+                  ...record,
+                  isPrivate: listed.isPrivate,
+                  isPublic: !listed.isPrivate,
+                })
                 .catch(() => undefined);
             }
             const review =
@@ -331,7 +378,12 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     await auth.delete(`auth:state:${state}`);
 
     try {
-      const userToken = await exchangeCode(c.env, code, `${originOf(c)}/api/auth/callback`, deps.fetch ?? fetch);
+      const userToken = await exchangeCode(
+        c.env,
+        code,
+        `${originOf(c)}/api/auth/callback`,
+        deps.fetch ?? fetch,
+      );
       const identity = await fetchIdentity(userToken, deps.fetch ?? fetch);
       const sessionId = await createSession(auth, identity, now());
       const signed = await signSessionId(c.env.SESSION_SECRET ?? "", sessionId);
@@ -372,9 +424,13 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         installations: identity.installations,
       });
     } catch (error) {
-      const status = error instanceof Error && "status" in error ? (error as { status: number }).status : 502;
+      const status =
+        error instanceof Error && "status" in error ? (error as { status: number }).status : 502;
       log("warn", "token sign-in failed", { status, error: errorMessage(error) });
-      return c.json({ error: status === 401 ? "GitHub rejected the token" : "could not reach GitHub" }, status as 401 | 502);
+      return c.json(
+        { error: status === 401 ? "GitHub rejected the token" : "could not reach GitHub" },
+        status as 401 | 502,
+      );
     }
   });
 
@@ -467,7 +523,12 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     const existing = await store.findRepository(scope.listed.fullName).catch(() => null);
     if (existing !== null) return existing;
 
-    const meta = await lookupRepo(c.env, scope.installationId, scope.listed.owner, scope.listed.name);
+    const meta = await lookupRepo(
+      c.env,
+      scope.installationId,
+      scope.listed.owner,
+      scope.listed.name,
+    );
     const record = repositoryRecord(
       {
         id: meta.id,
@@ -503,7 +564,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     try {
       record = await recordOf(c, scope);
     } catch (error) {
-      log("warn", "account report lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      log("warn", "account report lookup failed", {
+        repo: `${owner}/${repo}`,
+        error: errorMessage(error),
+      });
       return c.json({ error: `could not read ${owner}/${repo}` }, 502);
     }
 
@@ -528,7 +592,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     try {
       record = await recordOf(c, scope);
     } catch (error) {
-      log("warn", "account summary lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      log("warn", "account summary lookup failed", {
+        repo: `${owner}/${repo}`,
+        error: errorMessage(error),
+      });
       return c.json({ error: `could not read ${owner}/${repo}` }, 502);
     }
 
@@ -561,8 +628,15 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         : ((await store.getLatestScan(record.id).catch(() => null)) ??
           (await store.getLatestReview(record.id).catch(() => null)));
 
+    const status = record === null ? null : await readScanStatus(c.env, record.id);
+    const body: RepositoryLatestView = {
+      ...viewOf(scope.listed, review),
+      scanStatus:
+        status === null ? null : { state: status.state, message: status.message, at: status.at },
+    };
+
     c.header("cache-control", "private, no-store");
-    return c.json(viewOf(scope.listed, review));
+    return c.json(body);
   });
 
   /**
@@ -600,7 +674,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     try {
       meta = await lookupRepo(c.env, installationId, owner, repo);
     } catch (error) {
-      log("warn", "scan target lookup failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      log("warn", "scan target lookup failed", {
+        repo: `${owner}/${repo}`,
+        error: errorMessage(error),
+      });
       return c.json({ error: `could not read ${owner}/${repo}` }, 502);
     }
 
@@ -634,7 +711,11 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       return c.json({ error: "could not queue the scan" }, 503);
     }
 
-    log("info", "scan queued", { repo: `${owner}/${repo}`, by: identity.login, installation: installationId });
+    log("info", "scan queued", {
+      repo: `${owner}/${repo}`,
+      by: identity.login,
+      installation: installationId,
+    });
     return c.json({ queued: true, branch: meta.defaultBranch }, 202);
   });
 
@@ -693,7 +774,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       login: identity.login,
       avatarUrl: identity.avatarUrl,
       installations: identity.installations,
-      token: caller.kind === "token" ? { label: caller.token.label, createdAt: caller.token.createdAt } : null,
+      token:
+        caller.kind === "token"
+          ? { label: caller.token.label, createdAt: caller.token.createdAt }
+          : null,
     });
   });
 

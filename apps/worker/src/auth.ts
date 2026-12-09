@@ -384,39 +384,6 @@ export async function pollDevice(auth: KVNamespace, deviceCode: string): Promise
   return { status: "approved", token: record.token, login: issued?.login ?? "" };
 }
 
-// ── installations (webhook-maintained cache) ──────────────────────────────────────────────────
-
-export interface InstallationRecord {
-  id: number;
-  account: string;
-  type: string;
-  repositories: Array<{ fullName: string; isPrivate: boolean }>;
-  updatedAt: number;
-}
-
-function installationKey(id: number): string {
-  return `install:${id}`;
-}
-
-export async function saveInstallation(auth: KVNamespace, record: InstallationRecord): Promise<void> {
-  await auth.put(installationKey(record.id), JSON.stringify(record));
-}
-
-export async function readInstallation(auth: KVNamespace, id: number): Promise<InstallationRecord | null> {
-  const raw = await auth.get(installationKey(id));
-  if (raw === null) return null;
-  try {
-    return JSON.parse(raw) as InstallationRecord;
-  } catch {
-    return null;
-  }
-}
-
-/** Which sessions and tokens can see an installation: used by `/api/me` to order repositories. */
-export function sessionSeesInstallation(session: Session, installationId: number): boolean {
-  return session.installations.some((installation) => installation.id === installationId);
-}
-
 // ── OAuth (App user authorisation) ────────────────────────────────────────────────────────────
 
 export function oauthConfigured(env: Env): boolean {
