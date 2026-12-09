@@ -112,7 +112,9 @@ export function PlainReport({ report, url }: { report: Report; url: string }) {
         <div className="plain-verdict-main">
           <p className="plain-kicker">
             Plain reading · score {report.score}/100, {plainScoreWord(report.score)}
-            {report.scan ? ` · read from the full scan ${relativeTime(report.scan.createdAt)}` : ""}
+            {report.scan
+              ? ` · read from the ${report.scanIsFull ? "full scan" : "newest review"} ${relativeTime(report.scan.createdAt)}`
+              : ""}
           </p>
           <h2 className="plain-title">{verdict.title}</h2>
           <p className="plain-line">{verdict.line}</p>
