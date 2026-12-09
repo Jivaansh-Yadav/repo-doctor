@@ -25,7 +25,7 @@
     "quiet": "tsx bench/quiet/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "build": "pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter repo-doctor-cli build",
-    "check": "pnpm lint && pnpm links && pnpm typecheck && pnpm test && pnpm rules:check && pnpm bench && pnpm gauntlet && pnpm build",
+    "check": "pnpm lint && pnpm links && pnpm typecheck && pnpm test && pnpm rules:check && pnpm rules:pointers && pnpm bench && pnpm gauntlet && pnpm build",
     "dev": "pnpm --filter @repo-doctor/dashboard dev",
     "dev:worker": "pnpm --filter @repo-doctor/worker dev",
     "start": "pnpm --filter @repo-doctor/dashboard preview",
@@ -33,6 +33,7 @@
     "tag:major": "node scripts/tag-major.mjs",
     "rules:docs": "tsx scripts/rules.ts",
     "rules:check": "tsx scripts/rules.ts --check",
+    "rules:pointers": "tsx scripts/rules-pointers.ts",
     "self:review": "tsx scripts/self-review.ts",
     "scan:local": "tsx scripts/scan-local.ts",
     "cli": "node packages/cli/bin/repo-doctor.mjs"

@@ -208,14 +208,14 @@ describe("config version 2", () => {
       version: 2,
       preset: "strict",
       passes: { pr: { failOn: "high", minConfidence: "high", categories: ["secrets"] } },
-      rules: { "WEB-024": "off", "AGT-016": { severity: "medium", options: { maxFiles: 40 } }, "SBA-*": "off" },
+      rules: { "WEB-002": "off", "AGT-016": { severity: "medium", options: { maxFiles: 40 } }, "SBA-*": "off" },
       ignore: { paths: ["docs/**"], rules: ["SEC-011"] },
     });
     expect(parsed.warnings).toEqual([]);
     expect(parsed.config.preset).toBe("strict");
     expect(parsed.config.passes.pr.failOn).toBe("high");
     expect(parsed.config.passes.pr.categories).toEqual(["secrets"]);
-    expect(parsed.config.rules["WEB-024"]).toBe("off");
+    expect(parsed.config.rules["WEB-002"]).toBe("off");
     expect(parsed.config.rules["AGT-016"]).toEqual({ severity: "medium", options: { maxFiles: 40 } });
     expect(parsed.config.ignore.rules).toEqual(["SEC-011"]);
   });

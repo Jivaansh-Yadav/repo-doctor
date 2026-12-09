@@ -35,7 +35,7 @@ passes:
 
 rules:
   AGT-016: { severity: medium, options: { maxFiles: 40, maxLines: 1500 } }
-  WEB-024: off
+  WEB-002: off
   AIR-001: off
 
 verify:
@@ -121,7 +121,7 @@ Per-rule overrides, keyed by the permanent rule id from [Rules](Rules.md):
 
 ```yaml
 rules:
-  WEB-024: off # turn one rule off, repo-wide
+  WEB-002: off # turn one rule off, repo-wide
   SEC-*: off # a whole family, by glob
   *: off # everything (then re-enable what you want below)
   AGT-016: { severity: medium, options: { maxFiles: 40 } }

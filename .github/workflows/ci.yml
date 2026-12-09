@@ -44,6 +44,11 @@ jobs:
       - name: Rule docs and dashboard catalogue are current
         run: pnpm rules:check
 
+      # Generated output proves the pages were built from the registry; this proves the pointers
+      # inside them resolve — index links to anchors, aliases to slugs, prose ids to rules.
+      - name: Rule pointers resolve
+        run: pnpm rules:pointers
+
       # Documentation is a product surface here: a link to a rule page that no longer exists is a
       # reader who never finds the rule.
       - name: Documentation links resolve

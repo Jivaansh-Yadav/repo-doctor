@@ -22,11 +22,12 @@ pnpm check        # the same five steps CI runs
 | `pnpm test:coverage`           | Vitest with coverage                                                                |
 | `pnpm test:ci`                 | Vitest, plus a JUnit report at `reports/junit.xml`                                  |
 | `pnpm test:results`            | that report as a summary, annotations and a `test results` check run                |
-| `pnpm bench`                   | the 54-case benchmark, rewrites `bench/RESULTS.md`                                  |
+| `pnpm bench`                   | the 55-case benchmark, rewrites `bench/RESULTS.md`                                  |
 | `pnpm gauntlet`                | ten agent tasks, both patches, both gate configs; `--write` rewrites its results    |
 | `pnpm quiet`                   | the false-positive probe on five real repositories; needs network, so not in `pnpm check` |
 | `pnpm rules:docs`              | regenerates `docs/Rules.md` from the registry                                       |
 | `pnpm rules:check`             | fails when `docs/Rules.md` is stale (part of `pnpm check`)                          |
+| `pnpm rules:pointers`          | fails when a page, comment or demo data names a rule that does not exist            |
 | `pnpm self:review`             | runs the `pr` pass over `main...HEAD` with the working-tree config, no push         |
 | `pnpm scan:local`              | runs the `scheduled` pass over every tracked file, no push                          |
 | `pnpm build`                   | dashboard, worker (dry run) and the Action bundle                                   |
@@ -250,4 +251,5 @@ has to clear, and the four kinds of change that get closed. Read it once before 
 5. `pnpm rules:docs` regenerates the page, then `pnpm build` if `core` changed.
 
 That order matters: the fixture is the specification, and it stops the next change from quietly
-undoing this one. `pnpm check` runs all of it, including `pnpm rules:check`.
+undoing this one. `pnpm check` runs all of it, including `pnpm rules:check` and
+`pnpm rules:pointers`.
