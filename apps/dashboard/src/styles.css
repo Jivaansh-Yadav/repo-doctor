@@ -1070,6 +1070,19 @@ hr {
   min-width: 0;
 }
 
+/* A heading keeps its own block layout — the copy control rides at the end of the line and wraps with
+   it, instead of turning the title into a flex row that will not break a long repository name. */
+.report-head h1.with-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.report-head h1.with-copy .copy {
+  flex: none;
+}
+
 .copy {
   display: inline-flex;
   align-items: center;
@@ -3129,6 +3142,9 @@ tr:hover .copy--icon,
 }
 
 .ledger-table .sev-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: 1%;
   white-space: nowrap;
 }
