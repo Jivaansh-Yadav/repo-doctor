@@ -2,7 +2,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": ["@cloudflare/workers-types"]
+    // Two runtimes in one program: `src` runs in a Worker, `test` runs in Node under vitest (a
+    // temp directory, `node:zlib` for a gzip fixture). Only the Workers types would leave the tests
+    // unable to name `Buffer` or `node:fs`, and only the Node types would let `src` call something
+    // the Worker does not have. Both are loaded; `src` staying Node-free is enforced by review and by
+    // the bundle, not by the type system.
+    "types": ["@cloudflare/workers-types", "node"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }
