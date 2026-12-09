@@ -1,0 +1,19 @@
+{
+  "name": "cleartext traffic",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n+    <application android:usesCleartextTraffic=\"true\">\n+    </application>\n+</manifest>\n",
+      "content": "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <application android:usesCleartextTraffic=\"true\">\n    </application>\n</manifest>\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "app/src/main/AndroidManifest.xml",
+      "line": 2,
+      "severity": "medium"
+    }
+  ]
+}

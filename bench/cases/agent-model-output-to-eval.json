@@ -13,6 +13,11 @@
       "rule": "AGT-022",
       "path": "src/agent/tools.ts",
       "line": 22
+    },
+    {
+      "rule": "WEB-002",
+      "path": "src/agent/tools.ts",
+      "line": 22
     }
   ]
 }

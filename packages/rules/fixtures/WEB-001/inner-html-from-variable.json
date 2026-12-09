@@ -1,0 +1,19 @@
+{
+  "name": "inner html from variable",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "apps/web/src/profile.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+export function renderProfile(el: HTMLElement, summary: string): void {\n+  el.innerHTML = summary;\n+}\n",
+      "content": "export function renderProfile(el: HTMLElement, summary: string): void {\n  el.innerHTML = summary;\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "apps/web/src/profile.ts",
+      "line": 2,
+      "severity": "high"
+    }
+  ]
+}

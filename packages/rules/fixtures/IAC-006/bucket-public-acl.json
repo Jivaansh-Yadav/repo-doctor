@@ -1,0 +1,19 @@
+{
+  "name": "bucket public acl",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "infra/storage.tf",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+resource \"aws_s3_bucket\" \"assets\" {\n+  bucket = \"assets\"\n+  acl    = \"public-read\"\n+}\n",
+      "content": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"assets\"\n  acl    = \"public-read\"\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "infra/storage.tf",
+      "line": 3,
+      "severity": "high"
+    }
+  ]
+}

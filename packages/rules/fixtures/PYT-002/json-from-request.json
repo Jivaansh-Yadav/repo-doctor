@@ -1,0 +1,13 @@
+{
+  "name": "json from request",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/cache.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+import json\n+\n+def decode(raw):\n+    return json.loads(raw)\n",
+      "content": "import json\n\ndef decode(raw):\n    return json.loads(raw)\n"
+    }
+  ],
+  "expect": []
+}

@@ -1,0 +1,13 @@
+{
+  "name": "security group private cidr",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "infra/network.tf",
+      "status": "added",
+      "patch": "@@ -0,0 +1,10 @@\n+resource \"aws_security_group\" \"ssh\" {\n+  name = \"ssh\"\n+\n+  ingress {\n+    from_port   = 22\n+    to_port     = 22\n+    protocol    = \"tcp\"\n+    cidr_blocks = [\"10.0.0.0/8\"]\n+  }\n+}\n",
+      "content": "resource \"aws_security_group\" \"ssh\" {\n  name = \"ssh\"\n\n  ingress {\n    from_port   = 22\n    to_port     = 22\n    protocol    = \"tcp\"\n    cidr_blocks = [\"10.0.0.0/8\"]\n  }\n}\n"
+    }
+  ],
+  "expect": []
+}

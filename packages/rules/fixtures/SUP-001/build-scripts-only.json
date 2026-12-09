@@ -1,0 +1,13 @@
+{
+  "name": "build scripts only",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "package.json",
+      "status": "added",
+      "patch": "@@ -0,0 +1,8 @@\n+{\n+  \"name\": \"checkout\",\n+  \"private\": true,\n+  \"scripts\": {\n+    \"build\": \"tsc -p .\",\n+    \"test\": \"vitest run\"\n+  }\n+}\n",
+      "content": "{\n  \"name\": \"checkout\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"tsc -p .\",\n    \"test\": \"vitest run\"\n  }\n}\n"
+    }
+  ],
+  "expect": []
+}

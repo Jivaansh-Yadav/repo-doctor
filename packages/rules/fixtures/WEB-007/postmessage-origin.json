@@ -1,0 +1,13 @@
+{
+  "name": "postmessage origin",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "public/embed.js",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+target.postMessage({ type: \"ready\" }, \"https://app.example.com\");\n",
+      "content": "target.postMessage({ type: \"ready\" }, \"https://app.example.com\");\n"
+    }
+  ],
+  "expect": []
+}

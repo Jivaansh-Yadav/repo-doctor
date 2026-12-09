@@ -242,7 +242,7 @@ async function main(): Promise<void> {
 
     for (const extra of unmatched) {
       tally.fp += 1;
-      failures.push(`${benchCase.name}: unexpected ${extra.rule} at ${extra.file}:${extra.line}`);
+      failures.push(`${benchCase.name}: unexpected ${extra.ruleId} at ${extra.file}:${extra.line}`);
     }
 
     if (notes.some((note) => note.includes("unavailable"))) {

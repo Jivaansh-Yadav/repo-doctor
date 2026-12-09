@@ -15,6 +15,13 @@ import { TST_RULES } from "./tst/index.js";
 import { VER_RULES } from "./ver/index.js";
 import { CIC_RULES } from "./cic/index.js";
 import { DOC_RULES } from "./containers/index.js";
+import { WEB_RULES } from "./web/index.js";
+import { PY_RULES } from "./py/index.js";
+import { AND_RULES } from "./and/index.js";
+import { BUG_RULES } from "./bugs/index.js";
+import { ENV_RULES } from "./env/index.js";
+import { IAC_RULES } from "./iac/index.js";
+import { SUP_RULES } from "./sup/index.js";
 
 /** Every rule the product ships. Order is irrelevant: the framework sorts findings. */
 export const RULES: readonly Rule[] = [
@@ -27,6 +34,13 @@ export const RULES: readonly Rule[] = [
   ...VER_RULES,
   ...CIC_RULES,
   ...DOC_RULES,
+  ...WEB_RULES,
+  ...PY_RULES,
+  ...AND_RULES,
+  ...BUG_RULES,
+  ...ENV_RULES,
+  ...IAC_RULES,
+  ...SUP_RULES,
 ];
 
 /**
@@ -110,4 +124,21 @@ export function selectRules(options: Parameters<typeof select>[1]): Rule[] {
   return select(RULES, options);
 }
 
-export { SEC_RULES, SBA_RULES, DEP_RULES, AIR_RULES, AGT_RULES, TST_RULES, VER_RULES };
+export {
+  SEC_RULES,
+  SBA_RULES,
+  DEP_RULES,
+  AIR_RULES,
+  AGT_RULES,
+  TST_RULES,
+  VER_RULES,
+  CIC_RULES,
+  DOC_RULES,
+  WEB_RULES,
+  PY_RULES,
+  AND_RULES,
+  BUG_RULES,
+  ENV_RULES,
+  IAC_RULES,
+  SUP_RULES,
+};

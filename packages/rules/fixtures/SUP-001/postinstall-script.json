@@ -1,0 +1,19 @@
+{
+  "name": "postinstall script",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "package.json",
+      "status": "added",
+      "patch": "@@ -0,0 +1,8 @@\n+{\n+  \"name\": \"checkout\",\n+  \"private\": true,\n+  \"scripts\": {\n+    \"build\": \"tsc -p .\",\n+    \"postinstall\": \"node scripts/patch.js\"\n+  }\n+}\n",
+      "content": "{\n  \"name\": \"checkout\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"tsc -p .\",\n    \"postinstall\": \"node scripts/patch.js\"\n  }\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "package.json",
+      "line": 6,
+      "severity": "high"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "postmessage wildcard",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "public/embed.js",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+target.postMessage({ type: \"ready\" }, \"*\");\n",
+      "content": "target.postMessage({ type: \"ready\" }, \"*\");\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "public/embed.js",
+      "line": 1,
+      "severity": "medium"
+    }
+  ]
+}

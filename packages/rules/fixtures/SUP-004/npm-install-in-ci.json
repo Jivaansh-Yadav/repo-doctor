@@ -1,0 +1,19 @@
+{
+  "name": "npm install in ci",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".github/workflows/test.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,8 @@\n+name: test\n+on: [push]\n+jobs:\n+  build:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - uses: actions/checkout@v4\n+      - run: npm install\n",
+      "content": "name: test\non: [push]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm install\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": ".github/workflows/test.yml",
+      "line": 8,
+      "severity": "low"
+    }
+  ]
+}

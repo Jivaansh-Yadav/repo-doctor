@@ -1,0 +1,19 @@
+{
+  "name": "session cookie without flags",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/auth.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+export function signIn(res: Response, token: string): void {\n+  res.cookie(\"session\", token, {\n+    sameSite: \"lax\",\n+  });\n+}\n",
+      "content": "export function signIn(res: Response, token: string): void {\n  res.cookie(\"session\", token, {\n    sameSite: \"lax\",\n  });\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "src/auth.ts",
+      "line": 2,
+      "severity": "high"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "os system literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/cleanup.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+import os\n+\n+def clean():\n+    os.system(\"rm -rf /tmp/cache\")\n",
+      "content": "import os\n\ndef clean():\n    os.system(\"rm -rf /tmp/cache\")\n"
+    }
+  ],
+  "expect": []
+}

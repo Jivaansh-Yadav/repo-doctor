@@ -32,7 +32,7 @@ Four things are always present, and they are present in the same order every tim
 | Part | Why an agent cares |
 | --- | --- |
 | `file:line` (the comment anchor) | The edit target. No searching, no guessing which `<form>` or which `create table` |
-| `rule` | A fixed vocabulary of sixty-one ids for the deterministic rules, plus `ai/<name>` for the model pass. `supabase/rls-missing` means one thing, in every repository |
+| `rule` | A fixed vocabulary of ids for the deterministic rules, one per thing worth flagging, plus `ai/<name>` for the model pass. `supabase/rls-missing` means one thing, in every repository |
 | **severity** | Ordered `critical`, `high`, `medium`, `low`; comments are posted highest first, so an agent that fixes the first five fixes the five that matter |
 | `id` | 16 hex characters, `sha256(rule \| file \| normalized line text)`. Stable across rebases and formatter passes, so triage survives a push |
 
@@ -109,7 +109,7 @@ them:
   version being added is already known-vulnerable.
 - **Push protection is earlier than any check run.** A secret is blocked before it reaches the
   server; repo-doctor reads it afterwards, in the diff.
-- **CodeQL is deeper than sixty-one patterns.** It follows data through functions and files, which
+- **CodeQL is deeper than a pattern table.** It follows data through functions and files, which
   this deliberately does not.
 - **A lint rule is cheaper than a check run** for anything the compiler already knows.
 

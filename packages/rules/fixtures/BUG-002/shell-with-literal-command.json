@@ -1,0 +1,13 @@
+{
+  "name": "shell with literal command",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/convert.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+import { exec } from \"node:child_process\";\n+\n+export function convert(): void {\n+  exec(\"convert logo.png out.png\");\n+}\n",
+      "content": "import { exec } from \"node:child_process\";\n\nexport function convert(): void {\n  exec(\"convert logo.png out.png\");\n}\n"
+    }
+  ],
+  "expect": []
+}

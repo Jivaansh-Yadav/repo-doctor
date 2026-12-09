@@ -1,0 +1,13 @@
+{
+  "name": "path join from constant",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/files.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+import { readFileSync } from \"node:fs\";\n+import path from \"node:path\";\n+\n+export function read(root: string, name: string): string {\n+  return readFileSync(path.join(root, name), \"utf8\");\n+}\n",
+      "content": "import { readFileSync } from \"node:fs\";\nimport path from \"node:path\";\n\nexport function read(root: string, name: string): string {\n  return readFileSync(path.join(root, name), \"utf8\");\n}\n"
+    }
+  ],
+  "expect": []
+}

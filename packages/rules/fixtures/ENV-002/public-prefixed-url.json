@@ -1,0 +1,13 @@
+{
+  "name": "public prefixed url",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".env",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+NEXT_PUBLIC_API_URL=https://api.example.com\n",
+      "content": "NEXT_PUBLIC_API_URL=https://api.example.com\n"
+    }
+  ],
+  "expect": []
+}

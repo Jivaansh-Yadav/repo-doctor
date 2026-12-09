@@ -1,0 +1,19 @@
+{
+  "name": "shell built by template literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/convert.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+import { exec } from \"node:child_process\";\n+\n+export function convert(name: string): void {\n+  exec(`convert ${name} out.png`);\n+}\n",
+      "content": "import { exec } from \"node:child_process\";\n\nexport function convert(name: string): void {\n  exec(`convert ${name} out.png`);\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "src/convert.ts",
+      "line": 4,
+      "severity": "critical"
+    }
+  ]
+}

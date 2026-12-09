@@ -1,0 +1,13 @@
+{
+  "name": "subprocess argument list",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/thumbs.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+import subprocess\n+\n+def run(name):\n+    subprocess.run([\"convert\", name, \"out.png\"], check=True)\n",
+      "content": "import subprocess\n\ndef run(name):\n    subprocess.run([\"convert\", name, \"out.png\"], check=True)\n"
+    }
+  ],
+  "expect": []
+}

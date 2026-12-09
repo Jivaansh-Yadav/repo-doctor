@@ -1,0 +1,13 @@
+{
+  "name": "empty dir volume",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "deploy/k8s/agent.yaml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,11 @@\n+apiVersion: v1\n+kind: Pod\n+metadata:\n+  name: agent\n+spec:\n+  containers:\n+    - name: agent\n+      image: agent:1\n+  volumes:\n+    - name: scratch\n+      emptyDir: {}\n",
+      "content": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: agent\nspec:\n  containers:\n    - name: agent\n      image: agent:1\n  volumes:\n    - name: scratch\n      emptyDir: {}\n"
+    }
+  ],
+  "expect": []
+}

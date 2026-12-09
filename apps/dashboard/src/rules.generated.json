@@ -22,24 +22,49 @@
       "rules": 5
     },
     {
+      "id": "web",
+      "label": "Web",
+      "rules": 8
+    },
+    {
       "id": "supabase",
       "label": "Supabase and database",
       "rules": 9
     },
     {
+      "id": "android",
+      "label": "Android",
+      "rules": 4
+    },
+    {
+      "id": "python",
+      "label": "Python",
+      "rules": 5
+    },
+    {
       "id": "dependencies",
       "label": "Dependencies and supply chain",
-      "rules": 1
+      "rules": 5
     },
     {
       "id": "cicd",
       "label": "CI/CD",
-      "rules": 12
+      "rules": 13
     },
     {
       "id": "containers",
       "label": "Containers",
-      "rules": 8
+      "rules": 15
+    },
+    {
+      "id": "bugs",
+      "label": "Bug patterns",
+      "rules": 4
+    },
+    {
+      "id": "env",
+      "label": "Environment and configuration",
+      "rules": 4
     }
   ],
   "rules": [
@@ -166,6 +191,102 @@
       ],
       "catches": "Risky logic a regex cannot see: missing authorization, unsanitised input, a swallowed error",
       "fix": "Read the finding, then apply or reject the suggestion on the added line."
+    },
+    {
+      "id": "AND-001",
+      "slug": "android/exported-without-permission",
+      "title": "Component exported to every app on the device",
+      "category": "android",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A component marked `android:exported=\"true\"` without an `android:permission`",
+      "fix": "Add a signature-level `android:permission` to the component, or set `android:exported=\"false\"` if nothing outside the app needs it"
+    },
+    {
+      "id": "AND-002",
+      "slug": "android/debuggable-release",
+      "title": "Debuggable build flag",
+      "category": "android",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`android:debuggable=\"true\"` in the manifest",
+      "fix": "Remove the attribute; debug builds set it through the build type, and a release manifest must not carry it"
+    },
+    {
+      "id": "AND-003",
+      "slug": "android/cleartext-traffic",
+      "title": "Plain HTTP allowed for the whole app",
+      "category": "android",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`android:usesCleartextTraffic=\"true\"` or a network security config that permits cleartext",
+      "fix": "Remove the flag, and if one host genuinely needs cleartext, allow that host only in `network_security_config.xml`"
+    },
+    {
+      "id": "AND-004",
+      "slug": "android/webview-javascript-bridge",
+      "title": "WebView exposes app objects to page JavaScript",
+      "category": "android",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`addJavascriptInterface` called on a WebView",
+      "fix": "Serve the page from a fixed https origin, restrict navigation, and expose a single narrow interface annotated `@JavascriptInterface`"
+    },
+    {
+      "id": "BUG-001",
+      "slug": "bugs/sql-built-by-interpolation",
+      "title": "Query assembled from strings",
+      "category": "bugs",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A SQL statement in a string that interpolates a value into it",
+      "fix": "Pass the value as a bound parameter (`$1`, `?`, or the query builder's argument) instead of putting it in the statement"
+    },
+    {
+      "id": "BUG-002",
+      "slug": "bugs/shell-built-by-interpolation",
+      "title": "Shell command assembled from strings",
+      "category": "bugs",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`exec`, `spawn` or a `child_process` call whose command is built with an interpolation",
+      "fix": "Use `execFile`/`spawn` with an argument array, and validate any value that has to reach the command line"
+    },
+    {
+      "id": "BUG-003",
+      "slug": "bugs/path-from-request",
+      "title": "File path built from request input",
+      "category": "bugs",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A filesystem path assembled from request data without a containment check",
+      "fix": "Resolve the path against a fixed root and reject the request unless the resolved path is still inside that root"
+    },
+    {
+      "id": "BUG-004",
+      "slug": "bugs/environment-as-command",
+      "title": "Environment variable executed",
+      "category": "bugs",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A shell call whose command or arguments come straight from an environment variable",
+      "fix": "Keep the command a constant in the code and let the environment supply values, not programs"
     },
     {
       "id": "CIC-001",
@@ -312,6 +433,18 @@
       "fix": "Choose the runner from a fixed list (`ubuntu-latest`, or a matrix defined in the workflow) rather than from event data."
     },
     {
+      "id": "CIC-013",
+      "slug": "ci/workflow-run-write",
+      "title": "`workflow_run` workflow holds a write token",
+      "category": "cicd",
+      "severity": "high",
+      "confidence": "medium",
+      "tier": 2,
+      "needs": [],
+      "catches": "A `workflow_run` trigger in a workflow that grants itself a `write` permission",
+      "fix": "Give the workflow `contents: read` and pass the result to a human-approved workflow, or check the triggering run's conclusion and actor before doing anything privileged"
+    },
+    {
       "id": "DEP-001",
       "slug": "deps/osv",
       "title": "Known advisory on an added or changed dependency",
@@ -420,6 +553,198 @@
       "needs": [],
       "catches": "A compose `environment` entry with a secret-shaped name and a literal value",
       "fix": "Reference the value (`${STRIPE_SECRET_KEY}`) and keep it in a local `.env` that is not committed, or use a compose secret."
+    },
+    {
+      "id": "ENV-001",
+      "slug": "env/dotenv-committed",
+      "title": "A live `.env` file is committed",
+      "category": "env",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 1,
+      "needs": [],
+      "catches": "A `.env` file in the repository that carries real values rather than placeholders",
+      "fix": "Remove the file from the repository and from its history, rotate every value it held, and keep only an `.env.example` with empty or placeholder values"
+    },
+    {
+      "id": "ENV-002",
+      "slug": "env/public-prefixed-secret",
+      "title": "Secret exposed to the browser by its variable name",
+      "category": "env",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A secret-looking value under a prefix the bundler inlines into client code (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, …)",
+      "fix": "Drop the public prefix and read the value on the server, then expose only the result the page needs"
+    },
+    {
+      "id": "ENV-003",
+      "slug": "env/tls-verification-disabled",
+      "title": "TLS certificate verification turned off",
+      "category": "env",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A setting that disables certificate verification (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl --insecure`, …)",
+      "fix": "Remove the override and fix the certificate or the trust store; a pinned CA bundle is the supported way to trust a private endpoint"
+    },
+    {
+      "id": "ENV-004",
+      "slug": "env/debug-mode-in-config",
+      "title": "Debug mode left on in a configuration file",
+      "category": "env",
+      "severity": "low",
+      "confidence": "medium",
+      "tier": 3,
+      "needs": [],
+      "catches": "`DEBUG`, `FLASK_DEBUG` or `NODE_ENV=development` set in a file the deployment reads",
+      "fix": "Take the flag from the deployment environment and default it to off, so a copied configuration cannot ship it"
+    },
+    {
+      "id": "IAC-001",
+      "slug": "iac/privileged-container",
+      "title": "Container runs privileged",
+      "category": "containers",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`privileged: true` in a Kubernetes pod spec",
+      "fix": "Drop the flag and grant the one capability the workload needs with `capabilities.add` (for example `NET_ADMIN`)"
+    },
+    {
+      "id": "IAC-002",
+      "slug": "iac/host-path-mount",
+      "title": "Host directory mounted into the container",
+      "category": "containers",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A `hostPath` volume whose path is not empty",
+      "fix": "Mount a `configMap`, a `secret` or a `persistentVolumeClaim` instead; if the node's filesystem is genuinely needed, mount one file read-only"
+    },
+    {
+      "id": "IAC-003",
+      "slug": "iac/host-namespace",
+      "title": "Pod shares a host namespace",
+      "category": "containers",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`hostNetwork`, `hostPID` or `hostIPC` set to true",
+      "fix": "Remove the flag; reach the node's services through a Service or a NetworkPolicy rather than the host's namespace"
+    },
+    {
+      "id": "IAC-004",
+      "slug": "iac/no-run-as-non-root",
+      "title": "Pod may run as root",
+      "category": "containers",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A workload spec with no `runAsNonRoot: true` anywhere",
+      "fix": "Set `securityContext.runAsNonRoot: true` (and `runAsUser: 1000`) at pod level, and `allowPrivilegeEscalation: false` on the container"
+    },
+    {
+      "id": "IAC-005",
+      "slug": "iac/open-ingress",
+      "title": "Security group open to the internet on an administrative port",
+      "category": "containers",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "An ingress rule with `0.0.0.0/0` on a database or administration port",
+      "fix": "Restrict the CIDR to the network that needs the port, or put the service behind a bastion or a VPN"
+    },
+    {
+      "id": "IAC-006",
+      "slug": "iac/public-bucket-acl",
+      "title": "Storage made public by its ACL",
+      "category": "containers",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A bucket ACL of `public-read` or `public-read-write`",
+      "fix": "Remove the ACL, keep the bucket private, and serve files through signed URLs or a CDN with an origin access identity"
+    },
+    {
+      "id": "IAC-007",
+      "slug": "iac/hardcoded-credential",
+      "title": "Cloud credential written into the definition",
+      "category": "containers",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "An access key, secret key or password assigned as a literal in a Terraform file",
+      "fix": "Read the value from a variable marked `sensitive` and supplied by the environment or a secret manager"
+    },
+    {
+      "id": "PYT-001",
+      "slug": "python/unsafe-yaml-load",
+      "title": "YAML parsed into arbitrary objects",
+      "category": "python",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`yaml.load` without `SafeLoader`",
+      "fix": "Use `yaml.safe_load(data)`, or pass `Loader=yaml.SafeLoader` when the extra arguments are needed"
+    },
+    {
+      "id": "PYT-002",
+      "slug": "python/unsafe-pickle-load",
+      "title": "Pickle deserialized from a stream",
+      "category": "python",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`pickle.load` or `pickle.loads` on data the process did not write itself",
+      "fix": "Send JSON instead, or sign the payload and verify the signature before unpickling it"
+    },
+    {
+      "id": "PYT-003",
+      "slug": "python/subprocess-shell-true",
+      "title": "Command built as a string and run through a shell",
+      "category": "python",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 1,
+      "needs": [],
+      "catches": "`subprocess` called with `shell=True` and a command it builds from values",
+      "fix": "Pass an argument list without `shell=True`, so the values are arguments rather than shell syntax"
+    },
+    {
+      "id": "PYT-004",
+      "slug": "python/debug-server",
+      "title": "Framework debug mode left on",
+      "category": "python",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`debug=True` on the development server or `DEBUG = True` in settings",
+      "fix": "Take debug mode from the environment and default it to false in the deployed configuration"
+    },
+    {
+      "id": "PYT-005",
+      "slug": "python/shell-from-value",
+      "title": "Value executed as a shell command",
+      "category": "python",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`os.system`, `os.popen`, `eval` or `exec` called with a variable",
+      "fix": "Call the program directly with an argument list, and parse the value the code needs instead of evaluating it"
     },
     {
       "id": "SBA-001",
@@ -662,6 +987,54 @@
       "fix": "Load the value from the environment; if it is not a credential, rename the variable so the intent is obvious."
     },
     {
+      "id": "SUP-001",
+      "slug": "dependencies/install-script",
+      "title": "Dependency lifecycle script added",
+      "category": "dependencies",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "An `install`, `preinstall` or `postinstall` script in the project's own `package.json`",
+      "fix": "Move the work into an explicit build task and run it from CI, so installing the project does not execute code"
+    },
+    {
+      "id": "SUP-002",
+      "slug": "dependencies/non-registry-source",
+      "title": "Dependency pinned to a moving source",
+      "category": "dependencies",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A dependency resolved from a git repository, a tarball URL or a local path",
+      "fix": "Publish the package to a registry, or pin the reference to a commit SHA so the same install resolves the same code"
+    },
+    {
+      "id": "SUP-003",
+      "slug": "dependencies/wildcard-range",
+      "title": "Dependency accepts any version",
+      "category": "dependencies",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A dependency range of `*`, `x` or `latest`",
+      "fix": "Pin a minimum version (`^2.4.0`) so the resolver has something to compare against and an update is a reviewed change"
+    },
+    {
+      "id": "SUP-004",
+      "slug": "dependencies/install-without-lockfile",
+      "title": "CI installs without the lockfile",
+      "category": "dependencies",
+      "severity": "low",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "An `npm install` or `yarn` step in a workflow that does not use the frozen lockfile",
+      "fix": "Use `npm ci` (or `yarn --frozen-lockfile`, `pnpm install --frozen-lockfile`) in CI so the lockfile is authoritative"
+    },
+    {
       "id": "TST-001",
       "slug": "tests/deleted",
       "title": "A test was removed",
@@ -790,6 +1163,102 @@
       ],
       "catches": "The repository's own test command exits non-zero",
       "fix": "Run the test command, fix the failure it reports, and commit the fix."
+    },
+    {
+      "id": "WEB-001",
+      "slug": "web/dom-html-sink",
+      "title": "Untrusted text written as HTML",
+      "category": "web",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "Text assigned to `innerHTML`, `outerHTML` or `insertAdjacentHTML` that is not a literal",
+      "fix": "Assign `textContent` for text, or pass the value through a sanitizer such as DOMPurify before it becomes markup"
+    },
+    {
+      "id": "WEB-002",
+      "slug": "web/dynamic-code-evaluation",
+      "title": "A string is executed as code",
+      "category": "web",
+      "severity": "critical",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`eval` or `new Function` called with anything that is not a literal",
+      "fix": "Replace the evaluation with data — a lookup table, a parser or a switch — so the string is never executed"
+    },
+    {
+      "id": "WEB-003",
+      "slug": "web/document-write",
+      "title": "`document.write` with a variable",
+      "category": "web",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`document.write` or `document.writeln` called with anything that is not a literal",
+      "fix": "Build the node with `createElement` and `textContent`, or sanitize the string before writing it"
+    },
+    {
+      "id": "WEB-004",
+      "slug": "web/react-dangerous-html",
+      "title": "React markup bypasses escaping",
+      "category": "web",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`dangerouslySetInnerHTML` fed by anything that is not a literal",
+      "fix": "Sanitize the HTML with DOMPurify and pass the sanitized string, or render the content as structured data"
+    },
+    {
+      "id": "WEB-005",
+      "slug": "web/cors-wildcard",
+      "title": "Any origin may read the response",
+      "category": "web",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`Access-Control-Allow-Origin: *` or a CORS `origin: \"*\"` option",
+      "fix": "Allow the origins the product serves from an explicit allow-list, and keep credentialed endpoints off the wildcard entirely"
+    },
+    {
+      "id": "WEB-006",
+      "slug": "web/cookie-without-flags",
+      "title": "Session cookie without its protective flags",
+      "category": "web",
+      "severity": "medium",
+      "confidence": "medium",
+      "tier": 2,
+      "needs": [],
+      "catches": "A server-set cookie whose statement omits `HttpOnly`, `Secure` or `SameSite`",
+      "fix": "Set `httpOnly: true`, `secure: true` and `sameSite: \"lax\"` (or `\"strict\"`) on every session cookie"
+    },
+    {
+      "id": "WEB-007",
+      "slug": "web/postmessage-wildcard",
+      "title": "Message posted to every frame",
+      "category": "web",
+      "severity": "medium",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "`postMessage` addressed to `\"*\"` instead of a specific origin",
+      "fix": "Pass the receiving application's exact origin as the second argument and check `event.origin` on the listener side"
+    },
+    {
+      "id": "WEB-008",
+      "slug": "web/token-in-web-storage",
+      "title": "Credential kept in web storage",
+      "category": "web",
+      "severity": "high",
+      "confidence": "high",
+      "tier": 2,
+      "needs": [],
+      "catches": "A token, session or API key written to `localStorage` or `sessionStorage`",
+      "fix": "Keep the credential in an `HttpOnly` cookie the page cannot read, so an injected script cannot exfiltrate it"
     }
   ]
 }

@@ -19,6 +19,7 @@ import { persistedCredentials } from "./persisted-credentials.js";
 import { artifactSecrets } from "./artifact-secrets.js";
 import { curlPipeShell } from "./curl-pipe-shell.js";
 import { runnerFromInput } from "./runner-from-input.js";
+import { workflowRunWrite } from "./workflow-run.js";
 
 export const CIC_RULES: readonly Rule[] = [
   unpinnedAction,
@@ -33,6 +34,7 @@ export const CIC_RULES: readonly Rule[] = [
   artifactSecrets,
   curlPipeShell,
   runnerFromInput,
+  workflowRunWrite,
 ];
 
 export {
@@ -48,4 +50,5 @@ export {
   artifactSecrets,
   curlPipeShell,
   runnerFromInput,
+  workflowRunWrite,
 };

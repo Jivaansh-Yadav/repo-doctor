@@ -7,7 +7,7 @@ the gate. The block below is generated from the same run, so it cannot drift fro
 <!-- bench:start -->
 ```
 suite       cases  tp   fp   fn   clean
-agent       9      8    0    0    0
+agent       9      9    0    0    0
 ai          2      2    0    0    0
 cicd        3      3    0    0    0
 clean       13     0    0    0    0
@@ -17,7 +17,7 @@ secrets     7      6    0    0    0
 supabase    10     10   0    0    0
 tests       5      5    0    0    0
 verify      1      1    0    0    0
-all         55     40   0    0    0
+all         55     41   0    0    0
 
 precision 100.0%  recall 100.0%
 ```

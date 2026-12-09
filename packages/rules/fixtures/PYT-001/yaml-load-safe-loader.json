@@ -1,0 +1,13 @@
+{
+  "name": "yaml load safe loader",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/config.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+import yaml\n+\n+def load(path):\n+    with open(path) as handle:\n+        return yaml.load(handle, Loader=yaml.SafeLoader)\n",
+      "content": "import yaml\n\ndef load(path):\n    with open(path) as handle:\n        return yaml.load(handle, Loader=yaml.SafeLoader)\n"
+    }
+  ],
+  "expect": []
+}

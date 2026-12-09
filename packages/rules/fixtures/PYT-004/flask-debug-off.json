@@ -1,0 +1,13 @@
+{
+  "name": "flask debug off",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/app.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+if __name__ == \"__main__\":\n+    app.run(host=\"0.0.0.0\", debug=False)\n",
+      "content": "if __name__ == \"__main__\":\n    app.run(host=\"0.0.0.0\", debug=False)\n"
+    }
+  ],
+  "expect": []
+}

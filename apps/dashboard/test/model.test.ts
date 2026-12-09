@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding, ReportReview, RepositoryReport } from "../src/api.js";
 import { assessmentOf, buildPortfolio, buildReport, exposureNote, isFullScan, portfolioActions, riskOf } from "../src/model.js";
 import { MOCK_REPOSITORIES, MOCK_NOW, mockReport } from "../src/mock.js";
+import { ACTIVE_CATEGORIES } from "../src/catalog.js";
 
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
 
@@ -308,7 +309,7 @@ describe("sample data", () => {
 
   it("covers every panel with real rule ids and a full scan", () => {
     const model = buildReport(mockReport("northwind/legacy-billing"), MOCK_NOW);
-    expect(model.panels).toHaveLength(8);
+    expect(model.panels).toHaveLength(ACTIVE_CATEGORIES.length);
     expect(model.scanIsFull).toBe(true);
     expect(model.ledger.length).toBeGreaterThan(3);
     expect(model.ledger.every((entry) => /^[A-Z]{3}-\d{3}$/.test(entry.rule))).toBe(true);

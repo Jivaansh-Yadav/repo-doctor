@@ -1,0 +1,13 @@
+{
+  "name": "theme in local storage",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "apps/web/src/session.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+localStorage.setItem(\"theme\", \"dark\");\n",
+      "content": "localStorage.setItem(\"theme\", \"dark\");\n"
+    }
+  ],
+  "expect": []
+}

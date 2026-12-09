@@ -1,0 +1,19 @@
+{
+  "name": "workflow run with write token",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".github/workflows/publish.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,12 @@\n+name: publish\n+on:\n+  workflow_run:\n+    workflows: [ci]\n+    types: [completed]\n+permissions:\n+  contents: write\n+jobs:\n+  publish:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - run: echo publish\n",
+      "content": "name: publish\non:\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\npermissions:\n  contents: write\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo publish\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": ".github/workflows/publish.yml",
+      "line": 3,
+      "severity": "high"
+    }
+  ]
+}

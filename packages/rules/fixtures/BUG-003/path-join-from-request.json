@@ -1,0 +1,19 @@
+{
+  "name": "path join from request",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/files.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+import { readFileSync } from \"node:fs\";\n+import path from \"node:path\";\n+\n+export function read(req: Req, root: string): string {\n+  return readFileSync(path.join(root, req.query.file), \"utf8\");\n+}\n",
+      "content": "import { readFileSync } from \"node:fs\";\nimport path from \"node:path\";\n\nexport function read(req: Req, root: string): string {\n  return readFileSync(path.join(root, req.query.file), \"utf8\");\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "src/files.ts",
+      "line": 5,
+      "severity": "high"
+    }
+  ]
+}

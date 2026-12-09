@@ -1,0 +1,13 @@
+{
+  "name": "inner html literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "apps/web/src/profile.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+export function renderSaved(el: HTMLElement): void {\n+  el.innerHTML = \"<b>saved</b>\";\n+}\n",
+      "content": "export function renderSaved(el: HTMLElement): void {\n  el.innerHTML = \"<b>saved</b>\";\n}\n"
+    }
+  ],
+  "expect": []
+}

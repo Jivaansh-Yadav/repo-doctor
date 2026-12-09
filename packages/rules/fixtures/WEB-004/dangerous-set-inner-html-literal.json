@@ -1,0 +1,13 @@
+{
+  "name": "dangerous set inner html literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "apps/web/src/Doc.tsx",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+export function Mark() {\n+  return <div dangerouslySetInnerHTML={{ __html: \"<b>new</b>\" }} />;\n+}\n",
+      "content": "export function Mark() {\n  return <div dangerouslySetInnerHTML={{ __html: \"<b>new</b>\" }} />;\n}\n"
+    }
+  ],
+  "expect": []
+}

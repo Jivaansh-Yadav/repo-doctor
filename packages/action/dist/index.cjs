@@ -2748,18 +2748,18 @@ var require_constants2 = __commonJS({
       TYPE2[TYPE2["REQUEST"] = 1] = "REQUEST";
       TYPE2[TYPE2["RESPONSE"] = 2] = "RESPONSE";
     })(TYPE = exports2.TYPE || (exports2.TYPE = {}));
-    var FLAGS;
-    (function(FLAGS2) {
-      FLAGS2[FLAGS2["CONNECTION_KEEP_ALIVE"] = 1] = "CONNECTION_KEEP_ALIVE";
-      FLAGS2[FLAGS2["CONNECTION_CLOSE"] = 2] = "CONNECTION_CLOSE";
-      FLAGS2[FLAGS2["CONNECTION_UPGRADE"] = 4] = "CONNECTION_UPGRADE";
-      FLAGS2[FLAGS2["CHUNKED"] = 8] = "CHUNKED";
-      FLAGS2[FLAGS2["UPGRADE"] = 16] = "UPGRADE";
-      FLAGS2[FLAGS2["CONTENT_LENGTH"] = 32] = "CONTENT_LENGTH";
-      FLAGS2[FLAGS2["SKIPBODY"] = 64] = "SKIPBODY";
-      FLAGS2[FLAGS2["TRAILING"] = 128] = "TRAILING";
-      FLAGS2[FLAGS2["TRANSFER_ENCODING"] = 512] = "TRANSFER_ENCODING";
-    })(FLAGS = exports2.FLAGS || (exports2.FLAGS = {}));
+    var FLAGS2;
+    (function(FLAGS3) {
+      FLAGS3[FLAGS3["CONNECTION_KEEP_ALIVE"] = 1] = "CONNECTION_KEEP_ALIVE";
+      FLAGS3[FLAGS3["CONNECTION_CLOSE"] = 2] = "CONNECTION_CLOSE";
+      FLAGS3[FLAGS3["CONNECTION_UPGRADE"] = 4] = "CONNECTION_UPGRADE";
+      FLAGS3[FLAGS3["CHUNKED"] = 8] = "CHUNKED";
+      FLAGS3[FLAGS3["UPGRADE"] = 16] = "UPGRADE";
+      FLAGS3[FLAGS3["CONTENT_LENGTH"] = 32] = "CONTENT_LENGTH";
+      FLAGS3[FLAGS3["SKIPBODY"] = 64] = "SKIPBODY";
+      FLAGS3[FLAGS3["TRAILING"] = 128] = "TRAILING";
+      FLAGS3[FLAGS3["TRANSFER_ENCODING"] = 512] = "TRANSFER_ENCODING";
+    })(FLAGS2 = exports2.FLAGS || (exports2.FLAGS = {}));
     var LENIENT_FLAGS;
     (function(LENIENT_FLAGS2) {
       LENIENT_FLAGS2[LENIENT_FLAGS2["HEADERS"] = 1] = "HEADERS";
@@ -56129,7 +56129,7 @@ function sortFindings(findings) {
 }
 function countBySeverity(findings) {
   const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-  for (const finding2 of findings) counts[finding2.severity] += 1;
+  for (const finding6 of findings) counts[finding6.severity] += 1;
   return counts;
 }
 async function runRules(options) {
@@ -56220,7 +56220,7 @@ async function runRules(options) {
       }
       if (seen.has(id)) continue;
       seen.add(id);
-      const finding2 = {
+      const finding6 = {
         id,
         ruleId: rule.id,
         category: rule.category,
@@ -56233,11 +56233,11 @@ async function runRules(options) {
         fixHint: draft.fixHint,
         pass
       };
-      if (legacyId) finding2.legacyId = legacyId;
-      if (draft.endLine !== void 0) finding2.endLine = draft.endLine;
-      if (draft.fix) finding2.fix = draft.fix;
-      if (draft.introducedIn) finding2.introducedIn = draft.introducedIn;
-      findings.push(finding2);
+      if (legacyId) finding6.legacyId = legacyId;
+      if (draft.endLine !== void 0) finding6.endLine = draft.endLine;
+      if (draft.fix) finding6.fix = draft.fix;
+      if (draft.introducedIn) finding6.introducedIn = draft.introducedIn;
+      findings.push(finding6);
     }
   }
   if (suppressedByInline > 0) {
@@ -56293,12 +56293,12 @@ function applyBaseline(findings, baseline) {
   const known = new Set(baseline.fingerprints);
   const fresh = [];
   const baselined = [];
-  for (const finding2 of findings) {
-    if (!known.has(finding2.id)) {
-      fresh.push(finding2);
+  for (const finding6 of findings) {
+    if (!known.has(finding6.id)) {
+      fresh.push(finding6);
       continue;
     }
-    baselined.push({ ...finding2, baselined: true });
+    baselined.push({ ...finding6, baselined: true });
   }
   return { fresh, baselined };
 }
@@ -56354,13 +56354,13 @@ var IgnoreIndex = class {
       else lines.set(directive.line, [directive]);
     }
   }
-  covers(finding2) {
-    const lines = this.byFile.get(finding2.file);
+  covers(finding6) {
+    const lines = this.byFile.get(finding6.file);
     if (!lines) return false;
-    for (const line of [finding2.line, finding2.line - 1]) {
+    for (const line of [finding6.line, finding6.line - 1]) {
       for (const directive of lines.get(line) ?? []) {
-        if (matches(finding2.ruleId, directive.rules)) return true;
-        if (finding2.legacyId && matches(finding2.legacyId, directive.rules)) return true;
+        if (matches(finding6.ruleId, directive.rules)) return true;
+        if (finding6.legacyId && matches(finding6.legacyId, directive.rules)) return true;
       }
     }
     return false;
@@ -56419,7 +56419,7 @@ var WEIGHTS = {
   info: 0
 };
 function score(findings) {
-  const penalty = findings.reduce((total, finding2) => total + WEIGHTS[finding2.severity], 0);
+  const penalty = findings.reduce((total, finding6) => total + WEIGHTS[finding6.severity], 0);
   return Math.max(0, 100 - penalty);
 }
 var THRESHOLD = {
@@ -56431,7 +56431,7 @@ function conclusion(findings, failOn) {
   if (failOn === "never") return "success";
   const limit2 = THRESHOLD[failOn];
   const blocking = findings.some(
-    (finding2) => finding2.severity !== "info" && SEVERITY_RANK[finding2.severity] <= limit2
+    (finding6) => finding6.severity !== "info" && SEVERITY_RANK[finding6.severity] <= limit2
   );
   if (blocking) return "failure";
   return findings.length > 0 ? "neutral" : "success";
@@ -56477,9 +56477,9 @@ async function runPass(options) {
   const floor = CONFIDENCE_RANK2[passSettings(config2, pass).minConfidence];
   const conclusionFindings = [];
   const reportOnly = [];
-  for (const finding2 of fresh) {
-    if (CONFIDENCE_RANK2[finding2.confidence] > floor) reportOnly.push(finding2);
-    else conclusionFindings.push(finding2);
+  for (const finding6 of fresh) {
+    if (CONFIDENCE_RANK2[finding6.confidence] > floor) reportOnly.push(finding6);
+    else conclusionFindings.push(finding6);
   }
   if (reportOnly.length > 0) {
     notes.push(
@@ -56674,9 +56674,9 @@ function fenceFor(text) {
   for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   return "`".repeat(Math.max(3, longest + 1));
 }
-function fixReplacement(finding2) {
-  if (!finding2.fix || finding2.fix.edits.length !== 1) return void 0;
-  return finding2.fix.edits[0]?.replacement;
+function fixReplacement(finding6) {
+  if (!finding6.fix || finding6.fix.edits.length !== 1) return void 0;
+  return finding6.fix.edits[0]?.replacement;
 }
 function blankLine(lines) {
   if (lines.length > 0 && lines[lines.length - 1] !== "") lines.push("");
@@ -56685,11 +56685,11 @@ function findingsSection(findings, max, showCommits) {
   if (findings.length === 0) return [];
   const shown = findings.slice(0, max);
   const lines = ["### Findings", ""];
-  shown.forEach((finding2, index) => {
-    const commit = showCommits && finding2.introducedIn !== void 0 ? ` \xB7 commit ${code(finding2.introducedIn.slice(0, 7), 12)}` : "";
+  shown.forEach((finding6, index) => {
+    const commit = showCommits && finding6.introducedIn !== void 0 ? ` \xB7 commit ${code(finding6.introducedIn.slice(0, 7), 12)}` : "";
     lines.push(
-      `${index + 1}. **${SEVERITY_LABEL[finding2.severity]}** \u2014 ${inline(finding2.title, 240)}`,
-      `   ${code(`${finding2.file}:${finding2.line}`, 300)} \xB7 ${code(finding2.ruleId, 80)} \xB7 id ${code(finding2.id, 64)}${commit}`
+      `${index + 1}. **${SEVERITY_LABEL[finding6.severity]}** \u2014 ${inline(finding6.title, 240)}`,
+      `   ${code(`${finding6.file}:${finding6.line}`, 300)} \xB7 ${code(finding6.ruleId, 80)} \xB7 id ${code(finding6.id, 64)}${commit}`
     );
   });
   if (findings.length > shown.length) {
@@ -56740,17 +56740,17 @@ function annotationLevel(severity) {
   return "notice";
 }
 function toAnnotations(findings, chunkSize = MAX_ANNOTATIONS_PER_REQUEST) {
-  const annotations = sortFindings(findings).map((finding2) => ({
-    path: finding2.file,
-    start_line: finding2.line,
-    end_line: finding2.line,
-    annotation_level: annotationLevel(finding2.severity),
-    title: truncate(`${SEVERITY_LABEL[finding2.severity]}: ${finding2.title}`, 200),
-    message: truncate(`${finding2.why}
+  const annotations = sortFindings(findings).map((finding6) => ({
+    path: finding6.file,
+    start_line: finding6.line,
+    end_line: finding6.line,
+    annotation_level: annotationLevel(finding6.severity),
+    title: truncate(`${SEVERITY_LABEL[finding6.severity]}: ${finding6.title}`, 200),
+    message: truncate(`${finding6.why}
 
-Fix: ${finding2.fixHint}
+Fix: ${finding6.fixHint}
 
-Rule: ${finding2.ruleId} \xB7 Finding: ${finding2.id}`, 4e3)
+Rule: ${finding6.ruleId} \xB7 Finding: ${finding6.id}`, 4e3)
   }));
   const chunks = [];
   for (let i = 0; i < annotations.length; i += chunkSize) {
@@ -56758,16 +56758,16 @@ Rule: ${finding2.ruleId} \xB7 Finding: ${finding2.id}`, 4e3)
   }
   return chunks;
 }
-function commentBody(finding2, options = {}) {
+function commentBody(finding6, options = {}) {
   const parts = [
     MARKER,
-    `**${SEVERITY_LABEL[finding2.severity].toUpperCase()}** \xB7 ${code(finding2.ruleId, 80)}`,
+    `**${SEVERITY_LABEL[finding6.severity].toUpperCase()}** \xB7 ${code(finding6.ruleId, 80)}`,
     "",
-    truncate(finding2.why, 1500),
+    truncate(finding6.why, 1500),
     "",
-    `**Fix:** ${inline(finding2.fixHint, 400)}`
+    `**Fix:** ${inline(finding6.fixHint, 400)}`
   ];
-  const replacement = fixReplacement(finding2);
+  const replacement = fixReplacement(finding6);
   if (replacement !== void 0) {
     const single = replacement.replace(/[\r\n]+/g, " ").trimEnd();
     if (single.includes("```")) {
@@ -56779,16 +56779,16 @@ function commentBody(finding2, options = {}) {
   }
   parts.push(
     "",
-    options.commands === false ? `<sub>Finding ${code(finding2.id, 64)} \xB7 fix it on the added line above</sub>` : `<sub>Finding ${code(finding2.id, 64)} \xB7 ${code(`/repodoctor ignore ${finding2.id}`, 80)} to suppress it</sub>`
+    options.commands === false ? `<sub>Finding ${code(finding6.id, 64)} \xB7 fix it on the added line above</sub>` : `<sub>Finding ${code(finding6.id, 64)} \xB7 ${code(`/repodoctor ignore ${finding6.id}`, 80)} to suppress it</sub>`
   );
   return parts.join("\n");
 }
 function toReviewComments(findings, max = MAX_REVIEW_COMMENTS, options = {}) {
-  return sortFindings(findings).slice(0, max).map((finding2) => ({
-    path: finding2.file,
-    line: finding2.line,
+  return sortFindings(findings).slice(0, max).map((finding6) => ({
+    path: finding6.file,
+    line: finding6.line,
     side: "RIGHT",
-    body: commentBody(finding2, options)
+    body: commentBody(finding6, options)
   }));
 }
 function renderReviewBody(input2) {
@@ -56807,9 +56807,9 @@ function renderReviewBody(input2) {
       "### Top findings",
       ""
     );
-    for (const [index, finding2] of findings.slice(0, maxFindings).entries()) {
+    for (const [index, finding6] of findings.slice(0, maxFindings).entries()) {
       lines.push(
-        `${index + 1}. **${SEVERITY_LABEL[finding2.severity].toUpperCase()}** \xB7 ${code(finding2.ruleId, 80)} at ${code(`${finding2.file}:${finding2.line}`, 300)} \xB7 id ${code(finding2.id, 64)}`
+        `${index + 1}. **${SEVERITY_LABEL[finding6.severity].toUpperCase()}** \xB7 ${code(finding6.ruleId, 80)} at ${code(`${finding6.file}:${finding6.line}`, 300)} \xB7 id ${code(finding6.id, 64)}`
       );
     }
     if (findings.length > maxFindings) {
@@ -56850,15 +56850,15 @@ function applyLineEdits(content, edits) {
   }
   return { text: lines.join("\n"), applied, skipped };
 }
-function refuseReason(finding2) {
-  if (!AUTO_FIX_RULES.has(finding2.ruleId)) {
+function refuseReason(finding6) {
+  if (!AUTO_FIX_RULES.has(finding6.ruleId)) {
     return "the fix needs a person to read it";
   }
-  if (finding2.fix === void 0) return "the rule offered no fix";
-  if (finding2.fix.safety !== "safe") return "the rule marked the fix as needing review";
-  if (finding2.fix.edits.length === 0) return "the fix is empty";
-  if (finding2.fix.edits.length > 3) return "the fix touches more than three lines";
-  const paths = new Set(finding2.fix.edits.map((edit) => edit.file));
+  if (finding6.fix === void 0) return "the rule offered no fix";
+  if (finding6.fix.safety !== "safe") return "the rule marked the fix as needing review";
+  if (finding6.fix.edits.length === 0) return "the fix is empty";
+  if (finding6.fix.edits.length > 3) return "the fix touches more than three lines";
+  const paths = new Set(finding6.fix.edits.map((edit) => edit.file));
   if (paths.size > 1) return "the fix spans more than one file";
   return null;
 }
@@ -56867,15 +56867,15 @@ async function planAutoFix(input2) {
   const skipped = [];
   const notes = [];
   const editsByPath = /* @__PURE__ */ new Map();
-  for (const finding2 of input2.findings) {
-    const reason = refuseReason(finding2);
+  for (const finding6 of input2.findings) {
+    const reason = refuseReason(finding6);
     if (reason !== null) {
-      skipped.push({ finding: finding2, reason });
+      skipped.push({ finding: finding6, reason });
       continue;
     }
-    for (const edit of finding2.fix?.edits ?? []) {
+    for (const edit of finding6.fix?.edits ?? []) {
       const list2 = editsByPath.get(edit.file) ?? [];
-      list2.push({ finding: finding2, edit });
+      list2.push({ finding: finding6, edit });
       editsByPath.set(edit.file, list2);
     }
   }
@@ -56915,8 +56915,8 @@ async function planAutoFix(input2) {
     }
     if (landedFindings.length === 0) continue;
     if (result.text === before) {
-      for (const finding2 of landedFindings) {
-        skipped.push({ finding: finding2, reason: "the replacement is identical to the current line" });
+      for (const finding6 of landedFindings) {
+        skipped.push({ finding: finding6, reason: "the replacement is identical to the current line" });
       }
       continue;
     }
@@ -56943,7 +56943,7 @@ async function planAutoFix(input2) {
       applied: [],
       skipped: [
         ...skipped,
-        ...applied.map((finding2) => ({ finding: finding2, reason: "the recheck failed" }))
+        ...applied.map((finding6) => ({ finding: finding6, reason: "the recheck failed" }))
       ],
       refused: `the engine could not re-check the patched files: ${message2}`,
       notes
@@ -56951,29 +56951,29 @@ async function planAutoFix(input2) {
   }
   const touched = new Set(candidates.map((change) => change.path));
   const beforeByRule = /* @__PURE__ */ new Map();
-  for (const finding2 of input2.findings) {
-    const set4 = beforeByRule.get(finding2.file) ?? /* @__PURE__ */ new Set();
-    set4.add(finding2.ruleId);
-    beforeByRule.set(finding2.file, set4);
+  for (const finding6 of input2.findings) {
+    const set4 = beforeByRule.get(finding6.file) ?? /* @__PURE__ */ new Set();
+    set4.add(finding6.ruleId);
+    beforeByRule.set(finding6.file, set4);
   }
   const changes = [];
   for (const change of candidates) {
     const remaining = verified.filter(
-      (finding2) => finding2.file === change.path && AUTO_FIX_RULES.has(finding2.ruleId)
+      (finding6) => finding6.file === change.path && AUTO_FIX_RULES.has(finding6.ruleId)
     );
     if (remaining.length > 0) {
       skipped.push({
-        finding: applied.find((finding2) => finding2.file === change.path),
+        finding: applied.find((finding6) => finding6.file === change.path),
         reason: "the finding is still reported after the fix"
       });
       continue;
     }
     const introduced = verified.filter(
-      (finding2) => touched.has(finding2.file) && !(beforeByRule.get(finding2.file)?.has(finding2.ruleId) ?? false)
+      (finding6) => touched.has(finding6.file) && !(beforeByRule.get(finding6.file)?.has(finding6.ruleId) ?? false)
     );
     if (introduced.length > 0) {
       skipped.push({
-        finding: applied.find((finding2) => finding2.file === change.path),
+        finding: applied.find((finding6) => finding6.file === change.path),
         reason: `the fix introduced ${introduced[0]?.ruleId ?? "a finding"}`
       });
       continue;
@@ -56989,7 +56989,7 @@ async function planAutoFix(input2) {
   const kept = new Set(changes.map((change) => change.path));
   return {
     changes,
-    applied: applied.filter((finding2) => kept.has(finding2.file)),
+    applied: applied.filter((finding6) => kept.has(finding6.file)),
     skipped,
     notes
   };
@@ -57004,9 +57004,9 @@ function describePlan(plan) {
   lines.push("| File | Line | Rule | Fixed |");
   lines.push("| --- | --- | --- | --- |");
   for (const change of plan.changes) {
-    for (const finding2 of plan.applied.filter((item) => item.file === change.path)) {
+    for (const finding6 of plan.applied.filter((item) => item.file === change.path)) {
       lines.push(
-        `| \`${change.path}\` | ${finding2.line} | \`${finding2.ruleId}\` | ${finding2.title} |`
+        `| \`${change.path}\` | ${finding6.line} | \`${finding6.ruleId}\` | ${finding6.title} |`
       );
     }
   }
@@ -57041,15 +57041,15 @@ function toSarifUri(path) {
 }
 function collectRules(findings, helpUri) {
   const byRule = /* @__PURE__ */ new Map();
-  for (const finding2 of findings) {
-    if (byRule.has(finding2.ruleId)) continue;
-    byRule.set(finding2.ruleId, {
-      id: finding2.ruleId,
-      name: finding2.ruleId,
+  for (const finding6 of findings) {
+    if (byRule.has(finding6.ruleId)) continue;
+    byRule.set(finding6.ruleId, {
+      id: finding6.ruleId,
+      name: finding6.ruleId,
       // The finding title is the rule's human name: one rule, one sentence, written by the rule.
-      shortDescription: { text: finding2.title },
+      shortDescription: { text: finding6.title },
       ...helpUri === void 0 ? {} : { helpUri },
-      defaultConfiguration: { level: LEVEL[finding2.severity] },
+      defaultConfiguration: { level: LEVEL[finding6.severity] },
       properties: { tags: ["security"] }
     });
   }
@@ -57060,25 +57060,25 @@ function toSarif(findings, options = {}) {
   const informationUri = options.informationUri ?? "https://github.com/Jivaansh-Yadav/repo-doctor";
   const rules = collectRules(sorted, `${informationUri}/blob/main/docs/Rules.md`);
   const index = new Map(rules.map((rule, position) => [rule.id, position]));
-  const results = sorted.map((finding2) => ({
-    ruleId: finding2.ruleId,
-    ruleIndex: index.get(finding2.ruleId) ?? 0,
-    level: LEVEL[finding2.severity],
-    message: { text: `${finding2.title}. ${finding2.why}` },
+  const results = sorted.map((finding6) => ({
+    ruleId: finding6.ruleId,
+    ruleIndex: index.get(finding6.ruleId) ?? 0,
+    level: LEVEL[finding6.severity],
+    message: { text: `${finding6.title}. ${finding6.why}` },
     locations: [
       {
         physicalLocation: {
-          artifactLocation: { uri: toSarifUri(finding2.file) },
-          region: { startLine: finding2.line, endLine: finding2.line }
+          artifactLocation: { uri: toSarifUri(finding6.file) },
+          region: { startLine: finding6.line, endLine: finding6.line }
         }
       }
     ],
-    partialFingerprints: { prDoctorFindingId: finding2.id },
+    partialFingerprints: { prDoctorFindingId: finding6.id },
     properties: {
-      severity: finding2.severity,
-      category: finding2.category,
-      confidence: finding2.confidence,
-      ...finding2.legacyId ? { legacyId: finding2.legacyId } : {}
+      severity: finding6.severity,
+      category: finding6.category,
+      confidence: finding6.confidence,
+      ...finding6.legacyId ? { legacyId: finding6.legacyId } : {}
     }
   }));
   return {
@@ -57114,8 +57114,8 @@ var SEVERITY_LABEL2 = {
 };
 function snapshotOf(input2) {
   const byCategory = {};
-  for (const finding2 of input2.findings) {
-    byCategory[finding2.category] = (byCategory[finding2.category] ?? 0) + 1;
+  for (const finding6 of input2.findings) {
+    byCategory[finding6.category] = (byCategory[finding6.category] ?? 0) + 1;
   }
   return {
     version: HEALTH_VERSION,
@@ -57124,7 +57124,7 @@ function snapshotOf(input2) {
     total: input2.findings.length,
     bySeverity: countBySeverity(input2.findings),
     byCategory,
-    ids: [...new Set(input2.findings.map((finding2) => finding2.id))].slice(0, MAX_TRACKED_IDS),
+    ids: [...new Set(input2.findings.map((finding6) => finding6.id))].slice(0, MAX_TRACKED_IDS),
     headSha: input2.headSha,
     at: input2.at.toISOString()
   };
@@ -57197,10 +57197,10 @@ function findingsTable(findings, previous) {
     "| Severity | Rule | Location | Finding | Since |",
     "| :-- | :-- | :-- | :-- | :-- |"
   ];
-  for (const finding2 of shown) {
-    const since = previous === null ? finding2.baselined === true ? "baselined" : "new" : known.has(finding2.id) ? "known" : "new";
+  for (const finding6 of shown) {
+    const since = previous === null ? finding6.baselined === true ? "baselined" : "new" : known.has(finding6.id) ? "known" : "new";
     lines.push(
-      `| ${SEVERITY_LABEL2[finding2.severity]} | ${code(finding2.ruleId, 40)} | ${code(`${finding2.file}:${finding2.line}`, 120)} | ${inline(finding2.title, 120)} | ${since} |`
+      `| ${SEVERITY_LABEL2[finding6.severity]} | ${code(finding6.ruleId, 40)} | ${code(`${finding6.file}:${finding6.line}`, 120)} | ${inline(finding6.title, 120)} | ${since} |`
     );
   }
   if (findings.length > shown.length) {
@@ -57383,31 +57383,31 @@ function verifyAiFindings(raw, reviewed) {
   const files = new Map(reviewed.map((file2) => [file2.path, addedLinesOf(file2)]));
   const findings = [];
   let dropped = 0;
-  for (const finding2 of raw) {
-    const lines = files.get(finding2.file);
-    const lineText = lines?.get(finding2.line);
+  for (const finding6 of raw) {
+    const lines = files.get(finding6.file);
+    const lineText = lines?.get(finding6.line);
     if (lines === void 0 || lineText === void 0) {
       dropped += 1;
       continue;
     }
-    if (finding2.explanation.trim().length === 0 || finding2.explanation.length > 600) {
+    if (finding6.explanation.trim().length === 0 || finding6.explanation.length > 600) {
       dropped += 1;
       continue;
     }
-    const severity = finding2.severity === "critical" ? "high" : finding2.severity;
+    const severity = finding6.severity === "critical" ? "high" : finding6.severity;
     const verified = {
-      file: finding2.file,
-      line: finding2.line,
+      file: finding6.file,
+      line: finding6.line,
       lineText,
       severity,
-      rule: finding2.rule,
-      title: finding2.title,
-      explanation: finding2.explanation
+      rule: finding6.rule,
+      title: finding6.title,
+      explanation: finding6.explanation
     };
-    if (finding2.replacement !== void 0) {
-      const singleLine = !finding2.replacement.includes("\n") && !finding2.replacement.includes("\r");
-      if (singleLine && finding2.replacement !== lineText && finding2.replacement.trim().length > 0) {
-        verified.replacement = finding2.replacement;
+    if (finding6.replacement !== void 0) {
+      const singleLine = !finding6.replacement.includes("\n") && !finding6.replacement.includes("\r");
+      if (singleLine && finding6.replacement !== lineText && finding6.replacement.trim().length > 0) {
+        verified.replacement = finding6.replacement;
       }
     }
     findings.push(verified);
@@ -58514,7 +58514,7 @@ function suggestionFor(file2, lineNumber, line, value, identifier) {
 }
 var cache = /* @__PURE__ */ new WeakMap();
 async function scan(ctx) {
-  const hits = [];
+  const hits5 = [];
   const files = await ctx.view.files();
   for (const info2 of files) {
     if (!isSecretScannableFile(info2.path, ctx.config.ignore.paths)) continue;
@@ -58532,10 +58532,10 @@ async function scan(ctx) {
       if (isExample) continue;
       const next = additions[index + 1]?.text?.trim();
       const hit = matchLine(info2.path, addition, line, next);
-      if (hit) hits.push(hit);
+      if (hit) hits5.push(hit);
     }
   }
-  return hits;
+  return hits5;
 }
 function matchLine(path, addition, line, next) {
   for (const pattern2 of SECRET_PATTERNS) {
@@ -58599,11 +58599,11 @@ function secretRule(pattern) {
       fix: pattern.fixHint
     },
     async detect(ctx) {
-      const hits = await scanSecrets(ctx);
+      const hits5 = await scanSecrets(ctx);
       const findings = [];
-      for (const hit of hits) {
+      for (const hit of hits5) {
         if (hit.pattern.id !== pattern.id) continue;
-        const finding2 = {
+        const finding6 = {
           ruleId: pattern.id,
           legacyId: pattern.slug,
           category: "secrets",
@@ -58617,8 +58617,8 @@ function secretRule(pattern) {
           lineText: hit.lineText
         };
         const fix = suggestionFor(hit.file, hit.line, hit.lineText, hit.value, hit.identifier);
-        if (fix) finding2.fix = fix;
-        findings.push(finding2);
+        if (fix) finding6.fix = fix;
+        findings.push(finding6);
       }
       return findings;
     }
@@ -58658,7 +58658,7 @@ var VERIFY_JWT_OFF = /^\s*verify_jwt\s*=\s*false\b/i;
 var OWNER_COLUMN = /(^|[\s,(])(user_id|owner_id|account_id|tenant_id|author_id|created_by|org_id|workspace_id|team_id|customer_id)\s/i;
 var cache2 = /* @__PURE__ */ new WeakMap();
 async function scan2(ctx) {
-  const hits = [];
+  const hits5 = [];
   const files = await ctx.view.files();
   const sqlPaths = files.map((info2) => info2.path).filter(
     (path) => path.toLowerCase().endsWith(".sql") && // A schema under `test/` is a fixture the suite loads, not a migration that reaches a
@@ -58757,28 +58757,28 @@ async function scan2(ctx) {
     if (seenTables.has(table.key)) continue;
     seenTables.add(table.key);
     if (rlsEnabled.has(table.key)) continue;
-    hits.push({ kind: "rls-missing", file: hit.file, line: hit.line, table });
+    hits5.push({ kind: "rls-missing", file: hit.file, line: hit.line, table });
   }
   for (const hit of rlsDisabled) {
     if (!exposed(hit.table)) continue;
-    hits.push({ kind: "rls-disabled", file: hit.file, line: hit.line, table: hit.table });
+    hits5.push({ kind: "rls-disabled", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of definers) {
-    hits.push({ kind: "definer-search-path", file: hit.file, line: hit.line, fn: hit.fn });
+    hits5.push({ kind: "definer-search-path", file: hit.file, line: hit.line, fn: hit.fn });
   }
   for (const hit of views) {
     if (!exposed(hit.table)) continue;
-    hits.push({ kind: "view-rls-bypass", file: hit.file, line: hit.line, table: hit.table });
+    hits5.push({ kind: "view-rls-bypass", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of openPolicies) {
     if (hit.readableOnly && hit.table && tableOwners.get(hit.table.key) === false) continue;
-    hits.push({ kind: "policy-open", file: hit.file, line: hit.line, table: hit.table });
+    hits5.push({ kind: "policy-open", file: hit.file, line: hit.line, table: hit.table });
   }
   for (const hit of anonGrants) {
-    hits.push({ kind: "anon-grant", file: hit.file, line: hit.line });
+    hits5.push({ kind: "anon-grant", file: hit.file, line: hit.line });
   }
   for (const hit of publicBuckets) {
-    hits.push({ kind: "public-bucket", file: hit.file, line: hit.line });
+    hits5.push({ kind: "public-bucket", file: hit.file, line: hit.line });
   }
   for (const info2 of files) {
     if (!info2.path.toLowerCase().endsWith(".toml")) continue;
@@ -58794,7 +58794,7 @@ async function scan2(ctx) {
       }
       if (/^\s*\[/.test(addition.text)) section = void 0;
       if (!VERIFY_JWT_OFF.test(addition.text)) continue;
-      hits.push({ kind: "edge-jwt-off", file: info2.path, line: addition.line, fn: section });
+      hits5.push({ kind: "edge-jwt-off", file: info2.path, line: addition.line, fn: section });
     }
   }
   for (const info2 of files) {
@@ -58804,10 +58804,10 @@ async function scan2(ctx) {
     if (!isClientFile(info2.path, additions)) continue;
     for (const addition of additions) {
       if (!SERVICE_KEY_PATTERNS.some((pattern) => pattern.test(addition.text))) continue;
-      hits.push({ kind: "service-key-client", file: info2.path, line: addition.line });
+      hits5.push({ kind: "service-key-client", file: info2.path, line: addition.line });
     }
   }
-  return hits;
+  return hits5;
 }
 function scanSupabase(ctx) {
   const existing = cache2.get(ctx);
@@ -59032,7 +59032,7 @@ var DEP_RULES = [
         );
         const highest = relevant[0];
         if (!highest) continue;
-        const finding2 = {
+        const finding6 = {
           ruleId: "DEP-001",
           legacyId: "deps/osv",
           category: "dependencies",
@@ -59060,7 +59060,7 @@ var DEP_RULES = [
         const quotedSpec = `"${entry.spec}"`;
         if (fixed && lineText?.includes(quotedSpec)) {
           const prefix = /^[\^~]/.test(entry.spec) ? entry.spec.charAt(0) : "";
-          finding2.fix = {
+          finding6.fix = {
             safety: "safe",
             edits: [
               {
@@ -59071,7 +59071,7 @@ var DEP_RULES = [
             ]
           };
         }
-        findings.push(finding2);
+        findings.push(finding6);
       }
       if (failure2) {
         ctx.note(`dependency check unavailable: ${failure2}`);
@@ -59246,7 +59246,7 @@ Your previous answer was rejected (${parsed.error}). Reply with JSON only.`
       }
       const findings = [];
       for (const item of verified.findings) {
-        const finding2 = {
+        const finding6 = {
           ruleId: "AIR-001",
           legacyId: "ai/review",
           category: "agent-safety",
@@ -59260,12 +59260,12 @@ Your previous answer was rejected (${parsed.error}). Reply with JSON only.`
           lineText: item.lineText
         };
         if (item.replacement !== void 0) {
-          finding2.fix = {
+          finding6.fix = {
             safety: "review",
             edits: [{ file: item.file, line: item.line, replacement: item.replacement }]
           };
         }
-        findings.push(finding2);
+        findings.push(finding6);
       }
       return findings;
     }
@@ -60092,6 +60092,1307 @@ var AGT_RULES = [
   AGT_024
 ];
 
+// ../rules/src/lines.ts
+var CACHE = /* @__PURE__ */ new WeakMap();
+function shipsAsCode(path) {
+  return isCode(path) && !isTest(path) && !isFixture(path) && !isProse(path) && !isData(path);
+}
+function scanAddedLines(ctx, scan3) {
+  let perContext = CACHE.get(ctx);
+  if (perContext === void 0) {
+    perContext = /* @__PURE__ */ new Map();
+    CACHE.set(ctx, perContext);
+  }
+  const cached2 = perContext.get(scan3.key);
+  if (cached2 !== void 0) return cached2;
+  const work = (async () => {
+    const hits5 = [];
+    const keep = scan3.keep ?? shipsAsCode;
+    for (const file2 of await filesToScan(ctx, keep)) {
+      for (const added of file2.lines) {
+        const text = added.text;
+        if (text.trim() === "") continue;
+        if (commentBody2(text) !== null) continue;
+        if (/^\s*(?:\*|\*\/)/.test(text)) continue;
+        for (const pattern of scan3.patterns) {
+          pattern.re.lastIndex = 0;
+          const match = pattern.re.exec(text);
+          if (match === null) continue;
+          const captured = (match[pattern.capture ?? 1] ?? "").trim();
+          if (pattern.accept !== void 0 && !pattern.accept(captured, text)) continue;
+          hits5.push({
+            ruleId: pattern.id,
+            file: file2.path,
+            line: added.line,
+            text,
+            match,
+            evidence: captured
+          });
+          break;
+        }
+      }
+    }
+    return hits5;
+  })();
+  perContext.set(scan3.key, work);
+  return work;
+}
+function lineRule(spec, hits5) {
+  return {
+    id: spec.id,
+    slug: spec.slug,
+    title: spec.title,
+    category: spec.category,
+    severity: spec.severity,
+    confidence: spec.confidence ?? "high",
+    passes: ["commit", "pr", "scheduled", "manual", "local"],
+    scope: "added-lines",
+    cost: "fast",
+    needs: [],
+    tier: spec.tier ?? 2,
+    ...spec.agentSensitive === void 0 ? {} : { agentSensitive: spec.agentSensitive },
+    docs: { catches: spec.catches, fix: spec.fix },
+    async detect(ctx) {
+      const findings = [];
+      for (const hit of await hits5(ctx)) {
+        if (hit.ruleId !== spec.id) continue;
+        findings.push({
+          ruleId: spec.id,
+          legacyId: spec.slug,
+          category: spec.category,
+          severity: spec.severity,
+          confidence: spec.confidence ?? "high",
+          file: hit.file,
+          line: hit.line,
+          title: spec.title,
+          why: spec.why,
+          fixHint: spec.fix,
+          lineText: hit.text
+        });
+      }
+      return findings;
+    }
+  };
+}
+async function statementAt(ctx, file2, line, maxLines = 12) {
+  const text = await ctx.view.read(file2);
+  if (text === null) {
+    const added = await ctx.view.added(file2);
+    const from = added.findIndex((entry) => entry.line === line);
+    if (from === -1) return "";
+    return joinUntilBalanced(
+      added.slice(from).map((entry) => entry.text),
+      maxLines
+    );
+  }
+  const bodies = text.split(/\r?\n/).slice(line - 1);
+  return joinUntilBalanced(bodies, maxLines);
+}
+function joinUntilBalanced(bodies, maxLines) {
+  const kept = [];
+  let depth = 0;
+  let opened = false;
+  for (const body of bodies.slice(0, maxLines)) {
+    kept.push(body);
+    for (const character of body) {
+      if (character === "(" || character === "{" || character === "[") {
+        depth += 1;
+        opened = true;
+      } else if (character === ")" || character === "}" || character === "]") {
+        depth -= 1;
+      }
+    }
+    if (!opened || depth <= 0) break;
+  }
+  return kept.join("\n");
+}
+function isPlainLiteral(value) {
+  const text = value.trim();
+  const quote = text[0];
+  if (quote === void 0) return false;
+  if (quote === "`") {
+    const end = closingBacktick(text);
+    if (end === -1) return false;
+    const body = text.slice(1, end);
+    if (body.includes("${")) return false;
+    return isStatementEnd(text.slice(end + 1));
+  }
+  if (quote !== '"' && quote !== "'") return false;
+  let index = 1;
+  while (index < text.length) {
+    const character = text[index];
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === quote) break;
+    index += 1;
+  }
+  if (index >= text.length) return false;
+  return isStatementEnd(text.slice(index + 1));
+}
+function isStatementEnd(rest) {
+  return /^[\s;,)}\]\u0026|]*$/.test(rest);
+}
+function closingBacktick(text) {
+  let index = 1;
+  while (index < text.length) {
+    const character = text[index];
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === "`") return index;
+    if (character === "$" && text[index + 1] === "{") {
+      const end = text.indexOf("}", index);
+      if (end === -1) return -1;
+      index = end + 1;
+      continue;
+    }
+    index += 1;
+  }
+  return -1;
+}
+function isInterpolated(value) {
+  return /\$\{|\bf["']|\bf"|\bF"|["']\s*%\s*[A-Za-z_(]|\.format\s*\(|\+\s*[A-Za-z_$[(]/.test(value);
+}
+
+// ../rules/src/web/index.ts
+var DYNAMIC = (value) => !isPlainLiteral(value);
+var PATTERNS = [
+  {
+    id: "WEB-001",
+    re: /\b(?:innerHTML|outerHTML)\s*\+?=\s*([^;]+)/,
+    accept: DYNAMIC
+  },
+  {
+    id: "WEB-001",
+    re: /\binsertAdjacentHTML\s*\(\s*["'][^"']*["']\s*,\s*([^)]+)\)/,
+    accept: DYNAMIC
+  },
+  {
+    id: "WEB-002",
+    re: /\b(?:eval|new\s+Function)\s*\(\s*(.+?)\s*\)?\s*;?\s*$/,
+    accept: DYNAMIC
+  },
+  {
+    id: "WEB-003",
+    re: /\bdocument\s*\.\s*(?:write|writeln)\s*\(\s*(.+?)\s*\)?\s*;?\s*$/,
+    accept: DYNAMIC
+  },
+  {
+    id: "WEB-004",
+    re: /dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:\s*([^}]+)/,
+    accept: DYNAMIC
+  },
+  {
+    id: "WEB-005",
+    re: /["'`]Access-Control-Allow-Origin["'`]\s*[:,]\s*([^;]+)/,
+    accept: (value) => /^\s*["'`]\*["'`]/.test(value)
+  },
+  {
+    id: "WEB-005",
+    re: /\borigin\s*:\s*([^,}]+)/,
+    accept: (value) => /^\s*["'`]\*["'`]/.test(value)
+  },
+  {
+    id: "WEB-006",
+    re: /\bres\.cookie\s*\((.+)$/
+  },
+  {
+    id: "WEB-006",
+    re: /["'`]Set-Cookie["'`]\s*,\s*(.+)$/
+  },
+  {
+    id: "WEB-007",
+    re: /\.postMessage\s*\([^,]+,\s*["'`]\*["'`]/
+  },
+  {
+    id: "WEB-008",
+    re: /\b(?:localStorage|sessionStorage)\s*\.\s*setItem\s*\(\s*["'`]([^"'`]+)["'`]/,
+    accept: (key) => /(token|jwt|bearer|auth|session|credential|secret|password|api[-_]?key|refresh)/i.test(key)
+  }
+];
+function webRule(spec) {
+  return lineRule({ ...spec, category: "web" }, hits);
+}
+function hits(ctx) {
+  return scanAddedLines(ctx, { key: "web", patterns: PATTERNS });
+}
+function finding2(hit, spec, severity, why, confidence = "high") {
+  return {
+    ruleId: spec.id,
+    legacyId: spec.slug,
+    category: "web",
+    severity,
+    confidence,
+    file: hit.file,
+    line: hit.line,
+    title: spec.title,
+    why,
+    fixHint: spec.fix,
+    lineText: hit.text
+  };
+}
+var DOM_SINK = {
+  id: "WEB-001",
+  slug: "web/dom-html-sink",
+  title: "Untrusted text written as HTML",
+  severity: "high",
+  catches: "Text assigned to `innerHTML`, `outerHTML` or `insertAdjacentHTML` that is not a literal",
+  fix: "Assign `textContent` for text, or pass the value through a sanitizer such as DOMPurify before it becomes markup",
+  why: "The value is parsed as HTML, so markup a visitor controls becomes markup the page runs."
+};
+var EVAL_SINK = {
+  id: "WEB-002",
+  slug: "web/dynamic-code-evaluation",
+  title: "A string is executed as code",
+  severity: "critical",
+  catches: "`eval` or `new Function` called with anything that is not a literal",
+  fix: "Replace the evaluation with data \u2014 a lookup table, a parser or a switch \u2014 so the string is never executed",
+  why: "Whatever reaches the string runs with the page's own privileges; there is no safe way to hand that power to a visitor."
+};
+var DOCUMENT_WRITE = {
+  id: "WEB-003",
+  slug: "web/document-write",
+  title: "`document.write` with a variable",
+  severity: "high",
+  catches: "`document.write` or `document.writeln` called with anything that is not a literal",
+  fix: "Build the node with `createElement` and `textContent`, or sanitize the string before writing it",
+  why: "The string is parsed as markup during page load \u2014 the same sink as `innerHTML`, with none of the escaping React or a template engine would add."
+};
+var REACT_HTML = {
+  id: "WEB-004",
+  slug: "web/react-dangerous-html",
+  title: "React markup bypasses escaping",
+  severity: "high",
+  catches: "`dangerouslySetInnerHTML` fed by anything that is not a literal",
+  fix: "Sanitize the HTML with DOMPurify and pass the sanitized string, or render the content as structured data",
+  why: "React escapes everything by design; this prop is the one way past that, so the string must already be sanitized."
+};
+var CORS_WILDCARD = {
+  id: "WEB-005",
+  slug: "web/cors-wildcard",
+  title: "Any origin may read the response",
+  severity: "medium",
+  catches: '`Access-Control-Allow-Origin: *` or a CORS `origin: "*"` option',
+  fix: "Allow the origins the product serves from an explicit allow-list, and keep credentialed endpoints off the wildcard entirely",
+  why: "The wildcard lets any site read this response from a visitor's browser."
+};
+var COOKIE_FLAGS = {
+  id: "WEB-006",
+  slug: "web/cookie-without-flags",
+  title: "Session cookie without its protective flags",
+  severity: "medium",
+  catches: "A server-set cookie whose statement omits `HttpOnly`, `Secure` or `SameSite`",
+  fix: 'Set `httpOnly: true`, `secure: true` and `sameSite: "lax"` (or `"strict"`) on every session cookie',
+  why: "A cookie without its flags is the easiest credential on the page to take."
+};
+var POSTMESSAGE_WILDCARD = {
+  id: "WEB-007",
+  slug: "web/postmessage-wildcard",
+  title: "Message posted to every frame",
+  severity: "medium",
+  catches: '`postMessage` addressed to `"*"` instead of a specific origin',
+  fix: "Pass the receiving application's exact origin as the second argument and check `event.origin` on the listener side",
+  why: "Any document that can frame the page receives the message, including one an attacker opened."
+};
+var TOKEN_IN_STORAGE = {
+  id: "WEB-008",
+  slug: "web/token-in-web-storage",
+  title: "Credential kept in web storage",
+  severity: "high",
+  catches: "A token, session or API key written to `localStorage` or `sessionStorage`",
+  fix: "Keep the credential in an `HttpOnly` cookie the page cannot read, so an injected script cannot exfiltrate it",
+  why: "Web storage is readable by every script on the origin, so one injected script takes the credential with it."
+};
+var corsWildcard = {
+  id: CORS_WILDCARD.id,
+  slug: CORS_WILDCARD.slug,
+  title: CORS_WILDCARD.title,
+  category: "web",
+  severity: CORS_WILDCARD.severity,
+  confidence: "high",
+  passes: ["commit", "pr", "scheduled", "manual", "local"],
+  scope: "added-lines",
+  cost: "fast",
+  needs: [],
+  tier: 2,
+  docs: { catches: CORS_WILDCARD.catches, fix: CORS_WILDCARD.fix },
+  async detect(ctx) {
+    const findings = [];
+    const credentialed = /* @__PURE__ */ new Map();
+    for (const hit of await hits(ctx)) {
+      if (hit.ruleId !== CORS_WILDCARD.id) continue;
+      let hasCredentials = credentialed.get(hit.file);
+      if (hasCredentials === void 0) {
+        const file2 = await ctx.view.read(hit.file);
+        hasCredentials = /credentials\s*:\s*true|Access-Control-Allow-Credentials/i.test(file2 ?? "");
+        credentialed.set(hit.file, hasCredentials);
+      }
+      findings.push(
+        finding2(
+          hit,
+          CORS_WILDCARD,
+          hasCredentials ? "high" : "medium",
+          hasCredentials ? "The file that sets the wildcard origin also mentions credentials, so any site can read an authenticated response \u2014 a combination browsers are meant to block and proxies routinely re-open." : "The wildcard lets any site read this response; a page opened in the same browser can call it with whatever the visitor is signed in to."
+        )
+      );
+    }
+    return findings;
+  }
+};
+var COOKIE_NAME = /\(\s*["'`]([^"'`]+)["'`]/;
+var SENSITIVE_NAME2 = /(session|token|auth|sid|jwt|refresh)/i;
+var FLAGS = ["HttpOnly", "Secure", "SameSite"];
+var cookieFlags = {
+  id: COOKIE_FLAGS.id,
+  slug: COOKIE_FLAGS.slug,
+  title: COOKIE_FLAGS.title,
+  category: "web",
+  severity: COOKIE_FLAGS.severity,
+  confidence: "medium",
+  passes: ["commit", "pr", "scheduled", "manual", "local"],
+  scope: "added-lines",
+  cost: "fast",
+  needs: [],
+  tier: 2,
+  docs: { catches: COOKIE_FLAGS.catches, fix: COOKIE_FLAGS.fix },
+  async detect(ctx) {
+    const findings = [];
+    for (const hit of await hits(ctx)) {
+      if (hit.ruleId !== COOKIE_FLAGS.id) continue;
+      const statement = await statementAt(ctx, hit.file, hit.line);
+      const body = statement === "" ? hit.text : statement;
+      const missing = FLAGS.filter((flag) => !new RegExp(flag, "i").test(body));
+      if (missing.length === 0) continue;
+      const name = COOKIE_NAME.exec(hit.text)?.[1] ?? "";
+      findings.push(
+        finding2(
+          hit,
+          COOKIE_FLAGS,
+          SENSITIVE_NAME2.test(name) ? "high" : "medium",
+          `The cookie statement omits ${missing.join(", ")}: without HttpOnly any script on the page can read it, without Secure it can travel over plain HTTP, and without SameSite another site can send it.`,
+          "medium"
+        )
+      );
+    }
+    return findings;
+  }
+};
+var WEB_RULES = [
+  webRule(DOM_SINK),
+  webRule(EVAL_SINK),
+  webRule(DOCUMENT_WRITE),
+  webRule(REACT_HTML),
+  corsWildcard,
+  cookieFlags,
+  webRule(POSTMESSAGE_WILDCARD),
+  webRule(TOKEN_IN_STORAGE)
+];
+
+// ../rules/src/py/index.ts
+var DYNAMIC2 = (value) => !isPlainLiteral(value);
+var PYTHON = (path) => {
+  const extension = extensionOf(path);
+  if (extension !== ".py" && extension !== ".pyi") return false;
+  if (isTest(path)) return false;
+  if (/(^|\/)(fixtures?|testdata|examples?)\//.test(path)) return false;
+  return baseName(path) !== "conftest.py";
+};
+var PATTERNS2 = [
+  {
+    id: "PYT-001",
+    re: /\byaml\s*\.\s*(?:load|load_all)\s*\(\s*([^;]+)$/,
+    accept: (value) => !/(SafeLoader|CSafeLoader|Loader\s*=\s*(?:yaml\s*\.\s*)?(?:CSafe|Safe))/.test(value)
+  },
+  {
+    id: "PYT-002",
+    re: /\b(?:pickle|cPickle|dill)\s*\.\s*(?:load|loads)\s*\(/
+  },
+  {
+    id: "PYT-004",
+    re: /\b(?:app|application|server)\s*\.\s*run\s*\([^)]*\bdebug\s*=\s*True/
+  },
+  {
+    id: "PYT-004",
+    re: /^\s*(?:DEBUG|FLASK_DEBUG|DEV_MODE)\s*=\s*True\b/
+  },
+  {
+    id: "PYT-005",
+    re: /\bos\s*\.\s*(?:system|popen)\s*\(\s*([^;]+)$/,
+    accept: DYNAMIC2
+  },
+  {
+    id: "PYT-005",
+    re: /\b(?:eval|exec)\s*\(\s*([^;]+)$/,
+    accept: DYNAMIC2
+  },
+  {
+    id: "PYT-003",
+    re: /\bsubprocess\s*\.\s*(?:run|call|check_call|check_output|Popen|getoutput|getstatusoutput)\s*\(/
+  }
+];
+function pyRule(spec) {
+  return lineRule({ ...spec, category: "python" }, hits2);
+}
+function hits2(ctx) {
+  return scanAddedLines(ctx, { key: "python", patterns: PATTERNS2, keep: PYTHON });
+}
+function finding3(hit, spec, why) {
+  return {
+    ruleId: spec.id,
+    legacyId: spec.slug,
+    category: "python",
+    severity: spec.severity,
+    confidence: "high",
+    file: hit.file,
+    line: hit.line,
+    title: spec.title,
+    why,
+    fixHint: spec.fix,
+    lineText: hit.text
+  };
+}
+var YAML_LOAD = {
+  id: "PYT-001",
+  slug: "python/unsafe-yaml-load",
+  title: "YAML parsed into arbitrary objects",
+  severity: "high",
+  catches: "`yaml.load` without `SafeLoader`",
+  fix: "Use `yaml.safe_load(data)`, or pass `Loader=yaml.SafeLoader` when the extra arguments are needed",
+  why: "The default loader builds Python objects from the document, so a `!!python/object` tag in the input runs code in the parser."
+};
+var PICKLE_LOAD = {
+  id: "PYT-002",
+  slug: "python/unsafe-pickle-load",
+  title: "Pickle deserialized from a stream",
+  severity: "high",
+  catches: "`pickle.load` or `pickle.loads` on data the process did not write itself",
+  fix: "Send JSON instead, or sign the payload and verify the signature before unpickling it",
+  why: "Unpickling is code execution by design; a payload controls which constructors the interpreter runs."
+};
+var SHELL_TRUE = {
+  id: "PYT-003",
+  slug: "python/subprocess-shell-true",
+  title: "Command built as a string and run through a shell",
+  severity: "critical",
+  catches: "`subprocess` called with `shell=True` and a command it builds from values",
+  fix: "Pass an argument list without `shell=True`, so the values are arguments rather than shell syntax",
+  why: "With `shell=True` the command line is parsed by `/bin/sh`, so a semicolon or a `$(\u2026)` in an interpolated value is a second command."
+};
+var DEBUG_ON = {
+  id: "PYT-004",
+  slug: "python/debug-server",
+  title: "Framework debug mode left on",
+  severity: "medium",
+  catches: "`debug=True` on the development server or `DEBUG = True` in settings",
+  fix: "Take debug mode from the environment and default it to false in the deployed configuration",
+  why: "Debug mode answers with a traceback and an interactive console to whoever can reach the port \u2014 Werkzeug's console runs code, and Django lists every setting it knows."
+};
+var SHELL_FROM_VALUE = {
+  id: "PYT-005",
+  slug: "python/shell-from-value",
+  title: "Value executed as a shell command",
+  severity: "critical",
+  catches: "`os.system`, `os.popen`, `eval` or `exec` called with a variable",
+  fix: "Call the program directly with an argument list, and parse the value the code needs instead of evaluating it",
+  why: "The string is handed to the shell or the interpreter, so whatever the value contains is executed with the process's permissions."
+};
+var shellTrue = {
+  id: SHELL_TRUE.id,
+  slug: SHELL_TRUE.slug,
+  title: SHELL_TRUE.title,
+  category: "python",
+  severity: SHELL_TRUE.severity,
+  confidence: "high",
+  passes: ["commit", "pr", "scheduled", "manual", "local"],
+  scope: "added-lines",
+  cost: "fast",
+  needs: [],
+  tier: 1,
+  docs: { catches: SHELL_TRUE.catches, fix: SHELL_TRUE.fix },
+  async detect(ctx) {
+    const findings = [];
+    for (const hit of await hits2(ctx)) {
+      if (hit.ruleId !== SHELL_TRUE.id) continue;
+      const statement = await statementAt(ctx, hit.file, hit.line);
+      const body = statement === "" ? hit.text : statement;
+      if (!/\bshell\s*=\s*True\b/.test(body)) continue;
+      if (!/\bf["']|\$\{|\bformat\s*\(|["']\s*\+|\+\s*[A-Za-z_]|%\s*[A-Za-z_(]/.test(body)) continue;
+      findings.push(finding3(hit, SHELL_TRUE, SHELL_TRUE.why));
+    }
+    return findings;
+  }
+};
+var PY_RULES = [
+  pyRule(YAML_LOAD),
+  pyRule(PICKLE_LOAD),
+  shellTrue,
+  pyRule(DEBUG_ON),
+  pyRule(SHELL_FROM_VALUE)
+];
+
+// ../rules/src/and/index.ts
+var isManifest = (path) => baseName(path) === "AndroidManifest.xml";
+var isAndroidSource = (path) => {
+  const extension = extensionOf(path);
+  if (extension !== ".java" && extension !== ".kt" && extension !== ".kts") return false;
+  return shipsAsCode(path) && !isTest(path);
+};
+async function manifestsToScan(ctx) {
+  const cases = [];
+  for (const file2 of await ctx.view.files()) {
+    if (!isManifest(file2.path)) continue;
+    if (isIgnored(file2.path, ctx.config.ignore.paths)) continue;
+    const added = await ctx.view.added(file2.path);
+    const text = await ctx.view.read(file2.path) ?? wholeFileFromAdditions(added);
+    if (text === null) continue;
+    cases.push({ path: file2.path, added: new Set(added.map((line) => line.line)), text });
+  }
+  return cases;
+}
+function lineAt2(text, offset) {
+  let line = 1;
+  for (let index = 0; index < offset; index += 1) {
+    if (text[index] === "\n") line += 1;
+  }
+  return line;
+}
+function finding4(file2, line, spec, why = spec.why) {
+  return {
+    ruleId: spec.id,
+    legacyId: spec.slug,
+    category: "android",
+    severity: spec.severity,
+    confidence: "high",
+    file: file2,
+    line,
+    title: spec.title,
+    why,
+    fixHint: spec.fix
+  };
+}
+var EXPORTED = {
+  id: "AND-001",
+  slug: "android/exported-without-permission",
+  title: "Component exported to every app on the device",
+  severity: "high",
+  catches: 'A component marked `android:exported="true"` without an `android:permission`',
+  fix: 'Add a signature-level `android:permission` to the component, or set `android:exported="false"` if nothing outside the app needs it',
+  why: "Any installed application can start an exported component with whatever extras it likes; without a permission the component has no way to tell a stranger from the launcher."
+};
+var DEBUGGABLE = {
+  id: "AND-002",
+  slug: "android/debuggable-release",
+  title: "Debuggable build flag",
+  severity: "high",
+  catches: '`android:debuggable="true"` in the manifest',
+  fix: "Remove the attribute; debug builds set it through the build type, and a release manifest must not carry it",
+  why: "A debuggable app allows `run-as`, a debugger attach and a copy of the app's private data on any device it is installed on."
+};
+var CLEARTEXT = {
+  id: "AND-003",
+  slug: "android/cleartext-traffic",
+  title: "Plain HTTP allowed for the whole app",
+  severity: "medium",
+  catches: '`android:usesCleartextTraffic="true"` or a network security config that permits cleartext',
+  fix: "Remove the flag, and if one host genuinely needs cleartext, allow that host only in `network_security_config.xml`",
+  why: "One flag turns off the platform's protection for every request the app makes, so any network on the path can read or rewrite the traffic."
+};
+var WEBVIEW_BRIDGE = {
+  id: "AND-004",
+  slug: "android/webview-javascript-bridge",
+  title: "WebView exposes app objects to page JavaScript",
+  severity: "high",
+  catches: "`addJavascriptInterface` called on a WebView",
+  fix: "Serve the page from a fixed https origin, restrict navigation, and expose a single narrow interface annotated `@JavascriptInterface`",
+  why: "Every script the WebView loads can call the bridged object, so a page injected into the view inherits the app's permissions."
+};
+var COMPONENT = /<(activity|activity-alias|service|receiver|provider)\b((?:[^>"]|"[^"]*")*)>/g;
+function exportedWithoutPermission(manifest) {
+  const findings = [];
+  COMPONENT.lastIndex = 0;
+  for (const match of manifest.text.matchAll(COMPONENT)) {
+    const attributes = match[2] ?? "";
+    if (!/android:exported\s*=\s*"true"/.test(attributes)) continue;
+    if (/android:permission\s*=/.test(attributes)) continue;
+    const line = lineAt2(manifest.text, match.index ?? 0);
+    if (!manifest.added.has(line)) continue;
+    findings.push(
+      finding4(manifest.path, line, EXPORTED, `${match[1]} is exported with no permission, so any app on the device can start it.`)
+    );
+  }
+  return findings;
+}
+function attributeFindings(manifest, spec, pattern) {
+  const findings = [];
+  for (const match of manifest.text.matchAll(pattern)) {
+    const line = lineAt2(manifest.text, match.index ?? 0);
+    if (!manifest.added.has(line)) continue;
+    findings.push(finding4(manifest.path, line, spec));
+  }
+  return findings;
+}
+function manifestRule(spec, detect) {
+  return {
+    id: spec.id,
+    slug: spec.slug,
+    title: spec.title,
+    category: "android",
+    severity: spec.severity,
+    confidence: "high",
+    passes: ["commit", "pr", "scheduled", "manual", "local"],
+    scope: "added-lines",
+    cost: "fast",
+    needs: [],
+    tier: 2,
+    docs: { catches: spec.catches, fix: spec.fix },
+    async detect(ctx) {
+      const findings = [];
+      for (const manifest of await manifestsToScan(ctx)) findings.push(...detect(manifest));
+      return findings;
+    }
+  };
+}
+var WEBVIEW_PATTERNS = [
+  { id: WEBVIEW_BRIDGE.id, re: /\.addJavascriptInterface\s*\(/ },
+  { id: WEBVIEW_BRIDGE.id, re: /\bsetAllowFileAccessFromFileURLs\s*\(\s*true\s*\)/ }
+];
+var AND_RULES = [
+  manifestRule(EXPORTED, exportedWithoutPermission),
+  manifestRule(
+    DEBUGGABLE,
+    (manifest) => attributeFindings(manifest, DEBUGGABLE, /android:debuggable\s*=\s*"true"/g)
+  ),
+  manifestRule(
+    CLEARTEXT,
+    (manifest) => attributeFindings(
+      manifest,
+      CLEARTEXT,
+      /android:usesCleartextTraffic\s*=\s*"true"|cleartextTrafficPermitted\s*=\s*"true"/g
+    )
+  ),
+  lineRule(
+    {
+      id: WEBVIEW_BRIDGE.id,
+      slug: WEBVIEW_BRIDGE.slug,
+      title: WEBVIEW_BRIDGE.title,
+      category: "android",
+      severity: WEBVIEW_BRIDGE.severity,
+      catches: WEBVIEW_BRIDGE.catches,
+      fix: WEBVIEW_BRIDGE.fix,
+      why: WEBVIEW_BRIDGE.why
+    },
+    (ctx) => scanAddedLines(ctx, {
+      key: "android-webview",
+      patterns: WEBVIEW_PATTERNS,
+      keep: isAndroidSource
+    })
+  )
+];
+
+// ../rules/src/bugs/index.ts
+var REQUEST_INPUT = String.raw`(?:\breq\.(?:params|query|body|url|headers|files)|\brequest\.(?:args|form|json|files|params|query|body|values|GET|POST|url)|\bctx\.(?:params|req|query)|\bsearchParams\b|\bparams\s*\[|\bfile\.(?:name|originalname)\b)`;
+function callWithRequestInput(callee) {
+  return new RegExp(`^(.{0,300}${callee}\\s*\\(\\s*[^)]*?${REQUEST_INPUT}.*)$`);
+}
+function firstArgument(line) {
+  const open3 = line.indexOf("(");
+  if (open3 === -1) return line;
+  let depth = 0;
+  let quote = "";
+  for (let index = open3 + 1; index < line.length; index += 1) {
+    const character = line[index] ?? "";
+    if (quote !== "") {
+      if (character === "\\") {
+        index += 1;
+        continue;
+      }
+      if (character === quote) quote = "";
+      continue;
+    }
+    if (character === '"' || character === "'" || character === "`") {
+      quote = character;
+      continue;
+    }
+    if (character === "(" || character === "[" || character === "{") {
+      depth += 1;
+      continue;
+    }
+    if (character === ")" || character === "]" || character === "}") {
+      if (depth === 0) return line.slice(open3 + 1, index);
+      depth -= 1;
+      continue;
+    }
+    if (character === "," && depth === 0) return line.slice(open3 + 1, index);
+  }
+  return line.slice(open3 + 1);
+}
+function buildsCommand(line) {
+  return isInterpolated(firstArgument(line));
+}
+var PATTERNS3 = [
+  {
+    id: "BUG-001",
+    re: /^(.{0,300}(?:SELECT\s+[*\w"(]|INSERT\s+INTO\s+[\w]|UPDATE\s+[\w".]+\s+SET\b|DELETE\s+FROM\s+[\w]|MERGE\s+INTO\s+[\w]|TRUNCATE\s+TABLE\s+[\w]).*)$/i,
+    accept: (line) => isInterpolated(line)
+  },
+  {
+    id: "BUG-002",
+    re: /^(.{0,300}(?<![.\w$])\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync)\s*\(.*)$/,
+    accept: (line) => buildsCommand(line) && (!/\bspawn(Sync)?\s*\(/.test(line) || /shell\s*:\s*true/.test(line))
+  },
+  {
+    id: "BUG-002",
+    re: /^(.{0,300}\b(?:child_process|childProcess|cp)\s*\.\s*(?:exec|execSync|execFile|spawn|spawnSync)\s*\(.*)$/,
+    accept: (line) => buildsCommand(line) && (!/\.\s*spawn(Sync)?\s*\(/.test(line) || /shell\s*:\s*true/.test(line))
+  },
+  { id: "BUG-003", re: callWithRequestInput(String.raw`\bpath\s*\.\s*(?:join|resolve)`) },
+  { id: "BUG-003", re: callWithRequestInput(String.raw`(?<![.\w$])(?:join|resolve)`) },
+  {
+    id: "BUG-003",
+    re: callWithRequestInput(
+      String.raw`\b(?:readFile|readFileSync|createReadStream|sendFile|writeFile|writeFileSync|open)`
+    )
+  },
+  {
+    id: "BUG-004",
+    re: /^(.{0,300}(?:\b(?:exec|execSync|spawn|spawnSync|execFile)\s*\(|os\s*\.\s*(?:system|popen)\s*\()[^)]*(?:process\.env\.|os\.environ\[|os\.getenv\s*\()).*$/
+  }
+];
+function hits3(ctx) {
+  return scanAddedLines(ctx, { key: "bugs", patterns: PATTERNS3 });
+}
+function bugRule(spec) {
+  return lineRule({ ...spec, category: "bugs" }, hits3);
+}
+var SQL_FROM_STRINGS = {
+  id: "BUG-001",
+  slug: "bugs/sql-built-by-interpolation",
+  title: "Query assembled from strings",
+  severity: "critical",
+  catches: "A SQL statement in a string that interpolates a value into it",
+  fix: "Pass the value as a bound parameter (`$1`, `?`, or the query builder's argument) instead of putting it in the statement",
+  why: "The database cannot tell the value from the statement once they are one string, so a quote in the value ends the value and starts SQL."
+};
+var SHELL_FROM_STRINGS = {
+  id: "BUG-002",
+  slug: "bugs/shell-built-by-interpolation",
+  title: "Shell command assembled from strings",
+  severity: "critical",
+  catches: "`exec`, `spawn` or a `child_process` call whose command is built with an interpolation",
+  fix: "Use `execFile`/`spawn` with an argument array, and validate any value that has to reach the command line",
+  why: "The command line is parsed by a shell, so `;`, `&&` or `$(\u2026)` in an interpolated value is a second command with the process's permissions."
+};
+var PATH_FROM_REQUEST = {
+  id: "BUG-003",
+  slug: "bugs/path-from-request",
+  title: "File path built from request input",
+  severity: "high",
+  catches: "A filesystem path assembled from request data without a containment check",
+  fix: "Resolve the path against a fixed root and reject the request unless the resolved path is still inside that root",
+  why: "`..` in the value walks out of the directory the code meant to read, which turns a file read into a read of `/etc/passwd` or the app's own `.env`."
+};
+var ENV_AS_COMMAND = {
+  id: "BUG-004",
+  slug: "bugs/environment-as-command",
+  title: "Environment variable executed",
+  severity: "high",
+  catches: "A shell call whose command or arguments come straight from an environment variable",
+  fix: "Keep the command a constant in the code and let the environment supply values, not programs",
+  why: "Whoever can set that variable \u2014 a CI variable, a `.env` file, a compromised parent process \u2014 chooses what runs."
+};
+var BUG_RULES = [
+  bugRule(SQL_FROM_STRINGS),
+  bugRule(SHELL_FROM_STRINGS),
+  bugRule(PATH_FROM_REQUEST),
+  bugRule(ENV_AS_COMMAND)
+];
+
+// ../rules/src/env/index.ts
+var EXAMPLE = /\.(?:example|sample|template|dist|schema|md|txt)$/i;
+function isEnvFile(path) {
+  const name = baseName(path);
+  if (!/^\.?env(\.[\w-]+)?$/i.test(name) && !/\.env$/i.test(name)) return false;
+  if (EXAMPLE.test(name)) return false;
+  return true;
+}
+function shipsEnv(path) {
+  if (isTest(path) || isFixture(path) || isProse(path) || isData(path)) return false;
+  return shipsAsCode(path) || isEnvFile(path) || /\.(?:ini|conf|cfg|properties)$/i.test(path);
+}
+var PUBLIC_PREFIX = /^(?:NEXT_PUBLIC_|VITE_|PUBLIC_|EXPO_PUBLIC_|REACT_APP_|NUXT_PUBLIC_|GATSBY_|VUE_APP_)/;
+var SECRET_WORD = /(SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE|CREDENTIAL|AUTH_KEY|SIGNING|SALT)/;
+var PATTERNS4 = [
+  {
+    id: "ENV-002",
+    re: /\b((?:NEXT_PUBLIC_|VITE_|PUBLIC_|EXPO_PUBLIC_|REACT_APP_|NUXT_PUBLIC_|GATSBY_|VUE_APP_)[A-Z0-9_]+)\s*[:=]\s*["'`]?([^"'`\s,)]+)/,
+    capture: 2,
+    accept: (value, line) => {
+      const name = /\b((?:NEXT_PUBLIC_|VITE_|PUBLIC_|EXPO_PUBLIC_|REACT_APP_|NUXT_PUBLIC_|GATSBY_|VUE_APP_)[A-Z0-9_]+)/.exec(
+        line
+      )?.[1];
+      if (name === void 0) return false;
+      if (!PUBLIC_PREFIX.test(name) || !SECRET_WORD.test(name.slice(name.indexOf("_") + 1))) return false;
+      if (/^(?:process\.env|import\.meta|\$\{|\$[A-Z])/.test(value)) return false;
+      return !looksLikePlaceholder(value);
+    }
+  },
+  {
+    id: "ENV-003",
+    re: /\bNODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0\b/
+  },
+  {
+    id: "ENV-003",
+    re: /\bPYTHONHTTPSVERIFY\s*[:=]\s*["']?0\b/
+  },
+  {
+    id: "ENV-003",
+    re: /\bGIT_SSL_NO_VERIFY\s*[:=]\s*["']?(?:1|true)\b/i
+  },
+  {
+    id: "ENV-003",
+    re: /(?:--strict-ssl\s*=\s*false|\bstrict-ssl\s*=\s*false|\bnpm\s+config\s+set\s+strict-ssl\s+false)/i
+  },
+  {
+    id: "ENV-003",
+    re: /\b(?:curl|wget)\b[^\n]*\s(?:--insecure|-k|--no-check-certificate)\b/
+  }
+];
+function envRule(spec) {
+  return lineRule({ ...spec, category: "env" }, hits4);
+}
+function hits4(ctx) {
+  return scanAddedLines(ctx, { key: "env", patterns: PATTERNS4, keep: shipsEnv });
+}
+var ENV_IN_GIT = {
+  id: "ENV-001",
+  slug: "env/dotenv-committed",
+  title: "A live `.env` file is committed",
+  severity: "critical",
+  catches: "A `.env` file in the repository that carries real values rather than placeholders",
+  fix: "Remove the file from the repository and from its history, rotate every value it held, and keep only an `.env.example` with empty or placeholder values",
+  why: "Everything in the file is readable by anyone who can read the repository, and the values stay in the history after the file is deleted."
+};
+var PUBLIC_SECRET = {
+  id: "ENV-002",
+  slug: "env/public-prefixed-secret",
+  title: "Secret exposed to the browser by its variable name",
+  severity: "high",
+  catches: "A secret-looking value under a prefix the bundler inlines into client code (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, \u2026)",
+  fix: "Drop the public prefix and read the value on the server, then expose only the result the page needs",
+  why: "These prefixes exist to tell the bundler to substitute the value into the JavaScript it ships, so the secret is in the bundle every visitor downloads."
+};
+var TLS_OFF = {
+  id: "ENV-003",
+  slug: "env/tls-verification-disabled",
+  title: "TLS certificate verification turned off",
+  severity: "high",
+  catches: "A setting that disables certificate verification (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl --insecure`, \u2026)",
+  fix: "Remove the override and fix the certificate or the trust store; a pinned CA bundle is the supported way to trust a private endpoint",
+  why: "Without verification the connection is encrypted to whoever answers first, which is exactly what an attacker on the path is waiting for."
+};
+var DEBUG_ON2 = {
+  id: "ENV-004",
+  slug: "env/debug-mode-in-config",
+  title: "Debug mode left on in a configuration file",
+  severity: "low",
+  catches: "`DEBUG`, `FLASK_DEBUG` or `NODE_ENV=development` set in a file the deployment reads",
+  fix: "Take the flag from the deployment environment and default it to off, so a copied configuration cannot ship it",
+  why: "Debug mode widens what the process reports and sometimes what it executes; the configuration is shared by every environment it is copied into."
+};
+var ENV_ASSIGNMENT = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+function isConfigFile(path) {
+  if (isTest(path) || isFixture(path) || isProse(path)) return false;
+  if (isEnvFile(path)) return true;
+  return /(^|\/)(?:Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml|[^/]+\.(?:ya?ml|toml|ini|conf|cfg))$/i.test(
+    path
+  );
+}
+var DEBUG_FLAG = /^\s*(?:-\s*)?(?:export\s+)?(?:DEBUG|FLASK_DEBUG|DJANGO_DEBUG|DEV_MODE|APP_DEBUG)\s*[:=]\s*["']?(?:true|1|True|TRUE)\b/;
+var DEVELOPMENT_ENV = /^\s*(?:-\s*)?(?:export\s+)?NODE_ENV\s*[:=]\s*["']?development\b/;
+function debugRule() {
+  return {
+    id: DEBUG_ON2.id,
+    slug: DEBUG_ON2.slug,
+    title: DEBUG_ON2.title,
+    category: "env",
+    severity: DEBUG_ON2.severity,
+    confidence: "medium",
+    passes: ["commit", "pr", "scheduled", "manual", "local"],
+    scope: "added-lines",
+    cost: "fast",
+    needs: [],
+    tier: 3,
+    docs: { catches: DEBUG_ON2.catches, fix: DEBUG_ON2.fix },
+    async detect(ctx) {
+      const findings = [];
+      for (const file2 of await filesToScan(ctx, isConfigFile)) {
+        for (const added of file2.lines) {
+          if (!DEBUG_FLAG.test(added.text) && !DEVELOPMENT_ENV.test(added.text)) continue;
+          findings.push({
+            ruleId: DEBUG_ON2.id,
+            legacyId: DEBUG_ON2.slug,
+            category: "env",
+            severity: DEBUG_ON2.severity,
+            confidence: "medium",
+            file: file2.path,
+            line: added.line,
+            title: DEBUG_ON2.title,
+            why: DEBUG_ON2.why,
+            fixHint: DEBUG_ON2.fix,
+            lineText: added.text
+          });
+        }
+      }
+      return findings;
+    }
+  };
+}
+function envFileRule() {
+  return {
+    id: ENV_IN_GIT.id,
+    slug: ENV_IN_GIT.slug,
+    title: ENV_IN_GIT.title,
+    category: "env",
+    severity: ENV_IN_GIT.severity,
+    confidence: "high",
+    passes: ["commit", "pr", "scheduled", "manual", "local"],
+    scope: "added-lines",
+    cost: "fast",
+    needs: [],
+    tier: 1,
+    agentSensitive: true,
+    docs: { catches: ENV_IN_GIT.catches, fix: ENV_IN_GIT.fix },
+    async detect(ctx) {
+      const findings = [];
+      for (const file2 of await filesToScan(ctx, isEnvFile)) {
+        for (const added of file2.lines) {
+          const match = ENV_ASSIGNMENT.exec(added.text);
+          if (match === null) continue;
+          const value = (match[2] ?? "").trim();
+          if (value === "" || value.startsWith("#")) continue;
+          if (looksLikePlaceholder(value)) continue;
+          findings.push({
+            ruleId: ENV_IN_GIT.id,
+            legacyId: ENV_IN_GIT.slug,
+            category: "env",
+            severity: ENV_IN_GIT.severity,
+            confidence: "high",
+            file: file2.path,
+            line: added.line,
+            title: ENV_IN_GIT.title,
+            why: `${match[1]} carries a value in a file git tracks, so it is readable by everyone with repository access and stays in the history.`,
+            fixHint: ENV_IN_GIT.fix,
+            lineText: `${match[1]}=`
+          });
+        }
+      }
+      return findings;
+    }
+  };
+}
+var ENV_RULES = [
+  envFileRule(),
+  envRule(PUBLIC_SECRET),
+  envRule(TLS_OFF),
+  debugRule()
+];
+
+// ../rules/src/iac/index.ts
+var KINDS = /^(?:Pod|Deployment|StatefulSet|DaemonSet|Job|CronJob|ReplicaSet|ReplicationController)$/;
+function isKubernetesFile(path) {
+  if (extensionOf(path) !== ".yaml" && extensionOf(path) !== ".yml") return false;
+  if (isTest(path) || isProse(path)) return false;
+  return !/(^|\/)(?:docker-)?compose[^/]*\.ya?ml$/.test(path);
+}
+function isTerraformFile(path) {
+  return extensionOf(path) === ".tf" && !isTest(path);
+}
+async function readFiles(ctx, keep) {
+  const files = [];
+  for (const info2 of await ctx.view.files()) {
+    if (!keep(info2.path)) continue;
+    if (isIgnored(info2.path, ctx.config.ignore.paths)) continue;
+    const text = await ctx.view.read(info2.path);
+    if (text === null) continue;
+    const added = await ctx.view.added(info2.path);
+    files.push({
+      path: info2.path,
+      added: new Set(added.map((line) => line.line)),
+      lines: text.split(/\r?\n/)
+    });
+  }
+  return files;
+}
+function looksLikeKubernetes(file2) {
+  const text = file2.lines.join("\n");
+  if (!/^\s*apiVersion\s*:/m.test(text)) return false;
+  const kind = /^\s*kind\s*:\s*["']?([A-Za-z]+)/m.exec(text)?.[1];
+  return kind !== void 0 && KINDS.test(kind);
+}
+function finding5(file2, line, spec, why) {
+  return {
+    ruleId: spec.id,
+    legacyId: spec.slug,
+    category: "containers",
+    severity: spec.severity,
+    confidence: "high",
+    file: file2,
+    line,
+    title: spec.title,
+    why,
+    fixHint: spec.fix
+  };
+}
+var PRIVILEGED = {
+  id: "IAC-001",
+  slug: "iac/privileged-container",
+  title: "Container runs privileged",
+  severity: "critical",
+  catches: "`privileged: true` in a Kubernetes pod spec",
+  fix: "Drop the flag and grant the one capability the workload needs with `capabilities.add` (for example `NET_ADMIN`)",
+  why: "A privileged container has every capability and the host's devices, so escaping it is a configuration step rather than an exploit."
+};
+var HOST_PATH = {
+  id: "IAC-002",
+  slug: "iac/host-path-mount",
+  title: "Host directory mounted into the container",
+  severity: "high",
+  catches: "A `hostPath` volume whose path is not empty",
+  fix: "Mount a `configMap`, a `secret` or a `persistentVolumeClaim` instead; if the node's filesystem is genuinely needed, mount one file read-only",
+  why: "A hostPath mount exposes the node's filesystem to the pod, which is the first step of every container escape: the kubelet's credentials live on that disk."
+};
+var HOST_NAMESPACE = {
+  id: "IAC-003",
+  slug: "iac/host-namespace",
+  title: "Pod shares a host namespace",
+  severity: "high",
+  catches: "`hostNetwork`, `hostPID` or `hostIPC` set to true",
+  fix: "Remove the flag; reach the node's services through a Service or a NetworkPolicy rather than the host's namespace",
+  why: "Sharing the host network or process namespace lets the pod see and reach everything on the node, including the kubelet and the other tenants' processes."
+};
+var NO_NON_ROOT = {
+  id: "IAC-004",
+  slug: "iac/no-run-as-non-root",
+  title: "Pod may run as root",
+  severity: "medium",
+  catches: "A workload spec with no `runAsNonRoot: true` anywhere",
+  fix: "Set `securityContext.runAsNonRoot: true` (and `runAsUser: 1000`) at pod level, and `allowPrivilegeEscalation: false` on the container",
+  why: "Without the flag the container's user is whatever the image says, and an image that defaults to root turns a file-write bug into a host compromise."
+};
+var OPEN_INGRESS = {
+  id: "IAC-005",
+  slug: "iac/open-ingress",
+  title: "Security group open to the internet on an administrative port",
+  severity: "high",
+  catches: "An ingress rule with `0.0.0.0/0` on a database or administration port",
+  fix: "Restrict the CIDR to the network that needs the port, or put the service behind a bastion or a VPN",
+  why: "A database or SSH port reachable from every address on the internet is scanned within minutes of being created, and the credential is the only thing left in the way."
+};
+var PUBLIC_ACL = {
+  id: "IAC-006",
+  slug: "iac/public-bucket-acl",
+  title: "Storage made public by its ACL",
+  severity: "high",
+  catches: "A bucket ACL of `public-read` or `public-read-write`",
+  fix: "Remove the ACL, keep the bucket private, and serve files through signed URLs or a CDN with an origin access identity",
+  why: "A public ACL publishes every object the bucket holds, including the ones written later, and `public-read-write` lets anyone overwrite them."
+};
+var HARDCODED_CREDENTIAL = {
+  id: "IAC-007",
+  slug: "iac/hardcoded-credential",
+  title: "Cloud credential written into the definition",
+  severity: "critical",
+  catches: "An access key, secret key or password assigned as a literal in a Terraform file",
+  fix: "Read the value from a variable marked `sensitive` and supplied by the environment or a secret manager",
+  why: "The file is the infrastructure's source of truth, so the credential is in version control, in every clone, and in the state file the next apply writes."
+};
+var SENSITIVE_PORTS = /* @__PURE__ */ new Set(["21", "22", "23", "3306", "3389", "5432", "5433", "6379", "9200", "27017", "11211"]);
+var PORT_AFTER = /(?:from_port|port)\s*=\s*(\d+)/;
+var OPEN_CIDR = /0\.0\.0\.0\/0/;
+function kubernetesFindings(file2) {
+  const findings = [];
+  file2.lines.forEach((text, index) => {
+    const line = index + 1;
+    if (!file2.added.has(line)) return;
+    const bare = text.trim();
+    if (/^privileged\s*:\s*true$/.test(bare)) {
+      findings.push(finding5(file2.path, line, PRIVILEGED, PRIVILEGED.why));
+      return;
+    }
+    if (/^hostPath\s*:/.test(bare)) {
+      findings.push(finding5(file2.path, line, HOST_PATH, HOST_PATH.why));
+      return;
+    }
+    if (/^host(?:Network|PID|IPC)\s*:\s*true$/.test(bare)) {
+      findings.push(finding5(file2.path, line, HOST_NAMESPACE, HOST_NAMESPACE.why));
+    }
+  });
+  if (!/runAsNonRoot\s*:\s*true/.test(file2.lines.join("\n"))) {
+    const index = file2.lines.findIndex((text) => /^\s*containers\s*:/.test(text));
+    if (index !== -1 && file2.added.has(index + 1)) {
+      findings.push(
+        finding5(file2.path, index + 1, NO_NON_ROOT, "No `runAsNonRoot: true` appears in this workload, so the container runs as the image's user.")
+      );
+    }
+  }
+  return findings;
+}
+function terraformFindings(file2) {
+  const findings = [];
+  file2.lines.forEach((text, index) => {
+    const line = index + 1;
+    const bare = text.trim();
+    if (OPEN_CIDR.test(bare)) {
+      const window2 = file2.lines.slice(Math.max(0, index - 8), index + 1).join("\n");
+      const port = PORT_AFTER.exec(window2)?.[1];
+      if (port !== void 0 && SENSITIVE_PORTS.has(port) && file2.added.has(line)) {
+        findings.push(
+          finding5(file2.path, line, OPEN_INGRESS, `Port ${port} accepts connections from every address on the internet.`)
+        );
+      }
+      return;
+    }
+    if (/^acl\s*=\s*"(?:public-read|public-read-write)"/.test(bare) && file2.added.has(line)) {
+      findings.push(finding5(file2.path, line, PUBLIC_ACL, PUBLIC_ACL.why));
+      return;
+    }
+    const credential = /^([A-Za-z_]*(?:access_key|secret_key|password|token))\s*=\s*"([^"]{8,})"/.exec(bare);
+    if (credential !== null && file2.added.has(line)) {
+      const value = credential[2] ?? "";
+      if (!/^(?:\$\{|var\.|data\.|local\.|env\.)/.test(value)) {
+        findings.push(
+          finding5(file2.path, line, HARDCODED_CREDENTIAL, `${credential[1]} is a literal in the file, so it is committed with the infrastructure.`)
+        );
+      }
+    }
+  });
+  return findings;
+}
+function iacRule(spec, kind) {
+  return {
+    id: spec.id,
+    slug: spec.slug,
+    title: spec.title,
+    category: "containers",
+    severity: spec.severity,
+    confidence: "high",
+    passes: ["commit", "pr", "scheduled", "manual", "local"],
+    scope: "added-lines",
+    cost: "fast",
+    needs: [],
+    tier: 2,
+    docs: { catches: spec.catches, fix: spec.fix },
+    async detect(ctx) {
+      const findings = [];
+      if (kind === "kubernetes") {
+        for (const file2 of await readFiles(ctx, isKubernetesFile)) {
+          if (!looksLikeKubernetes(file2)) continue;
+          findings.push(...kubernetesFindings(file2).filter((entry) => entry.ruleId === spec.id));
+        }
+      } else {
+        for (const file2 of await readFiles(ctx, isTerraformFile)) {
+          findings.push(...terraformFindings(file2).filter((entry) => entry.ruleId === spec.id));
+        }
+      }
+      return findings;
+    }
+  };
+}
+var IAC_RULES = [
+  iacRule(PRIVILEGED, "kubernetes"),
+  iacRule(HOST_PATH, "kubernetes"),
+  iacRule(HOST_NAMESPACE, "kubernetes"),
+  iacRule(NO_NON_ROOT, "kubernetes"),
+  iacRule(OPEN_INGRESS, "terraform"),
+  iacRule(PUBLIC_ACL, "terraform"),
+  iacRule(HARDCODED_CREDENTIAL, "terraform")
+];
+
+// ../rules/src/sup/index.ts
+function isManifest2(path) {
+  return baseName(path) === "package.json" && !isTest(path) && !isFixture(path);
+}
+function isWorkflow(path) {
+  return /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(path);
+}
+var PATTERNS5 = [
+  {
+    id: "SUP-002",
+    re: /"([@\w./-]+)"\s*:\s*"(?:git\+[^"]*|github:[^"]*|gitlab:[^"]*|bitbucket:[^"]*|git:\/\/[^"]*|https?:\/\/[^"]*\.(?:tgz|tar\.gz)|file:[^"]*)"/
+  },
+  {
+    id: "SUP-003",
+    re: /"([@\w./-]+)"\s*:\s*"(?:\*|latest|x)"\s*,?\s*$/
+  }
+];
+function supRule(spec, scan3) {
+  return lineRule({ ...spec, category: "dependencies" }, scan3);
+}
+function packageHits(ctx) {
+  return scanAddedLines(ctx, {
+    key: "supply-chain-package",
+    patterns: PATTERNS5,
+    keep: isManifest2
+  });
+}
+var INSTALL_SCRIPT = {
+  id: "SUP-001",
+  slug: "dependencies/install-script",
+  title: "Dependency lifecycle script added",
+  severity: "high",
+  catches: "An `install`, `preinstall` or `postinstall` script in the project's own `package.json`",
+  fix: "Move the work into an explicit build task and run it from CI, so installing the project does not execute code",
+  why: "The script runs on every machine and in every CI job that installs the project, which is the exact mechanism a compromised dependency uses to persist."
+};
+var NON_REGISTRY_SOURCE = {
+  id: "SUP-002",
+  slug: "dependencies/non-registry-source",
+  title: "Dependency pinned to a moving source",
+  severity: "medium",
+  catches: "A dependency resolved from a git repository, a tarball URL or a local path",
+  fix: "Publish the package to a registry, or pin the reference to a commit SHA so the same install resolves the same code",
+  why: "A branch moves and a tarball URL is whatever the server answers with; neither is covered by the registry's provenance or by the lockfile's integrity hash."
+};
+var WILDCARD_RANGE = {
+  id: "SUP-003",
+  slug: "dependencies/wildcard-range",
+  title: "Dependency accepts any version",
+  severity: "medium",
+  catches: "A dependency range of `*`, `x` or `latest`",
+  fix: "Pin a minimum version (`^2.4.0`) so the resolver has something to compare against and an update is a reviewed change",
+  why: "An unbounded range installs whatever was published most recently, including the version someone pushed by accident or took over the package to publish."
+};
+var INSTALL_UNLOCKED = {
+  id: "SUP-004",
+  slug: "dependencies/install-without-lockfile",
+  title: "CI installs without the lockfile",
+  severity: "low",
+  catches: "An `npm install` or `yarn` step in a workflow that does not use the frozen lockfile",
+  fix: "Use `npm ci` (or `yarn --frozen-lockfile`, `pnpm install --frozen-lockfile`) in CI so the lockfile is authoritative",
+  why: "The install command that updates the lockfile is also the one that ignores it, so CI can run a dependency tree nobody reviewed."
+};
+function hitsFor(ctx, id) {
+  return scanAddedLines(ctx, {
+    key: `supply-chain-${id}`,
+    patterns: [
+      {
+        id,
+        re: id === "SUP-004" ? /^\s*(?:-\s*)?(?:run:\s*)?(?:npm\s+(?:install|i)\b|yarn(?:\s+install)?\b)(?!.*(?:--frozen-lockfile|--immutable|\s-g\b|\s--global\b))/ : /^(\s*"(?:pre|post)?install"\s*:)/
+      }
+    ],
+    keep: id === "SUP-004" ? isWorkflow : isManifest2
+  });
+}
+var SUP_RULES = [
+  supRule(INSTALL_SCRIPT, (ctx) => hitsFor(ctx, INSTALL_SCRIPT.id)),
+  supRule(NON_REGISTRY_SOURCE, packageHits),
+  supRule(WILDCARD_RANGE, packageHits),
+  supRule(INSTALL_UNLOCKED, (ctx) => hitsFor(ctx, INSTALL_UNLOCKED.id))
+];
+
 // ../rules/src/tst/diff.ts
 var TEST_FILE2 = [
   /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress|integration)\//,
@@ -60467,7 +61768,7 @@ var RELAXATIONS = [
 ];
 var SUPPRESSION_BATCH = 3;
 var SUPPRESSION = /@ts-(ignore|expect-error|nocheck)\b|eslint-disable(-next-line)?\b|\bprettier-ignore\b/;
-function isConfigFile(path) {
+function isConfigFile2(path) {
   const name = baseName(path);
   return /^(tsconfig|jsconfig)[\w.-]*\.json$/.test(name) || /eslint|biome|tslint|prettier/.test(name);
 }
@@ -60492,7 +61793,7 @@ var TST_005 = {
     const findings = [];
     for (const file2 of await changedFiles(ctx.view)) {
       if (isIgnored(file2.path, ctx.config.ignore.paths)) continue;
-      if (isConfigFile(file2.path)) {
+      if (isConfigFile2(file2.path)) {
         for (const addition of file2.additions) {
           const code2 = withoutComments(addition.text);
           const relaxation = RELAXATIONS.find((entry) => entry.pattern.test(code2));
@@ -61508,6 +62809,52 @@ var runnerFromInput = {
   }
 };
 
+// ../rules/src/cic/workflow-run.ts
+var WORKFLOW_RUN = /^\s*workflow_run\s*:/m;
+var WRITE_PERMISSION = /^\s*permissions\s*:[\s\S]{0,500}?:\s*write(?:-all)?\b/m;
+var workflowRunWrite = {
+  id: "CIC-013",
+  slug: "ci/workflow-run-write",
+  title: "`workflow_run` workflow holds a write token",
+  category: "cicd",
+  severity: "high",
+  confidence: "medium",
+  passes: ["commit", "pr", "scheduled", "manual", "local"],
+  scope: "added-lines",
+  cost: "fast",
+  needs: [],
+  tier: 2,
+  docs: {
+    catches: "A `workflow_run` trigger in a workflow that grants itself a `write` permission",
+    fix: "Give the workflow `contents: read` and pass the result to a human-approved workflow, or check the triggering run's conclusion and actor before doing anything privileged"
+  },
+  async detect(ctx) {
+    const findings = [];
+    for (const file2 of await filesToScan(ctx, (path) => WORKFLOW_PATH.test(path))) {
+      const text = await ctx.view.read(file2.path) ?? wholeFileFromAdditions(file2.lines);
+      if (text === null) continue;
+      if (!WORKFLOW_RUN.test(text)) continue;
+      if (!WRITE_PERMISSION.test(text)) continue;
+      const added = file2.lines.find((line) => WORKFLOW_RUN.test(line.text));
+      if (added === void 0) continue;
+      findings.push({
+        ruleId: workflowRunWrite.id,
+        legacyId: workflowRunWrite.slug,
+        category: "cicd",
+        severity: workflowRunWrite.severity,
+        confidence: "medium",
+        file: file2.path,
+        line: added.line,
+        title: workflowRunWrite.title,
+        why: "The workflow runs with a write token and is triggered by another run, whose inputs and branch a contributor to a fork can choose.",
+        fixHint: workflowRunWrite.docs.fix,
+        lineText: added.text
+      });
+    }
+    return findings;
+  }
+};
+
 // ../rules/src/cic/index.ts
 var CIC_RULES = [
   unpinnedAction,
@@ -61521,7 +62868,8 @@ var CIC_RULES = [
   persistedCredentials,
   artifactSecrets,
   curlPipeShell,
-  runnerFromInput
+  runnerFromInput,
+  workflowRunWrite
 ];
 
 // ../rules/src/containers/container-files.ts
@@ -62078,7 +63426,14 @@ var RULES = [
   ...TST_RULES,
   ...VER_RULES,
   ...CIC_RULES,
-  ...DOC_RULES
+  ...DOC_RULES,
+  ...WEB_RULES,
+  ...PY_RULES,
+  ...AND_RULES,
+  ...BUG_RULES,
+  ...ENV_RULES,
+  ...IAC_RULES,
+  ...SUP_RULES
 ];
 var MODEL_RULES = RULES.filter((rule) => rule.needs.includes("llm"));
 var DETERMINISTIC_RULES = RULES.filter((rule) => !rule.needs.includes("llm"));

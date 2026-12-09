@@ -1,0 +1,13 @@
+{
+  "name": "workflow run read only",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".github/workflows/report.yml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,12 @@\n+name: report\n+on:\n+  workflow_run:\n+    workflows: [ci]\n+    types: [completed]\n+permissions:\n+  contents: read\n+jobs:\n+  report:\n+    runs-on: ubuntu-latest\n+    steps:\n+      - run: echo report\n",
+      "content": "name: report\non:\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\npermissions:\n  contents: read\njobs:\n  report:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo report\n"
+    }
+  ],
+  "expect": []
+}

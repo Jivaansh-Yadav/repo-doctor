@@ -1,0 +1,19 @@
+{
+  "name": "document write variable",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "public/legacy.js",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+document.write(rows.join(\"\"));\n",
+      "content": "document.write(rows.join(\"\"));\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "public/legacy.js",
+      "line": 1,
+      "severity": "high"
+    }
+  ]
+}

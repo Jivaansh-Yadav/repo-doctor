@@ -1,0 +1,13 @@
+{
+  "name": "eval of literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/tools.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+export function sum(): number {\n+  return eval(\"1 + 1\");\n+}\n",
+      "content": "export function sum(): number {\n  return eval(\"1 + 1\");\n}\n"
+    }
+  ],
+  "expect": []
+}

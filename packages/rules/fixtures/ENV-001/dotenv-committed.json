@@ -1,0 +1,19 @@
+{
+  "name": "dotenv committed",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".env",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+DATABASE_URL=postgres://user:s3cretPassw0rd@db.internal:5432/app\n",
+      "content": "DATABASE_URL=postgres://user:s3cretPassw0rd@db.internal:5432/app\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": ".env",
+      "line": 1,
+      "severity": "critical"
+    }
+  ]
+}

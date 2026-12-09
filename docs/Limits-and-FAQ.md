@@ -111,7 +111,7 @@ Yes, for everything except the rule that asks a model. The pipeline has no rando
 in the decision path: the clock only dates findings, results are sorted before scoring, and the score
 is integer arithmetic over finding weights. `repo-doctor check` twice on the same staged content
 prints the same report and returns the same exit code; `repo-doctor rules` prints the split from the
-registry (`60 decide on text alone, one asks a model`). The exceptions are named rather than hidden:
+registry (`97 decide on text alone, one asks a model`). The exceptions are named rather than hidden:
 `AIR-001` needs an LLM key (and is off without one), and `DEP-001` reads an advisory database that
 changes — so pin your gate on severity, not on a score you expect to be frozen forever.
 

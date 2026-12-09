@@ -1,0 +1,19 @@
+{
+  "name": "environment as command",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/deploy.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+import { exec } from \"node:child_process\";\n+\n+export function deploy(): void {\n+  exec(process.env.DEPLOY_COMMAND);\n+}\n",
+      "content": "import { exec } from \"node:child_process\";\n\nexport function deploy(): void {\n  exec(process.env.DEPLOY_COMMAND);\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "src/deploy.ts",
+      "line": 4,
+      "severity": "high"
+    }
+  ]
+}

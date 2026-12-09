@@ -1,0 +1,19 @@
+{
+  "name": "os system from value",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/cleanup.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+import os\n+\n+def clean(target):\n+    os.system(\"rm -rf \" + target)\n",
+      "content": "import os\n\ndef clean(target):\n    os.system(\"rm -rf \" + target)\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "service/cleanup.py",
+      "line": 4,
+      "severity": "critical"
+    }
+  ]
+}

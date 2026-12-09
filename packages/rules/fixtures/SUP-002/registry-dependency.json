@@ -1,0 +1,13 @@
+{
+  "name": "registry dependency",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "package.json",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+{\n+  \"name\": \"checkout\",\n+  \"dependencies\": {\n+    \"zod\": \"^3.23.8\"\n+  }\n+}\n",
+      "content": "{\n  \"name\": \"checkout\",\n  \"dependencies\": {\n    \"zod\": \"^3.23.8\"\n  }\n}\n"
+    }
+  ],
+  "expect": []
+}

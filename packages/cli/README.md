@@ -18,10 +18,10 @@ other finding. `repo-doctor --help` prints that split from the registry.
 
 ## What it finds
 
-61 rules across secrets, injection, authentication, database policy, dependencies, CI
-configuration, container files, tests, and the ways an agent can make a check pass without fixing
-anything: a deleted test, a lowered coverage threshold, a `continue-on-error`, a real check that
-became an assertion count.
+98 rules across secrets, injection, authentication, database policy, dependencies, CI
+configuration, container files, web and Python sinks, Kubernetes and Terraform, tests, and the ways an
+agent can make a check pass without fixing anything: a deleted test, a lowered coverage threshold, a
+`continue-on-error`, a real check that became an assertion count.
 
 ## Exit codes
 

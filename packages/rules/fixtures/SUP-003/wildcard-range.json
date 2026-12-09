@@ -1,0 +1,19 @@
+{
+  "name": "wildcard range",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "package.json",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+{\n+  \"name\": \"checkout\",\n+  \"dependencies\": {\n+    \"lodash\": \"*\"\n+  }\n+}\n",
+      "content": "{\n  \"name\": \"checkout\",\n  \"dependencies\": {\n    \"lodash\": \"*\"\n  }\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "package.json",
+      "line": 4,
+      "severity": "medium"
+    }
+  ]
+}

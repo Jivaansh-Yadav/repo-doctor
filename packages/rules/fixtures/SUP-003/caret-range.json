@@ -1,0 +1,13 @@
+{
+  "name": "caret range",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "package.json",
+      "status": "added",
+      "patch": "@@ -0,0 +1,6 @@\n+{\n+  \"name\": \"checkout\",\n+  \"dependencies\": {\n+    \"lodash\": \"^4.17.21\"\n+  }\n+}\n",
+      "content": "{\n  \"name\": \"checkout\",\n  \"dependencies\": {\n    \"lodash\": \"^4.17.21\"\n  }\n}\n"
+    }
+  ],
+  "expect": []
+}

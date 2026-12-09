@@ -1,0 +1,19 @@
+{
+  "name": "pickle from request",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "service/cache.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+def decode(raw):\n+    return pickle.loads(raw)\n",
+      "content": "def decode(raw):\n    return pickle.loads(raw)\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "service/cache.py",
+      "line": 2,
+      "severity": "high"
+    }
+  ]
+}

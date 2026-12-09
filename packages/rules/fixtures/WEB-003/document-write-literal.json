@@ -1,0 +1,13 @@
+{
+  "name": "document write literal",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "public/legacy.js",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+document.write(\"<p>hello</p>\");\n",
+      "content": "document.write(\"<p>hello</p>\");\n"
+    }
+  ],
+  "expect": []
+}

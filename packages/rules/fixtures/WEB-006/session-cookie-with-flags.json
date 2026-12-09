@@ -1,0 +1,13 @@
+{
+  "name": "session cookie with flags",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/auth.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,7 @@\n+export function signIn(res: Response, token: string): void {\n+  res.cookie(\"session\", token, {\n+    httpOnly: true,\n+    secure: true,\n+    sameSite: \"lax\",\n+  });\n+}\n",
+      "content": "export function signIn(res: Response, token: string): void {\n  res.cookie(\"session\", token, {\n    httpOnly: true,\n    secure: true,\n    sameSite: \"lax\",\n  });\n}\n"
+    }
+  ],
+  "expect": []
+}

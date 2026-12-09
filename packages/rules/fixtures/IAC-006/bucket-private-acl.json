@@ -1,0 +1,13 @@
+{
+  "name": "bucket private acl",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "infra/storage.tf",
+      "status": "added",
+      "patch": "@@ -0,0 +1,4 @@\n+resource \"aws_s3_bucket\" \"assets\" {\n+  bucket = \"assets\"\n+  acl    = \"private\"\n+}\n",
+      "content": "resource \"aws_s3_bucket\" \"assets\" {\n  bucket = \"assets\"\n  acl    = \"private\"\n}\n"
+    }
+  ],
+  "expect": []
+}

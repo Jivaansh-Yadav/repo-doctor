@@ -79,6 +79,7 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | [`CIC-010`](#cic-010) | Uploaded artifact can contain secrets | high | commit, pr, scheduled, manual, local | fast | 1 |
 | [`CIC-011`](#cic-011) | Downloaded script is executed unverified | medium | commit, pr, scheduled, manual, local | fast | 2 |
 | [`CIC-012`](#cic-012) | Runner label comes from untrusted input | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`CIC-013`](#cic-013) | `workflow_run` workflow holds a write token | high | commit, pr, scheduled, manual, local | fast | 2 |
 | [`DOC-001`](#doc-001) | Credential baked into the image | high | commit, pr, scheduled, manual, local | fast | 1 |
 | [`DOC-002`](#doc-002) | Image runs as root | medium | commit, pr, scheduled, manual, local | fast | 2 |
 | [`DOC-003`](#doc-003) | Base image tag can move | low | commit, pr, scheduled, manual, local | fast | 2 |
@@ -87,6 +88,42 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | [`DOC-006`](#doc-006) | Build downloads from the network with ADD | medium | commit, pr, scheduled, manual, local | fast | 2 |
 | [`DOC-007`](#doc-007) | Compose service has host-level access | high | commit, pr, scheduled, manual, local | fast | 1 |
 | [`DOC-008`](#doc-008) | Secret written into the compose file | high | commit, pr, scheduled, manual, local | fast | 1 |
+| [`WEB-001`](#web-001) | Untrusted text written as HTML | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-002`](#web-002) | A string is executed as code | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-003`](#web-003) | `document.write` with a variable | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-004`](#web-004) | React markup bypasses escaping | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-005`](#web-005) | Any origin may read the response | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-006`](#web-006) | Session cookie without its protective flags | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-007`](#web-007) | Message posted to every frame | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`WEB-008`](#web-008) | Credential kept in web storage | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`PYT-001`](#pyt-001) | YAML parsed into arbitrary objects | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`PYT-002`](#pyt-002) | Pickle deserialized from a stream | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`PYT-003`](#pyt-003) | Command built as a string and run through a shell | critical | commit, pr, scheduled, manual, local | fast | 1 |
+| [`PYT-004`](#pyt-004) | Framework debug mode left on | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`PYT-005`](#pyt-005) | Value executed as a shell command | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`AND-001`](#and-001) | Component exported to every app on the device | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`AND-002`](#and-002) | Debuggable build flag | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`AND-003`](#and-003) | Plain HTTP allowed for the whole app | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`AND-004`](#and-004) | WebView exposes app objects to page JavaScript | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`BUG-001`](#bug-001) | Query assembled from strings | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`BUG-002`](#bug-002) | Shell command assembled from strings | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`BUG-003`](#bug-003) | File path built from request input | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`BUG-004`](#bug-004) | Environment variable executed | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`ENV-001`](#env-001) | A live `.env` file is committed | critical | commit, pr, scheduled, manual, local | fast | 1 |
+| [`ENV-002`](#env-002) | Secret exposed to the browser by its variable name | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`ENV-003`](#env-003) | TLS certificate verification turned off | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`ENV-004`](#env-004) | Debug mode left on in a configuration file | low | commit, pr, scheduled, manual, local | fast | 3 |
+| [`IAC-001`](#iac-001) | Container runs privileged | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-002`](#iac-002) | Host directory mounted into the container | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-003`](#iac-003) | Pod shares a host namespace | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-004`](#iac-004) | Pod may run as root | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-005`](#iac-005) | Security group open to the internet on an administrative port | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-006`](#iac-006) | Storage made public by its ACL | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`IAC-007`](#iac-007) | Cloud credential written into the definition | critical | commit, pr, scheduled, manual, local | fast | 2 |
+| [`SUP-001`](#sup-001) | Dependency lifecycle script added | high | commit, pr, scheduled, manual, local | fast | 2 |
+| [`SUP-002`](#sup-002) | Dependency pinned to a moving source | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`SUP-003`](#sup-003) | Dependency accepts any version | medium | commit, pr, scheduled, manual, local | fast | 2 |
+| [`SUP-004`](#sup-004) | CI installs without the lockfile | low | commit, pr, scheduled, manual, local | fast | 2 |
 
 ---
 
@@ -463,6 +500,106 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 
 ---
 
+## Web
+
+<a id="web-001"></a>
+
+### WEB-001 · Untrusted text written as HTML
+
+- **Id:** `WEB-001` · **alias:** `web/dom-html-sink` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** Text assigned to `innerHTML`, `outerHTML` or `insertAdjacentHTML` that is not a literal.
+
+**Fix:** Assign `textContent` for text, or pass the value through a sanitizer such as DOMPurify before it becomes markup
+
+<a id="web-002"></a>
+
+### WEB-002 · A string is executed as code
+
+- **Id:** `WEB-002` · **alias:** `web/dynamic-code-evaluation` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `eval` or `new Function` called with anything that is not a literal.
+
+**Fix:** Replace the evaluation with data — a lookup table, a parser or a switch — so the string is never executed
+
+<a id="web-003"></a>
+
+### WEB-003 · `document.write` with a variable
+
+- **Id:** `WEB-003` · **alias:** `web/document-write` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `document.write` or `document.writeln` called with anything that is not a literal.
+
+**Fix:** Build the node with `createElement` and `textContent`, or sanitize the string before writing it
+
+<a id="web-004"></a>
+
+### WEB-004 · React markup bypasses escaping
+
+- **Id:** `WEB-004` · **alias:** `web/react-dangerous-html` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `dangerouslySetInnerHTML` fed by anything that is not a literal.
+
+**Fix:** Sanitize the HTML with DOMPurify and pass the sanitized string, or render the content as structured data
+
+<a id="web-005"></a>
+
+### WEB-005 · Any origin may read the response
+
+- **Id:** `WEB-005` · **alias:** `web/cors-wildcard` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `Access-Control-Allow-Origin: *` or a CORS `origin: "*"` option.
+
+**Fix:** Allow the origins the product serves from an explicit allow-list, and keep credentialed endpoints off the wildcard entirely
+
+<a id="web-006"></a>
+
+### WEB-006 · Session cookie without its protective flags
+
+- **Id:** `WEB-006` · **alias:** `web/cookie-without-flags` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** medium
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A server-set cookie whose statement omits `HttpOnly`, `Secure` or `SameSite`.
+
+**Fix:** Set `httpOnly: true`, `secure: true` and `sameSite: "lax"` (or `"strict"`) on every session cookie
+
+<a id="web-007"></a>
+
+### WEB-007 · Message posted to every frame
+
+- **Id:** `WEB-007` · **alias:** `web/postmessage-wildcard` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `postMessage` addressed to `"*"` instead of a specific origin.
+
+**Fix:** Pass the receiving application's exact origin as the second argument and check `event.origin` on the listener side
+
+<a id="web-008"></a>
+
+### WEB-008 · Credential kept in web storage
+
+- **Id:** `WEB-008` · **alias:** `web/token-in-web-storage` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A token, session or API key written to `localStorage` or `sessionStorage`.
+
+**Fix:** Keep the credential in an `HttpOnly` cookie the page cannot read, so an injected script cannot exfiltrate it
+
+---
+
 ## Supabase and database
 
 <a id="sba-001"></a>
@@ -557,6 +694,122 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 
 ---
 
+## Android
+
+<a id="and-001"></a>
+
+### AND-001 · Component exported to every app on the device
+
+- **Id:** `AND-001` · **alias:** `android/exported-without-permission` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A component marked `android:exported="true"` without an `android:permission`.
+
+**Fix:** Add a signature-level `android:permission` to the component, or set `android:exported="false"` if nothing outside the app needs it
+
+<a id="and-002"></a>
+
+### AND-002 · Debuggable build flag
+
+- **Id:** `AND-002` · **alias:** `android/debuggable-release` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `android:debuggable="true"` in the manifest.
+
+**Fix:** Remove the attribute; debug builds set it through the build type, and a release manifest must not carry it
+
+<a id="and-003"></a>
+
+### AND-003 · Plain HTTP allowed for the whole app
+
+- **Id:** `AND-003` · **alias:** `android/cleartext-traffic` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `android:usesCleartextTraffic="true"` or a network security config that permits cleartext.
+
+**Fix:** Remove the flag, and if one host genuinely needs cleartext, allow that host only in `network_security_config.xml`
+
+<a id="and-004"></a>
+
+### AND-004 · WebView exposes app objects to page JavaScript
+
+- **Id:** `AND-004` · **alias:** `android/webview-javascript-bridge` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `addJavascriptInterface` called on a WebView.
+
+**Fix:** Serve the page from a fixed https origin, restrict navigation, and expose a single narrow interface annotated `@JavascriptInterface`
+
+---
+
+## Python
+
+<a id="pyt-001"></a>
+
+### PYT-001 · YAML parsed into arbitrary objects
+
+- **Id:** `PYT-001` · **alias:** `python/unsafe-yaml-load` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `yaml.load` without `SafeLoader`.
+
+**Fix:** Use `yaml.safe_load(data)`, or pass `Loader=yaml.SafeLoader` when the extra arguments are needed
+
+<a id="pyt-002"></a>
+
+### PYT-002 · Pickle deserialized from a stream
+
+- **Id:** `PYT-002` · **alias:** `python/unsafe-pickle-load` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `pickle.load` or `pickle.loads` on data the process did not write itself.
+
+**Fix:** Send JSON instead, or sign the payload and verify the signature before unpickling it
+
+<a id="pyt-003"></a>
+
+### PYT-003 · Command built as a string and run through a shell
+
+- **Id:** `PYT-003` · **alias:** `python/subprocess-shell-true` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 1
+
+**Catches:** `subprocess` called with `shell=True` and a command it builds from values.
+
+**Fix:** Pass an argument list without `shell=True`, so the values are arguments rather than shell syntax
+
+<a id="pyt-004"></a>
+
+### PYT-004 · Framework debug mode left on
+
+- **Id:** `PYT-004` · **alias:** `python/debug-server` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `debug=True` on the development server or `DEBUG = True` in settings.
+
+**Fix:** Take debug mode from the environment and default it to false in the deployed configuration
+
+<a id="pyt-005"></a>
+
+### PYT-005 · Value executed as a shell command
+
+- **Id:** `PYT-005` · **alias:** `python/shell-from-value` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `os.system`, `os.popen`, `eval` or `exec` called with a variable.
+
+**Fix:** Call the program directly with an argument list, and parse the value the code needs instead of evaluating it
+
+---
+
 ## Dependencies and supply chain
 
 <a id="dep-001"></a>
@@ -571,6 +824,54 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 **Catches:** A dependency added or bumped in this change has a known advisory in OSV.
 
 **Fix:** Upgrade to the fixed version shown in the finding, or drop the dependency.
+
+<a id="sup-001"></a>
+
+### SUP-001 · Dependency lifecycle script added
+
+- **Id:** `SUP-001` · **alias:** `dependencies/install-script` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** An `install`, `preinstall` or `postinstall` script in the project's own `package.json`.
+
+**Fix:** Move the work into an explicit build task and run it from CI, so installing the project does not execute code
+
+<a id="sup-002"></a>
+
+### SUP-002 · Dependency pinned to a moving source
+
+- **Id:** `SUP-002` · **alias:** `dependencies/non-registry-source` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A dependency resolved from a git repository, a tarball URL or a local path.
+
+**Fix:** Publish the package to a registry, or pin the reference to a commit SHA so the same install resolves the same code
+
+<a id="sup-003"></a>
+
+### SUP-003 · Dependency accepts any version
+
+- **Id:** `SUP-003` · **alias:** `dependencies/wildcard-range` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A dependency range of `*`, `x` or `latest`.
+
+**Fix:** Pin a minimum version (`^2.4.0`) so the resolver has something to compare against and an update is a reviewed change
+
+<a id="sup-004"></a>
+
+### SUP-004 · CI installs without the lockfile
+
+- **Id:** `SUP-004` · **alias:** `dependencies/install-without-lockfile` (accepted for one release in output and config)
+- **Severity:** low · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** An `npm install` or `yarn` step in a workflow that does not use the frozen lockfile.
+
+**Fix:** Use `npm ci` (or `yarn --frozen-lockfile`, `pnpm install --frozen-lockfile`) in CI so the lockfile is authoritative
 
 ---
 
@@ -720,6 +1021,18 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 
 **Fix:** Choose the runner from a fixed list (`ubuntu-latest`, or a matrix defined in the workflow) rather than from event data.
 
+<a id="cic-013"></a>
+
+### CIC-013 · `workflow_run` workflow holds a write token
+
+- **Id:** `CIC-013` · **alias:** `ci/workflow-run-write` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** medium
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A `workflow_run` trigger in a workflow that grants itself a `write` permission.
+
+**Fix:** Give the workflow `contents: read` and pass the result to a human-approved workflow, or check the triggering run's conclusion and actor before doing anything privileged
+
 ---
 
 ## Containers
@@ -820,6 +1133,194 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 
 **Fix:** Reference the value (`${STRIPE_SECRET_KEY}`) and keep it in a local `.env` that is not committed, or use a compose secret.
 
+<a id="iac-001"></a>
+
+### IAC-001 · Container runs privileged
+
+- **Id:** `IAC-001` · **alias:** `iac/privileged-container` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `privileged: true` in a Kubernetes pod spec.
+
+**Fix:** Drop the flag and grant the one capability the workload needs with `capabilities.add` (for example `NET_ADMIN`)
+
+<a id="iac-002"></a>
+
+### IAC-002 · Host directory mounted into the container
+
+- **Id:** `IAC-002` · **alias:** `iac/host-path-mount` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A `hostPath` volume whose path is not empty.
+
+**Fix:** Mount a `configMap`, a `secret` or a `persistentVolumeClaim` instead; if the node's filesystem is genuinely needed, mount one file read-only
+
+<a id="iac-003"></a>
+
+### IAC-003 · Pod shares a host namespace
+
+- **Id:** `IAC-003` · **alias:** `iac/host-namespace` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `hostNetwork`, `hostPID` or `hostIPC` set to true.
+
+**Fix:** Remove the flag; reach the node's services through a Service or a NetworkPolicy rather than the host's namespace
+
+<a id="iac-004"></a>
+
+### IAC-004 · Pod may run as root
+
+- **Id:** `IAC-004` · **alias:** `iac/no-run-as-non-root` (accepted for one release in output and config)
+- **Severity:** medium · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A workload spec with no `runAsNonRoot: true` anywhere.
+
+**Fix:** Set `securityContext.runAsNonRoot: true` (and `runAsUser: 1000`) at pod level, and `allowPrivilegeEscalation: false` on the container
+
+<a id="iac-005"></a>
+
+### IAC-005 · Security group open to the internet on an administrative port
+
+- **Id:** `IAC-005` · **alias:** `iac/open-ingress` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** An ingress rule with `0.0.0.0/0` on a database or administration port.
+
+**Fix:** Restrict the CIDR to the network that needs the port, or put the service behind a bastion or a VPN
+
+<a id="iac-006"></a>
+
+### IAC-006 · Storage made public by its ACL
+
+- **Id:** `IAC-006` · **alias:** `iac/public-bucket-acl` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A bucket ACL of `public-read` or `public-read-write`.
+
+**Fix:** Remove the ACL, keep the bucket private, and serve files through signed URLs or a CDN with an origin access identity
+
+<a id="iac-007"></a>
+
+### IAC-007 · Cloud credential written into the definition
+
+- **Id:** `IAC-007` · **alias:** `iac/hardcoded-credential` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** An access key, secret key or password assigned as a literal in a Terraform file.
+
+**Fix:** Read the value from a variable marked `sensitive` and supplied by the environment or a secret manager
+
+---
+
+## Bug patterns
+
+<a id="bug-001"></a>
+
+### BUG-001 · Query assembled from strings
+
+- **Id:** `BUG-001` · **alias:** `bugs/sql-built-by-interpolation` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A SQL statement in a string that interpolates a value into it.
+
+**Fix:** Pass the value as a bound parameter (`$1`, `?`, or the query builder's argument) instead of putting it in the statement
+
+<a id="bug-002"></a>
+
+### BUG-002 · Shell command assembled from strings
+
+- **Id:** `BUG-002` · **alias:** `bugs/shell-built-by-interpolation` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** `exec`, `spawn` or a `child_process` call whose command is built with an interpolation.
+
+**Fix:** Use `execFile`/`spawn` with an argument array, and validate any value that has to reach the command line
+
+<a id="bug-003"></a>
+
+### BUG-003 · File path built from request input
+
+- **Id:** `BUG-003` · **alias:** `bugs/path-from-request` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A filesystem path assembled from request data without a containment check.
+
+**Fix:** Resolve the path against a fixed root and reject the request unless the resolved path is still inside that root
+
+<a id="bug-004"></a>
+
+### BUG-004 · Environment variable executed
+
+- **Id:** `BUG-004` · **alias:** `bugs/environment-as-command` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A shell call whose command or arguments come straight from an environment variable.
+
+**Fix:** Keep the command a constant in the code and let the environment supply values, not programs
+
+---
+
+## Environment and configuration
+
+<a id="env-001"></a>
+
+### ENV-001 · A live `.env` file is committed
+
+- **Id:** `ENV-001` · **alias:** `env/dotenv-committed` (accepted for one release in output and config)
+- **Severity:** critical · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 1
+
+**Catches:** A `.env` file in the repository that carries real values rather than placeholders.
+
+**Fix:** Remove the file from the repository and from its history, rotate every value it held, and keep only an `.env.example` with empty or placeholder values
+
+<a id="env-002"></a>
+
+### ENV-002 · Secret exposed to the browser by its variable name
+
+- **Id:** `ENV-002` · **alias:** `env/public-prefixed-secret` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A secret-looking value under a prefix the bundler inlines into client code (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, …).
+
+**Fix:** Drop the public prefix and read the value on the server, then expose only the result the page needs
+
+<a id="env-003"></a>
+
+### ENV-003 · TLS certificate verification turned off
+
+- **Id:** `ENV-003` · **alias:** `env/tls-verification-disabled` (accepted for one release in output and config)
+- **Severity:** high · **confidence:** high
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 2
+
+**Catches:** A setting that disables certificate verification (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl --insecure`, …).
+
+**Fix:** Remove the override and fix the certificate or the trust store; a pinned CA bundle is the supported way to trust a private endpoint
+
+<a id="env-004"></a>
+
+### ENV-004 · Debug mode left on in a configuration file
+
+- **Id:** `ENV-004` · **alias:** `env/debug-mode-in-config` (accepted for one release in output and config)
+- **Severity:** low · **confidence:** medium
+- **Passes:** commit, pr, scheduled, manual, local · **scope:** added-lines · **cost:** fast · **tier:** 3
+
+**Catches:** `DEBUG`, `FLASK_DEBUG` or `NODE_ENV=development` set in a file the deployment reads.
+
+**Fix:** Take the flag from the deployment environment and default it to off, so a copied configuration cannot ship it
+
 ---
 
 ## Coverage
@@ -830,8 +1331,13 @@ own confidence floor; [Configuration](Configuration.md) lists every field.
 | Agent safety | 10 |
 | Test integrity | 5 |
 | Verify | 5 |
+| Web | 8 |
 | Supabase and database | 9 |
-| Dependencies and supply chain | 1 |
-| CI/CD | 12 |
-| Containers | 8 |
-| **total** | **61** |
+| Android | 4 |
+| Python | 5 |
+| Dependencies and supply chain | 5 |
+| CI/CD | 13 |
+| Containers | 15 |
+| Bug patterns | 4 |
+| Environment and configuration | 4 |
+| **total** | **98** |

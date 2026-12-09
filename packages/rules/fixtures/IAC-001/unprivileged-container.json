@@ -1,0 +1,13 @@
+{
+  "name": "unprivileged container",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "deploy/k8s/api.yaml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,12 @@\n+apiVersion: apps/v1\n+kind: Deployment\n+metadata:\n+  name: api\n+spec:\n+  template:\n+    spec:\n+      containers:\n+        - name: api\n+          image: api:1.0\n+          securityContext:\n+            privileged: false\n",
+      "content": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    spec:\n      containers:\n        - name: api\n          image: api:1.0\n          securityContext:\n            privileged: false\n"
+    }
+  ],
+  "expect": []
+}

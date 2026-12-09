@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.js";
 import { CHART_SLOTS } from "../src/chart.js";
+import { ACTIVE_CATEGORIES } from "../src/catalog.js";
 
 function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body } as Response;
@@ -345,7 +346,7 @@ describe("panel folding", () => {
   it("starts folded and moves every panel from one control", async () => {
     clinicalView();
     await openSampleReport();
-    expect(panelToggles()).toHaveLength(8);
+    expect(panelToggles()).toHaveLength(ACTIVE_CATEGORIES.length);
     expect(panelToggles().every((node) => node.getAttribute("aria-expanded") === "false")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
@@ -364,14 +365,16 @@ describe("panel folding", () => {
     render(<App />);
     const again = await screen.findByRole("button", { name: "Verify" });
     expect(again.getAttribute("aria-expanded")).toBe("true");
-    expect(panelToggles().filter((node) => node.getAttribute("aria-expanded") === "false")).toHaveLength(7);
+    expect(panelToggles().filter((node) => node.getAttribute("aria-expanded") === "false")).toHaveLength(ACTIVE_CATEGORIES.length - 1);
   });
 
   it("keeps one repository's folding out of another's", async () => {
     clinicalView();
     const view = await openSampleReport();
     fireEvent.click(screen.getByRole("button", { name: "Secrets" }));
-    expect(JSON.parse(localStorage.getItem("repo-doctor.folded-panels:northwind/payments-api") ?? "[]")).toHaveLength(7);
+    expect(
+      JSON.parse(localStorage.getItem("repo-doctor.folded-panels:northwind/payments-api") ?? "[]"),
+    ).toHaveLength(ACTIVE_CATEGORIES.length - 1);
     view.unmount();
 
     // A repository nobody has folded before opens the way every repository does.

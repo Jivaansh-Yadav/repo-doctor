@@ -1,0 +1,13 @@
+{
+  "name": "dotenv example",
+  "pass": "pr",
+  "files": [
+    {
+      "path": ".env.example",
+      "status": "added",
+      "patch": "@@ -0,0 +1,2 @@\n+DATABASE_URL=\n+STRIPE_SECRET_KEY=changeme\n",
+      "content": "DATABASE_URL=\nSTRIPE_SECRET_KEY=changeme\n"
+    }
+  ],
+  "expect": []
+}

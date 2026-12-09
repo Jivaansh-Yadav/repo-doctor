@@ -1,0 +1,13 @@
+{
+  "name": "pod network",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "deploy/k8s/proxy.yaml",
+      "status": "added",
+      "patch": "@@ -0,0 +1,9 @@\n+apiVersion: v1\n+kind: Pod\n+metadata:\n+  name: proxy\n+spec:\n+  hostNetwork: false\n+  containers:\n+    - name: proxy\n+      image: proxy:1\n",
+      "content": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: proxy\nspec:\n  hostNetwork: false\n  containers:\n    - name: proxy\n      image: proxy:1\n"
+    }
+  ],
+  "expect": []
+}

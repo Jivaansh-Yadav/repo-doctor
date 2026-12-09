@@ -1,0 +1,19 @@
+{
+  "name": "eval of completion",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/tools.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,3 @@\n+export function run(completion: string): unknown {\n+  return eval(completion);\n+}\n",
+      "content": "export function run(completion: string): unknown {\n  return eval(completion);\n}\n"
+    }
+  ],
+  "expect": [
+    {
+      "file": "src/tools.ts",
+      "line": 2,
+      "severity": "critical"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "command from constant",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/deploy.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+import { exec } from \"node:child_process\";\n+\n+export function deploy(): void {\n+  exec(\"npm run deploy\");\n+}\n",
+      "content": "import { exec } from \"node:child_process\";\n\nexport function deploy(): void {\n  exec(\"npm run deploy\");\n}\n"
+    }
+  ],
+  "expect": []
+}

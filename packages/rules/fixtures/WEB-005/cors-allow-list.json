@@ -1,0 +1,13 @@
+{
+  "name": "cors allow list",
+  "pass": "pr",
+  "files": [
+    {
+      "path": "src/server.ts",
+      "status": "added",
+      "patch": "@@ -0,0 +1,1 @@\n+res.setHeader(\"Access-Control-Allow-Origin\", \"https://app.example.com\");\n",
+      "content": "res.setHeader(\"Access-Control-Allow-Origin\", \"https://app.example.com\");\n"
+    }
+  ],
+  "expect": []
+}
