@@ -23,6 +23,13 @@
   --n-900: oklch(0.235 0.04 260);
   --n-950: oklch(0.175 0.033 260);
 
+  /* --- primitive: the mark's own two colours, fixed in both themes --- */
+  /* The logo is the one thing the theme system does not re-tint: the tile is always the brand
+     yellow and the mark is always ink, the same two values that are in the app icon, so a
+     screenshot of the rail and the icon in a browser tab are recognisably the same object. */
+  --brand-yellow: #fbc139;
+  --brand-ink: #141518;
+
   /* --- primitive: hue families, one step each, plus a soft partner --- */
   --brand-500: oklch(0.5 0.17 262);
   --brand-600: oklch(0.44 0.16 262);
@@ -626,17 +633,16 @@ hr {
   width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
-  background: var(--accent);
-  color: var(--text-inverse);
-  box-shadow: 0 0 16px var(--con-glow-weak);
+  background: var(--brand-yellow);
+  color: var(--brand-ink);
 }
 
 .brand-mark svg {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 2.06;
 }
 
 .brand > span {
@@ -3561,6 +3567,11 @@ hr {
 .mobile-bar .brand-mark {
   width: 26px;
   height: 26px;
+}
+
+.mobile-bar .brand-mark svg {
+  width: 21px;
+  height: 21px;
 }
 
 .nav-toggle {

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/brand/icon-512.png" width="96" height="96" alt="repo-doctor — a shield with a heartbeat" />
+</p>
+
 # repo-doctor
 
 [![repo-doctor](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Jivaansh-Yadav/repo-doctor/repo-doctor-data/repo-doctor-badge.json)](https://github.com/Jivaansh-Yadav/repo-doctor/actions)

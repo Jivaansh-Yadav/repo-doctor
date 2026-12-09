@@ -12,6 +12,7 @@ import { APP_VERSION } from "./version";
 import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
+import { Mark } from "./components/Mark.js";
 import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
 import { useTheme } from "./theme.js";
 import { fetchLatest, scanAndWait, useAccount, type RepoRow, type ScanOutcome as ScanReport } from "./account.js";
@@ -265,9 +266,7 @@ export default function App() {
         </button>
         <a className="brand" href="#/" aria-label="repo-doctor portfolio">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 6v12M6 12h12" />
-            </svg>
+            <Mark size={19} />
           </span>
           <span>
             repo-doctor
@@ -284,9 +283,7 @@ export default function App() {
       <aside className="rail" id="sections">
         <a className="brand" href="#/" aria-label="repo-doctor portfolio">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 6v12M6 12h12" />
-            </svg>
+            <Mark size={19} />
           </span>
           <span>
             repo-doctor

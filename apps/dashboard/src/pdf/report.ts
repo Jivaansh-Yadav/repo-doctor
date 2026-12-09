@@ -6,7 +6,7 @@
  * any zoom, paginates at row boundaries instead of slicing a table in half,
  * and carries the same numbers the screen shows - both come from `Report`.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import type { Severity } from "../api.js";
 import type { Panel, Report } from "../model.js";
 import { PANEL_STATUS_LABEL, SEVERITY_LABEL, SEVERITY_WEIGHT } from "../model.js";
@@ -31,6 +31,17 @@ const WARN = rgb(0.612, 0.349, 0.024);
 const BAD = rgb(0.627, 0.122, 0.09);
 const ACCENT_SOFT = rgb(0.91, 0.945, 0.925);
 const WHITE = rgb(1, 1, 1);
+
+/* The brand pair, the same two values as the app icon: the tile is yellow, the mark is ink. */
+const BRAND = rgb(0.984, 0.757, 0.224);
+const BRAND_INK = rgb(0.078, 0.082, 0.094);
+
+/* The mark in its own path data — a shield with a heartbeat, 48x48, y down. One source for the
+   browser tile and the cover, so the document and the tab are the same object. */
+const MARK_SHIELD =
+  "M11.8 24Q11.8 31.7 18.8 38.3L24 42.4 29.2 38.3Q36.2 31.7 36.2 24V13.4a3.1 3.1 0 0 0-3.1-3.1H14.9a3.1 3.1 0 0 0-3.1 3.1Z";
+const MARK_PULSE = "M14.1 26.4h4.5l3-5.8 2.1 9.5 3.2-9.2 2.5 5.5h3.4";
+const MARK_STROKE = 2.06;
 
 const TONE: Readonly<Record<Panel["status"], RGB>> = {
   normal: GOOD,
@@ -399,9 +410,27 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   // ---------------------------------------------------------------- cover
   sheet.begin(PAGE_H - 92);
   const cover = sheet.page;
-  cover.drawRectangle({ x: 0, y: PAGE_H - 6, width: PAGE_W, height: 6, color: ACCENT });
-  cover.drawText("repo-doctor", { x: MARGIN, y: PAGE_H - 62, size: 15, font: font.headBold, color: INK });
-  cover.drawText("ANALYTICS", { x: MARGIN, y: PAGE_H - 74, size: 6, font: font.micro, color: MUTED });
+  cover.drawRectangle({ x: 0, y: PAGE_H - 6, width: PAGE_W, height: 6, color: BRAND });
+
+  // Letterhead: the tile, the mark inside it, then the wordmark. 24pt tall, so the stroke keeps the
+  // icon's own proportion (2.06 of 48) instead of turning into a hairline.
+  const markTop = PAGE_H - 54;
+  const markSize = 24;
+  cover.drawRectangle({ x: MARGIN, y: markTop - markSize, width: markSize, height: markSize, color: BRAND });
+  for (const path of [MARK_SHIELD, MARK_PULSE]) {
+    cover.drawSvgPath(path, {
+      x: MARGIN,
+      y: markTop,
+      scale: markSize / 48,
+      borderColor: BRAND_INK,
+      borderWidth: MARK_STROKE,
+      borderLineCap: LineCapStyle.Round,
+    });
+  }
+
+  const WORDMARK_X = MARGIN + markSize + 9;
+  cover.drawText("repo-doctor", { x: WORDMARK_X, y: PAGE_H - 62, size: 15, font: font.headBold, color: INK });
+  cover.drawText("ANALYTICS", { x: WORDMARK_X, y: PAGE_H - 74, size: 6, font: font.micro, color: MUTED });
   sheet.textAt("REPOSITORY ANALYSIS", 0, PAGE_H - 62, { font: font.micro, size: 7.2, color: MUTED, right: PAGE_W - MARGIN });
   sheet.textAt(fullDate(report.generatedAt), 0, PAGE_H - 74, {
     font: font.body,
@@ -419,12 +448,15 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   sheet.y = PAGE_H - 128;
   sheet.line(report.repository.owner, { font: font.head, size: 20, leading: 24, color: MUTED });
   const titleSize = sizeToFit(report.repository.name, font.headBold, CONTENT_W, 32, 17);
+  const titleBaseline = sheet.y - titleSize;
   sheet.line(report.repository.name, { font: font.headBold, size: titleSize, leading: titleSize + 4 });
 
-  // Verdict pill, drawn on the baseline of the repository name.
+  // Verdict pill, eight points under the name's descenders. It used to be placed at a fixed offset
+  // from the top of the block, which put it straight through the tail of a "y" or a "p" whenever the
+  // name was one line long.
   const pillLabel = verdictLabel(report);
   const pillWidth = font.micro.widthOfTextAtSize(pillLabel, 6.8) + 18;
-  const pillTop = PAGE_H - 128 - 62 - 14;
+  const pillTop = titleBaseline - titleSize * 0.26 - 16 - 12;
   cover.drawRectangle({
     x: MARGIN,
     y: pillTop,

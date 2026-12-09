@@ -3,7 +3,7 @@ description: "Safety net for AI-assisted repositories: secrets, unsafe Supabase/
 author: "repo-doctor"
 branding:
   icon: "shield"
-  color: "purple"
+  color: "yellow"
 
 inputs:
   pass:
