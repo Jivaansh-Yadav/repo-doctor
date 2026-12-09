@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { githubRepoView } from "../src/repo-view.js";
+import { meteredOsv, meteredRegistry, scanBudgetFrom, SubrequestBudgetSpent } from "../src/budget.js";
 import { scanRepository } from "../src/repo-scan.js";
 import { createApp } from "../src/index.js";
 import type { Env } from "../src/env.js";
@@ -105,6 +106,133 @@ describe("githubRepoView", () => {
     const { client } = fakeClient(TREE, { truncated: true });
     const built = await githubRepoView(client, { owner: "o", repo: "r", ref: SHA });
     expect(built.notes.join(" ")).toMatch(/truncated/i);
+  });
+
+  it("stops at the read budget, reads each file at most once, and says what it skipped", async () => {
+    const many: Record<string, string> = {};
+    for (let index = 0; index < 20; index += 1) many[`src/f${index}.ts`] = "export const x = 1;\n";
+    const { client, reads } = fakeClient(many);
+
+    const built = await githubRepoView(client, {
+      owner: "o",
+      repo: "r",
+      ref: SHA,
+      readBudget: 5,
+    });
+
+    const contents = await Promise.all(
+      Array.from({ length: 20 }, (_, index) => built.view.read(`src/f${index}.ts`)),
+    );
+    expect(contents.filter((text) => text !== null)).toHaveLength(5);
+    expect(new Set(reads).size).toBeLessThanOrEqual(5);
+    expect(built.reads.count).toBeLessThanOrEqual(5);
+    expect(built.notes.join(" ")).toMatch(/Only 5 of the 20 files/);
+  });
+
+  it("reports a subrequest limit as a partial scan instead of failing the pass", async () => {
+    const { client } = fakeClient(TREE);
+    const limited: GhClient = {
+      async request(route, params) {
+        if (route === "GET /repos/{owner}/{repo}/contents/{path}") {
+          throw new Error("Too many subrequests by single Worker invocation.");
+        }
+        return client.request(route, params);
+      },
+    };
+
+    const built = await githubRepoView(limited, { owner: "o", repo: "r", ref: SHA });
+    expect(await built.view.read("src/index.ts")).toBeNull();
+    expect(built.notes.join(" ")).toMatch(/out of subrequests/);
+  });
+
+  /*
+   * The budget is spent by two kinds of work — file reads and package lookups — and both come out of
+   * one allowance, so the split is asserted here: it must add up to less than the allowance, and a
+   * nonsense variable must not produce a scan that asks for nothing.
+   */
+  it("splits one subrequest allowance between reads and lookups, and never overbooks it", () => {
+    const free = scanBudgetFrom(undefined);
+    expect(free.total).toBe(32);
+    expect(free.reads + free.lookups).toBeLessThan(free.total);
+    expect(free.reads).toBeGreaterThan(0);
+    expect(free.lookups).toBeGreaterThan(0);
+
+    const paid = scanBudgetFrom("600");
+    expect(paid.total).toBe(600);
+    expect(paid.reads + paid.lookups).toBeLessThan(paid.total);
+    expect(paid.reads).toBeGreaterThan(free.reads);
+
+    // A typo, a zero and a ridiculous number all land somewhere sane.
+    expect(scanBudgetFrom("0").total).toBe(32);
+    expect(scanBudgetFrom("nonsense").total).toBe(32);
+    expect(scanBudgetFrom("999999").total).toBe(950);
+    expect(scanBudgetFrom("6").reads).toBeGreaterThan(0);
+    expect(scanBudgetFrom("6").lookups).toBeGreaterThan(0);
+  });
+
+  it("stops asking OSV once the lookup allowance is spent, and says why", async () => {
+    let asked = 0;
+    const osv = meteredOsv(
+      {
+        query: async () => {
+          asked += 1;
+          return [];
+        },
+      },
+      scanBudgetFrom("20"),
+    );
+
+    const allowed = scanBudgetFrom("20").lookups;
+    for (let index = 0; index < allowed; index += 1) {
+      await osv.query({ name: `pkg-${index}`, version: "1.0.0", ecosystem: "npm" });
+    }
+    expect(asked).toBe(allowed);
+
+    const failure = await osv
+      .query({ name: "one-too-many", version: "1.0.0", ecosystem: "npm" })
+      .then(() => null)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(SubrequestBudgetSpent);
+    expect((failure as Error).message).toMatch(/SCAN_SUBREQUEST_BUDGET/);
+    // The one that was refused never reached the network.
+    expect(asked).toBe(allowed);
+  });
+
+  /*
+   * OSV and the registry draw from the same allowance: two independent counters would let a scan
+   * spend the split twice, which is how the budget is exceeded in the first place.
+   */
+  it("shares one allowance between OSV and the registry", async () => {
+    const budget = scanBudgetFrom("20");
+    let asked = 0;
+    const osv = meteredOsv(
+      {
+        query: async () => {
+          asked += 1;
+          return [];
+        },
+      },
+      budget,
+    );
+    const registry = meteredRegistry(
+      {
+        getPackage: async () => {
+          asked += 1;
+          return null;
+        },
+      },
+      budget,
+    );
+
+    const allowed = budget.lookups;
+    for (let index = 0; index < allowed; index += 1) {
+      if (index % 2 === 0) await osv.query({ name: `pkg-${index}`, version: "1.0.0", ecosystem: "npm" });
+      else await registry.getPackage(`pkg-${index}`);
+    }
+    expect(asked).toBe(allowed);
+
+    await expect(registry.getPackage("one-too-many")).rejects.toBeInstanceOf(SubrequestBudgetSpent);
+    expect(asked).toBe(allowed);
   });
 });
 

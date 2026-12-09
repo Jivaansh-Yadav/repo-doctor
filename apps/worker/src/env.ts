@@ -22,6 +22,13 @@ export interface Env {
   /** Canonical origin, when it differs from the request's. Used for OAuth redirects. */
   PUBLIC_ORIGIN?: string;
   ENVIRONMENT?: string;
+  /**
+   * Subrequests one scan may spend, all of them: file reads, OSV and registry lookups together.
+   * A Worker gets 50 per invocation on the free plan and 1,000 on the paid one; the default (40)
+   * is the free-plan size, and spending more than the plan allows fails the scan outright.
+   * See src/budget.ts.
+   */
+  SCAN_SUBREQUEST_BUDGET?: string;
   DASHBOARD_ORIGIN?: string;
   LLM_API_KEY?: string;
   LLM_MODEL?: string;

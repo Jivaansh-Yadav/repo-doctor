@@ -28,6 +28,8 @@ export interface ScanTarget {
   repo: string;
   installationId: number;
   repositoryId: number;
+  /** Files this pass may read; the Worker sized it from SCAN_SUBREQUEST_BUDGET. */
+  readBudget?: number;
   /** Anything the caller already knows about the default branch, to save one request. */
   branch?: string;
   sha?: string;
@@ -42,6 +44,8 @@ export interface ScanOutcome {
   findings: number;
   filesReviewed: number;
   notes: string[];
+  /** Set when the pass stopped early: the score covers part of the tree. */
+  partial: { message: string } | null;
 }
 
 interface RepoPayload {
@@ -83,14 +87,18 @@ async function resolveHead(
  * throwing, because a scan that could not finish still has to leave a note rather than silence.
  */
 export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Promise<ScanOutcome> {
+  const startedAt = Date.now();
   const { branch, sha } = await resolveHead(deps.client, target);
+  const headAt = Date.now();
   const notes: string[] = [];
 
   const built = await githubRepoView(deps.client, {
     owner: target.owner,
     repo: target.repo,
     ref: sha,
+    ...(target.readBudget !== undefined ? { readBudget: target.readBudget } : {}),
   });
+  const viewAt = Date.now();
   // Configuration comes from the scanned commit: a scan reports the repository as it is now.
   const parsed = await loadConfig((path) =>
     getFileAtRef(deps.client, { owner: target.owner, repo: target.repo, path, ref: sha }),
@@ -170,7 +178,17 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
     findings: all.length,
     files: stats.filesReviewed,
     notes: stats.notes.length,
+    headMs: headAt - startedAt,
+    viewMs: viewAt - headAt,
+    passMs: Date.now() - viewAt,
+    readCount: built.reads.count,
+    readMs: built.reads.ms,
+    totalMs: Date.now() - startedAt,
   });
+
+  const truncationNote = notes.find(
+    (note) => note.includes("subrequest budget") || note.includes("out of subrequests"),
+  );
 
   return {
     ok: true,
@@ -181,5 +199,6 @@ export async function scanRepository(deps: ReviewDeps, target: ScanTarget): Prom
     findings: all.length,
     filesReviewed: stats.filesReviewed,
     notes,
+    partial: truncationNote === undefined ? null : { message: truncationNote },
   };
 }

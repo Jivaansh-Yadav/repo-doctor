@@ -61,6 +61,12 @@ DASHBOARD_ORIGIN = "https://repo-doctor.jivaanshyadav.workers.dev"
 PUBLIC_ORIGIN = "https://repo-doctor.jivaanshyadav.workers.dev"
 GITHUB_APP_SLUG = "repo-doctor-app"
 LLM_MODEL = "gpt-4o-mini"
+# Subrequests one scan may spend, reads and OSV/registry lookups together. A Worker gets 50 per
+# invocation on the free plan and 1,000 on the paid one, and an invocation that asks for more fails
+# with "Too many subrequests" — which the queue reads as a failed delivery and retries until the
+# consumer stops. 32 is the free-plan size; large repositories are scanned in part, always noted in
+# the pass. Workers Paid: raise to 600 for a full tree.
+SCAN_SUBREQUEST_BUDGET = "32"
 
 # Secrets, never committed:
 #   wrangler secret put GITHUB_APP_ID

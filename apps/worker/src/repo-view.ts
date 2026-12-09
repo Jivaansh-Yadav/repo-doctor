@@ -22,25 +22,91 @@ const MAX_FILE_BYTES = 512 * 1024;
 export const MAX_FILES = 1500;
 
 /**
- * Read budget, in files. A Worker invocation is allowed 1,000 subrequests on the paid plan and 50 on
- * the free one, and each unread file is one request: a scan that walked the whole tree could spend
- * the budget and fail instead of reporting. Six hundred leaves room for the tree, config, and the
- * rules that call out to OSV or the registry.
+ * Read budget, in files, when the caller does not set one. A Worker invocation gets 1,000
+ * subrequests on the paid plan and 50 on the free one, and every file read is one request, so the
+ * queue computes a smaller number from SCAN_SUBREQUEST_BUDGET before it calls in — see src/budget.ts
+ * for why the scan's allowance has to be divided before the work starts.
+ *
+ * The default matches the paid-plan ceiling because a scan that stops early reports a better score
+ * than the repository deserves. Whatever the wall, hitting it is not fatal: `fetchBlob` turns the
+ * runtime's subrequest error into a note saying how much of the tree was read.
  */
+export const DEFAULT_READ_BUDGET = 600;
+
+/** Hard ceiling, whatever the variable says: past this a scan is not a scan, it is a clone. */
 const MAX_READS = 600;
+
+/**
+ * Blobs fetched at the same time. GitHub answers a blob in a few hundred milliseconds, so eight in
+ * flight turns a per-file round trip into roughly one per eight files; the total request count is
+ * unchanged because every file is still fetched once.
+ */
+const READ_AHEAD = 8;
 
 /** Extensions that are never source. Skipped without a request, so they cost nothing. */
 const BINARY = new Set([
-  "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "bmp", "tiff",
-  "pdf", "zip", "gz", "tgz", "bz2", "xz", "7z", "rar", "jar", "war",
-  "woff", "woff2", "ttf", "otf", "eot",
-  "mp3", "mp4", "m4a", "mov", "avi", "webm", "wav", "ogg", "flac",
-  "so", "dylib", "dll", "exe", "bin", "wasm", "class", "o", "a",
-  "sqlite", "db", "parquet", "arrow", "onnx", "pt", "safetensors", "h5",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "avif",
+  "ico",
+  "bmp",
+  "tiff",
+  "pdf",
+  "zip",
+  "gz",
+  "tgz",
+  "bz2",
+  "xz",
+  "7z",
+  "rar",
+  "jar",
+  "war",
+  "woff",
+  "woff2",
+  "ttf",
+  "otf",
+  "eot",
+  "mp3",
+  "mp4",
+  "m4a",
+  "mov",
+  "avi",
+  "webm",
+  "wav",
+  "ogg",
+  "flac",
+  "so",
+  "dylib",
+  "dll",
+  "exe",
+  "bin",
+  "wasm",
+  "class",
+  "o",
+  "a",
+  "sqlite",
+  "db",
+  "parquet",
+  "arrow",
+  "onnx",
+  "pt",
+  "safetensors",
+  "h5",
 ]);
 
 /** Directories that hold dependencies or build output, never the repository's own code. */
-const IGNORED_DIRS = ["node_modules/", "vendor/", "dist/", "build/", "coverage/", ".next/", ".turbo/"];
+const IGNORED_DIRS = [
+  "node_modules/",
+  "vendor/",
+  "dist/",
+  "build/",
+  "coverage/",
+  ".next/",
+  ".turbo/",
+];
 
 interface TreeEntry {
   path: string;
@@ -52,6 +118,12 @@ interface TreeEntry {
 interface TreeResponse {
   tree: TreeEntry[];
   truncated?: boolean;
+}
+
+/** Cloudflare throws a plain Error with this text when an invocation is out of subrequests. */
+export function isSubrequestLimit(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Too many subrequests");
 }
 
 function extensionOf(path: string): string {
@@ -79,6 +151,13 @@ export interface RepoViewResult {
   notes: string[];
   /** How many files the pass will look at, and how many the tree held. */
   stats: { filesTotal: number; filesSelected: number };
+  /**
+   * Blob reads and the wall time they took. A scan's cost is almost entirely this, so it is reported
+   * instead of guessed at: the number is what tells a slow scan apart from a slow rule.
+   */
+  reads: { count: number; ms: number };
+  /** True when the pass stopped before the end of the tree, so its score is a floor. */
+  truncated: boolean;
 }
 
 /**
@@ -87,11 +166,19 @@ export interface RepoViewResult {
  */
 export async function githubRepoView(
   client: GhClient,
-  options: { owner: string; repo: string; ref: string; maxFiles?: number },
+  options: {
+    owner: string;
+    repo: string;
+    ref: string;
+    maxFiles?: number;
+    /** Files this pass may fetch. Defaults to DEFAULT_READ_BUDGET; see src/budget.ts. */
+    readBudget?: number;
+  },
 ): Promise<RepoViewResult> {
   const notes: string[] = [];
   const contents = new Map<string, string | null>();
   const limit = options.maxFiles ?? MAX_FILES;
+  const budget = Math.min(options.readBudget ?? DEFAULT_READ_BUDGET, MAX_READS);
   let reads = 0;
   let exhausted = false;
 
@@ -122,6 +209,74 @@ export async function githubRepoView(
 
   const infos: FileInfo[] = selected.map((entry) => ({ path: entry.path, status: "modified" }));
   const known = new Set(selected.map((entry) => entry.path));
+  const order = selected.map((entry) => entry.path);
+  const position = new Map(order.map((path, index) => [path, index]));
+  const inflight = new Map<string, Promise<string | null>>();
+  let readCount = 0;
+  let readMs = 0;
+
+  /** One blob, counted against the budget before the request rather than after it. */
+  async function fetchBlob(key: string): Promise<string | null> {
+    if (contents.has(key)) return contents.get(key) ?? null;
+    const pending = inflight.get(key);
+    if (pending !== undefined) return pending;
+    if (reads >= budget) {
+      if (!exhausted) {
+        exhausted = true;
+        notes.push(
+          `Only ${budget} of the ${selected.length} files this pass would look at can be read: this deployment is limited by the Worker's subrequest budget, so rules that need a file's contents saw the rest of the tree as unread.`,
+        );
+      }
+      return null;
+    }
+    reads += 1;
+    readCount += 1;
+    const blobStartedAt = Date.now();
+    const request = getFileAtRef(client, {
+      owner: options.owner,
+      repo: options.repo,
+      path: key,
+      ref: options.ref,
+    })
+      .catch((error: unknown) => {
+        // The invocation is out of subrequests. Stopping here and reporting what was read beats
+        // failing the whole pass: the score comes back saying it covers part of the tree.
+        if (!isSubrequestLimit(error)) throw error;
+        if (!exhausted) {
+          exhausted = true;
+          notes.push(
+            `The scan read ${reads} files and then ran out of subrequests: a Worker gets 50 per invocation on the free plan. Raise SCAN_SUBREQUEST_BUDGET on a paid plan, or scan from the CLI.`,
+          );
+        }
+        return null;
+      })
+      .then((text) => {
+        readMs += Date.now() - blobStartedAt;
+        contents.set(key, text);
+        inflight.delete(key);
+        return text;
+      });
+    inflight.set(key, request);
+    return request;
+  }
+
+  /**
+   * Read one file, but fetch the next few at the same time.
+   *
+   * The rules walk the tree in order, so a scan that fetched one blob per `await` paid GitHub's
+   * round-trip once per file — 27 seconds for a 79-file repository, and a queue consumer that timed
+   * out before it could store a score. The window is bounded so the request count does not change,
+   * only how many are in flight.
+   */
+  async function readAhead(key: string): Promise<string | null> {
+    const start = position.get(key);
+    if (start === undefined) return fetchBlob(key);
+    const window: Array<Promise<string | null>> = [];
+    for (let index = start; index < Math.min(order.length, start + 1 + READ_AHEAD); index += 1) {
+      window.push(fetchBlob(order[index] as string));
+    }
+    return (await window[0]) ?? null;
+  }
 
   const view: RepoView = {
     kind: "fs",
@@ -130,24 +285,8 @@ export async function githubRepoView(
     },
     async read(path: string) {
       const key = path.replace(/^\.\//, "");
-      if (contents.has(key)) return contents.get(key) ?? null;
       if (!known.has(key)) return null;
-      if (reads >= MAX_READS) {
-        if (!exhausted) {
-          exhausted = true;
-          notes.push(`Reading stopped after ${MAX_READS} files; the rules after this point saw an empty file.`);
-        }
-        return null;
-      }
-      reads += 1;
-      const text = await getFileAtRef(client, {
-        owner: options.owner,
-        repo: options.repo,
-        path: key,
-        ref: options.ref,
-      });
-      contents.set(key, text);
-      return text;
+      return readAhead(key);
     },
     async added(path: string) {
       const key = path.replace(/^\.\//, "");
@@ -163,5 +302,11 @@ export async function githubRepoView(
     },
   };
 
-  return { view, notes, stats: { filesTotal: blobs.length, filesSelected: selected.length } };
+  return {
+    view,
+    notes,
+    stats: { filesTotal: blobs.length, filesSelected: selected.length },
+    reads: { count: readCount, ms: readMs },
+    truncated: exhausted,
+  };
 }
