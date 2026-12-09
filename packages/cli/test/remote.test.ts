@@ -48,6 +48,27 @@ async function cli(cwd: string, ...argv: string[]) {
   return { code, io, out: io.stdout.join("\n"), err: io.stderr.join("\n") };
 }
 
+/**
+ * The dashboard's own endpoint: one repository, plus whatever the last scan recorded about itself.
+ * `scanStatus` is null on a clean scan, so a test only names it when the point is a bad one.
+ */
+function latest(overrides: Record<string, unknown> = {}) {
+  return {
+    body: {
+      id: 1,
+      fullName: "acme/api",
+      isPrivate: false,
+      score: null,
+      findings: null,
+      conclusion: null,
+      scannedAt: null,
+      pass: null,
+      scanStatus: null,
+      ...overrides,
+    },
+  };
+}
+
 const CONNECTED = { api: "https://rd.test", token: "rd_secret", login: "jivaansh", createdAt: "2026-12-08T00:00:00.000Z" };
 
 describe("scan --remote", () => {
@@ -64,32 +85,18 @@ describe("scan --remote", () => {
     await workspace();
     await writeCredentials(memoryIo({ env: { REPO_DOCTOR_CONFIG: config } }), CONNECTED);
 
-    let polls = 0;
+    // The answer arrives only once the scan has been accepted — before that the repository has
+    // never been scanned, which is the state the poll has to wait out.
+    let queued = false;
     const calls = stubFetch((url) => {
-      if (url === "https://rd.test/api/repos/acme/api/scan") return { body: { queued: true, branch: "main" } };
-      if (url === "https://rd.test/api/cli/repos") {
-        polls += 1;
-        return {
-          body: {
-            installations: [
-              {
-                id: 1,
-                account: "acme",
-                type: "User",
-                repositories: [
-                  {
-                    fullName: "acme/api",
-                    isPrivate: true,
-                    score: polls < 2 ? null : 88,
-                    findings: polls < 2 ? null : 4,
-                    conclusion: polls < 2 ? null : "success",
-                    scannedAt: polls < 2 ? null : "2026-12-08T10:00:00.000Z",
-                  },
-                ],
-              },
-            ],
-          },
-        };
+      if (url === "https://rd.test/api/repos/acme/api/scan") {
+        queued = true;
+        return { body: { queued: true, branch: "main" } };
+      }
+      if (url === "https://rd.test/api/me/repos/acme/api/latest") {
+        return queued
+          ? latest({ score: 88, findings: 4, conclusion: "success", scannedAt: "2026-12-08T10:00:00.000Z", pass: "p1" })
+          : latest();
       }
       return { status: 404, body: { error: "not found" } };
     });
@@ -104,6 +111,94 @@ describe("scan --remote", () => {
     expect(post?.method).toBe("POST");
     // The token travels as a bearer header, never in the path or a query string.
     expect(post?.token).toBe("Bearer rd_secret");
+  }, 30_000);
+
+  /*
+   * The regression that made --remote look useless: a repository that had been scanned before
+   * already carried a score, so the old poll broke on the first read and printed yesterday's
+   * number while the fresh pass was still queued. The command must wait for a *newer* pass.
+   */
+  it("waits for a newer pass instead of printing the score it already had", async () => {
+    await workspace();
+    await writeCredentials(memoryIo({ env: { REPO_DOCTOR_CONFIG: config } }), CONNECTED);
+
+    const old = "2026-12-01T09:00:00.000Z";
+    let queued = false;
+    stubFetch((url) => {
+      if (url === "https://rd.test/api/repos/acme/api/scan") {
+        queued = true;
+        return { body: { queued: true, branch: "main" } };
+      }
+      if (url === "https://rd.test/api/me/repos/acme/api/latest") {
+        return queued
+          ? latest({ score: 92, findings: 1, conclusion: "success", scannedAt: "2026-12-08T10:00:00.000Z", pass: "p2" })
+          : latest({ score: 41, findings: 9, conclusion: "failure", scannedAt: old, pass: "p1" });
+      }
+      return { status: 404, body: { error: "not found" } };
+    });
+
+    const { code, out } = await cli(root, "scan", "--remote", "acme/api");
+    expect(code).toBe(0);
+    expect(out).toContain("92");
+    expect(out).not.toContain("41");
+  }, 30_000);
+
+  /* A scan that dies must be an answer, not twenty rounds of silence. */
+  it("reports a failed scan as degraded instead of waiting it out", async () => {
+    await workspace();
+    await writeCredentials(memoryIo({ env: { REPO_DOCTOR_CONFIG: config } }), CONNECTED);
+
+    const now = new Date().toISOString();
+    stubFetch((url) => {
+      if (url === "https://rd.test/api/repos/acme/api/scan") return { body: { queued: true, branch: "main" } };
+      if (url === "https://rd.test/api/me/repos/acme/api/latest") {
+        return latest({
+          score: 41,
+          findings: 9,
+          conclusion: "failure",
+          scannedAt: "2026-12-01T09:00:00.000Z",
+          pass: "p1",
+          scanStatus: { state: "failed", message: "the scan ran out of subrequests", at: now },
+        });
+      }
+      return { status: 404, body: { error: "not found" } };
+    });
+
+    const { code, err } = await cli(root, "scan", "--remote", "acme/api");
+    expect(code).toBe(3);
+    expect(err).toContain("ran out of subrequests");
+  }, 30_000);
+
+  /* A partial scan still produced a score, so it passes — with the caveat printed, not hidden. */
+  it("prints the caveat when only part of the tree could be read", async () => {
+    await workspace();
+    await writeCredentials(memoryIo({ env: { REPO_DOCTOR_CONFIG: config } }), CONNECTED);
+
+    const now = new Date().toISOString();
+    let queued = false;
+    stubFetch((url) => {
+      if (url === "https://rd.test/api/repos/acme/api/scan") {
+        queued = true;
+        return { body: { queued: true, branch: "main" } };
+      }
+      if (url === "https://rd.test/api/me/repos/acme/api/latest") {
+        return queued
+          ? latest({
+              score: 79,
+              findings: 2,
+              conclusion: "success",
+              scannedAt: "2026-12-08T10:00:00.000Z",
+              pass: "p2",
+              scanStatus: { state: "partial", message: "Read the first 40 of 210 files", at: now },
+            })
+          : latest();
+      }
+      return { status: 404, body: { error: "not found" } };
+    });
+
+    const { code, out } = await cli(root, "scan", "--remote", "acme/api");
+    expect(code).toBe(0);
+    expect(out).toContain("Partial scan: Read the first 40 of 210 files");
   }, 30_000);
 
   it("explains that the App is not installed, and exits as a usage mistake", async () => {
@@ -127,21 +222,13 @@ describe("scan --remote", () => {
     await workspace();
     await writeCredentials(memoryIo({ env: { REPO_DOCTOR_CONFIG: config } }), CONNECTED);
     stubFetch((url) => {
-      if (url === "https://rd.test/api/repos/acme/api/scan") return { body: { queued: false, scannedAt: "2026-12-08T09:59:00.000Z", score: 95 } };
-      return {
-        body: {
-          installations: [
-            {
-              id: 1,
-              account: "acme",
-              type: "User",
-              repositories: [
-                { fullName: "acme/api", isPrivate: false, score: 95, findings: 1, conclusion: "success", scannedAt: "2026-12-08T09:59:00.000Z" },
-              ],
-            },
-          ],
-        },
-      };
+      if (url === "https://rd.test/api/repos/acme/api/scan") {
+        return { body: { queued: false, scannedAt: "2026-12-08T09:59:00.000Z", score: 95 } };
+      }
+      if (url === "https://rd.test/api/me/repos/acme/api/latest") {
+        return latest({ score: 95, findings: 1, conclusion: "success", scannedAt: "2026-12-08T09:59:00.000Z", pass: "p1" });
+      }
+      return { status: 404, body: { error: "not found" } };
     });
 
     const { code, out } = await cli(root, "scan", "--remote", "acme/api", "--format", "json");
