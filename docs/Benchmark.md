@@ -13,11 +13,11 @@ cicd        3      3    0    0    0
 clean       13     0    0    0    0
 containers  2      2    0    0    0
 deps        3      3    0    0    0
-secrets     6      6    0    0    0
+secrets     7      6    0    0    0
 supabase    10     10   0    0    0
 tests       5      5    0    0    0
 verify      1      1    0    0    0
-all         54     40   0    0    0
+all         55     40   0    0    0
 
 precision 100.0%  recall 100.0%
 ```

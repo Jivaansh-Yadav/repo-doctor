@@ -114,6 +114,14 @@ describe("secrets: rule table positives", () => {
     expect(JSON.stringify(findings[0])).not.toContain(value);
   });
 
+  it("leaves a template literal that is built at run time alone", async () => {
+    // `rd_${randomToken(24)}` looks random to the entropy test but holds no value in the source:
+    // a token minted from a prefix plus an expression only exists once the call runs.
+    const findings = await analyzeSecrets(contextWith([s("const token = `rd_${randomToken(24)}`;")]));
+
+    expect(findings).toEqual([]);
+  });
+
   it("reports the new-file line number, not the diff position", async () => {
     const patch = [
       "@@ -1,4 +1,5 @@",

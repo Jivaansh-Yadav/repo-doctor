@@ -1,0 +1,12 @@
+{
+  "name": "clean-token-minting",
+  "suite": "secrets",
+  "files": [
+    {
+      "path": "apps/api/src/tokens.ts",
+      "status": "modified",
+      "patch": "@@ -1,3 +1,8 @@\n import { randomToken } from \"./crypto\";\n+import { kv } from \"./store\";\n+\n+export async function mintApiToken(login: string): Promise<string> {\n+  const token = `rd_${randomToken(24)}`;\n+  await kv.put(`token:${login}`, token);\n+  return token;\n+}"
+    }
+  ],
+  "expect": []
+}

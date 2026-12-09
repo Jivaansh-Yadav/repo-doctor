@@ -58436,6 +58436,7 @@ var PATTERN_BY_ID = new Map(
 var ASSIGNMENT = /([A-Za-z_$][\w$]*)\s*[:=]\s*["'`]([^"'`\n]{20,})["'`]/g;
 var SENSITIVE_NAME = /(secret|token|api[_-]?key|passw(or)?d|credential|private[_-]?key)/i;
 var REFERENCE = /^(env\(|process\.env|\$\{?[A-Za-z_]|%[A-Za-z_]+%$|\{\{|<[^>]*>$|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$)/;
+var INTERPOLATED = /\$\{[^}]*\}/;
 function findEntropyMatch(line, entropyOf, isPlaceholder) {
   for (const match of line.matchAll(ASSIGNMENT)) {
     const identifier = match[1];
@@ -58444,6 +58445,7 @@ function findEntropyMatch(line, entropyOf, isPlaceholder) {
     if (!SENSITIVE_NAME.test(identifier)) continue;
     if (isPlaceholder(value)) continue;
     if (REFERENCE.test(value)) continue;
+    if (INTERPOLATED.test(value)) continue;
     if (entropyOf(value) <= 4) continue;
     const start = (match.index ?? 0) + match[0].lastIndexOf(value);
     return { value, identifier, start, end: start + value.length };

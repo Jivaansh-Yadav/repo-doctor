@@ -224,6 +224,16 @@ const SENSITIVE_NAME = /(secret|token|api[_-]?key|passw(or)?d|credential|private
 const REFERENCE =
   /^(env\(|process\.env|\$\{?[A-Za-z_]|%[A-Za-z_]+%$|\{\{|<[^>]*>$|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$)/;
 
+/**
+ * A value with an interpolation hole, such as `` `rd_${randomToken(24)}` ``.
+ *
+ * The source holds a prefix and an expression, and the string only exists once the call runs, so
+ * there is no committed credential to leak. The characters around the hole can be random-looking
+ * (a prefix plus a variable name), which is exactly what the entropy test measures — hence the
+ * check lives here rather than in the arithmetic.
+ */
+const INTERPOLATED = /\$\{[^}]*\}/;
+
 export interface EntropyMatch {
   value: string;
   identifier: string;
@@ -247,6 +257,7 @@ export function findEntropyMatch(
     if (!SENSITIVE_NAME.test(identifier)) continue;
     if (isPlaceholder(value)) continue;
     if (REFERENCE.test(value)) continue;
+    if (INTERPOLATED.test(value)) continue;
     if (entropyOf(value) <= 4.0) continue;
     const start = (match.index ?? 0) + match[0].lastIndexOf(value);
     return { value, identifier, start, end: start + value.length };
