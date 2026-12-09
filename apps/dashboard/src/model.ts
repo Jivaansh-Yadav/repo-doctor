@@ -698,6 +698,24 @@ export function riskOf(item: RepositoryListItem): number {
   return counts.critical * 40 + counts.high * 12 + counts.medium * 3 + counts.low + Math.max(0, 90 - latest.score) * 0.5;
 }
 
+/**
+ * The sentence under the severity bar.
+ *
+ * "9 of 9 scanned repositories" reads like a fraction of a larger set, and next to a headline that
+ * calls some of them healthy it reads like a contradiction. When every scanned repository carries
+ * something, say that instead of the tautology.
+ */
+export function exposureNote(portfolio: Portfolio): string {
+  const carrying = portfolio.watchlist.filter((item) => riskOf(item) > 0).length;
+  if (portfolio.scanned === 0) return "Nothing has been scanned yet.";
+  if (carrying === portfolio.scanned) {
+    return portfolio.scanned === 1
+      ? "The one scanned repository carries something open."
+      : `All ${portfolio.scanned} scanned repositories carry something open.`;
+  }
+  return `${carrying} of ${portfolio.scanned} scanned repositories carry something open.`;
+}
+
 export function buildPortfolio(items: readonly RepositoryListItem[], now: number = Date.now()): Portfolio {
   const scanned = items.filter((item) => assessmentOf(item) !== null);
   const scores = scanned.map((item) => assessmentOf(item)?.score ?? 0).sort((a, b) => a - b);

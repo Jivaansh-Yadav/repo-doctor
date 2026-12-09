@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding, ReportReview, RepositoryReport } from "../src/api.js";
-import { assessmentOf, buildPortfolio, buildReport, isFullScan, portfolioActions, riskOf } from "../src/model.js";
+import { assessmentOf, buildPortfolio, buildReport, exposureNote, isFullScan, portfolioActions, riskOf } from "../src/model.js";
 import { MOCK_REPOSITORIES, MOCK_NOW, mockReport } from "../src/mock.js";
 
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
@@ -249,6 +249,25 @@ describe("buildPortfolio", () => {
     expect(portfolio.watchlist[2]?.fullName).toBe("acme/new");
     expect(portfolio.distribution.find((band) => band.label === "At risk")?.count).toBe(1);
     expect(portfolio.headline).toContain("3 repositories");
+  });
+
+  it("says every repository carries something when that is the whole set", () => {
+    const portfolio = buildPortfolio(items, NOW);
+
+    // "2 of 2 scanned" is a tautology dressed as a fraction; the bar is about severity, not coverage.
+    expect(exposureNote(portfolio)).toBe("All 2 scanned repositories carry something open.");
+    expect(exposureNote(buildPortfolio([items[1]!], NOW))).toBe(
+      "The one scanned repository carries something open.",
+    );
+    expect(exposureNote(buildPortfolio([], NOW))).toBe("Nothing has been scanned yet.");
+  });
+
+  it("names the share when some repositories are clean", () => {
+    const portfolio = buildPortfolio(
+      [items[0]!, { ...items[1]!, latest: { ...items[1]!.latest!, counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, findings: 0, score: 100 } }],
+      NOW,
+    );
+    expect(exposureNote(portfolio)).toBe("1 of 2 scanned repositories carry something open.");
   });
 
   it("gives an unscanned repository no risk and no average", () => {

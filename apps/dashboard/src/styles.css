@@ -17,8 +17,8 @@
   --n-200: oklch(0.917 0.011 260);
   --n-300: oklch(0.862 0.014 260);
   --n-400: oklch(0.75 0.017 260);
-  --n-500: oklch(0.62 0.02 260);
-  --n-600: oklch(0.52 0.026 260);
+  --n-500: oklch(0.53 0.021 260);
+  --n-600: oklch(0.46 0.026 260);
   --n-700: oklch(0.42 0.032 260);
   --n-900: oklch(0.235 0.04 260);
   --n-950: oklch(0.175 0.033 260);
@@ -202,7 +202,9 @@
 
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
-  --text-tertiary: #78787f;
+  /* 4.9:1 on the card and 4.8:1 on the raised surface. The old #78787f landed at 4.2:1, which is
+     why the small labels under a number read as a smudge on a dark screen rather than as words. */
+  --text-tertiary: #83838b;
   --text-inverse: #0b0b0c;
   --text-link: #6ba6ff;
 
@@ -875,12 +877,21 @@ hr {
 
 .rail-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  /* Two rows, not one: the sign-in link and the three small chips are more than the rail's width
+     can hold, and a squeezed row used to break "Connect GitHub" across two lines mid-phrase. */
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   padding: 12px 6px 0;
   border-top: 1px solid var(--line-hair);
   color: var(--text-tertiary);
+}
+
+.rail-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .rail-foot-end {
@@ -1452,6 +1463,15 @@ tr:hover .copy--icon,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* On a phone the four KPIs sit two-up, and half a phone is not enough room for "13 medium behind
+   them": the ellipsis hid the number the sentence was about. A wrapped second line is the better
+   trade — the footer is the only place the card explains itself. */
+@media (max-width: 720px) {
+  .kpi-foot {
+    white-space: normal;
+  }
 }
 
 .kpi-divider {
@@ -4905,6 +4925,7 @@ html[data-perf="low"] {
   color: var(--text-secondary);
   text-decoration: none;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .rail-user img {

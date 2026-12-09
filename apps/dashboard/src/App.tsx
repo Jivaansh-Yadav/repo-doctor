@@ -364,15 +364,17 @@ export default function App() {
               Connect GitHub
             </a>
           )}
-          <span className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}>
-            {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
-          </span>
-          <span className="rail-foot-end">
-            <span className="muted small">v{APP_VERSION}</span>
-            <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Switch theme">
-              {theme === "dark" ? "Light" : "Dark"}
-            </button>
-          </span>
+          <div className="rail-foot-row">
+            <span className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}>
+              {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
+            </span>
+            <span className="rail-foot-end">
+              <span className="muted small">v{APP_VERSION}</span>
+              <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Switch theme">
+                {theme === "dark" ? "Light" : "Dark"}
+              </button>
+            </span>
+          </div>
         </div>
       </aside>
 

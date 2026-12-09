@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RepositoryListItem, RepositoryReport } from "../api.js";
-import { assessmentOf, buildPortfolio, buildReport, portfolioActions, riskOf, type Report } from "../model.js";
+import { assessmentOf, buildPortfolio, buildReport, exposureNote, portfolioActions, type Report } from "../model.js";
 import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
 import { CopyMenu } from "../components/Copy.js";
@@ -272,9 +272,7 @@ export function PortfolioView({
 
           <Card title="Exposure" subtitle="All open findings, by severity">
             <SeverityBar counts={portfolio.counts} />
-            <p className="muted small card-note">
-              {portfolio.watchlist.filter((item) => riskOf(item) > 0).length} of {portfolio.scanned} scanned repositories carry something open.
-            </p>
+            <p className="muted small card-note">{exposureNote(portfolio)}</p>
           </Card>
         </div>
 
