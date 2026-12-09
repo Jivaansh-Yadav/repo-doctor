@@ -4327,6 +4327,10 @@ html[data-perf="low"] {
   color: var(--text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* The global `code` rule paints an inline chip, and inside a block that chip covers the block's own
+     surface — on a dark snippet it turns every line into a pale bar of nothing. A block is not a chip. */
+  padding: 0;
+  background: none;
 }
 
 .connect-approved .state-title {
