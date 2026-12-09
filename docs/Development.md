@@ -1,6 +1,6 @@
 # Development
 
-Node 22 (or 20), pnpm 9.15.9 — the version comes from `packageManager`, not from a workflow input.
+Node 22.12 or newer (`.nvmrc` says 22; the Worker toolchain — wrangler 4 — refuses older) and pnpm 9.15.9. The pnpm version comes from `packageManager`, not from a workflow input. The published CLI still runs on Node 20; this repository's scripts do not.
 
 ```bash
 git clone https://github.com/Jivaansh-Yadav/repo-doctor
@@ -142,7 +142,7 @@ keeps the tag free of the package-name prefix, so `uses: …/packages/action@v1.
 
 `v1` is what the documentation tells consumers to write, and it has to keep moving or the docs are
 advertising a pin that ships old code. Moving it is a maintainer step, not a workflow — `pnpm tag:major`
-after the release pull request merges (or `pnpm tag:major v0.2.4` to repair a wrong pointer).
+after the release pull request merges (or `pnpm tag:major v0.5.0` to repair a wrong pointer).
 
 It cannot be a workflow, and both reasons are worth knowing because both look like they should work:
 
@@ -205,6 +205,11 @@ runtime-facing package is a decision, not an update.
 
 When a bump touches the bundler, expect a bundle diff and regenerate it in the same pull request. That
 is what PR #5 in this repository did for esbuild `0.28.2`.
+
+## The contribution policy
+
+This page is the mechanics. [`CONTRIBUTING.md`](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/CONTRIBUTING.md) is the policy — what a pull request
+has to clear, and the four kinds of change that get closed. Read it once before your first pull request.
 
 ## Repository conventions
 

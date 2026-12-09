@@ -190,7 +190,7 @@ async function main(): Promise<void> {
     "The first run of this probe found 157 findings. Reading them changed nine rules — a test",
     "fixture's schema, a catalogue's read-only policy, the local stack's keys, a compose file's",
     "defaults, an `env(...)` reference, a coverage upload — and the probe was re-run.",
-    "[The full account](../docs/False-Positives.md) is why the wrong column is zero.",
+    "[The full account](../../docs/False-Positives.md) is why the wrong column is zero.",
     "",
     ...table(rows, triage),
     "",

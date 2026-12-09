@@ -67,9 +67,10 @@ precision gate is 90% because a tool that cries wolf twice in ten findings is al
 | `registry`                | package name → `exists`; a name left out counts as published                                     |
 | `exec`                    | command → `{ code, stdout, stderr }`; an unlisted command succeeds                               |
 
-`clean` cases are the other half of the contract: seven ordinary pull requests — a docs change, an
+`clean` cases are the other half of the contract: thirteen ordinary pull requests — a docs change, an
 `.env.example`, a lockfile update, a migration that _does_ enable RLS, a React component, a workflow
-step, a new test — each of which must produce **nothing**. They are the reason the placeholder detection exists:
+step, a new test, a hardened Dockerfile, a coverage upload, a public catalogue, an agent refactor and
+two test fixtures — each of which must produce **nothing**. They are the reason the placeholder detection exists:
 an `.env.example` full of `<your-key-here>` must not fire.
 
 ## Credentials in the fixtures

@@ -28,5 +28,7 @@
 **Working on it**
 
 - [Development](Development.md)
+- [Contributing](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/SECURITY.md)
 - [Benchmark](Benchmark.md)
 - [False positives](False-Positives.md)

@@ -27,6 +27,7 @@ have been redacted.
 [Comparison](docs/Comparison.md) · [Architecture](docs/Architecture.md) ·
 [Deployment](docs/Deployment.md) · [Security Model](docs/Security-Model.md) ·
 [Benchmark](docs/Benchmark.md) · [Development](docs/Development.md) ·
+[Contributing](CONTRIBUTING.md) ·
 [Limits and FAQ](docs/Limits-and-FAQ.md) — also readable as a
 [wiki](https://github.com/Jivaansh-Yadav/repo-doctor/wiki).
 
@@ -493,7 +494,7 @@ reference, a coverage upload — and the probe was re-run. [The full account](do
    through the worker with the service key.
 10. No secret is committed. `.dev.vars` is git-ignored and `.dev.vars.example` lists the names only.
 
-Found a vulnerability? Open a private advisory rather than an issue.
+Found a vulnerability? Open a [private advisory](SECURITY.md) rather than an issue.
 
 ## Development
 
@@ -507,14 +508,22 @@ pnpm smoke        # check a deployed instance (SMOKE_URL=…)
 ```
 
 ```
-packages/core      rules, diff parsing, scoring, renderers — no I/O
-packages/github    Octokit wrappers: pulls, checks, reviews, permissions
-packages/action    the GitHub Action entry point + esbuild bundle
+packages/core      the engine: diff parsing, scoring, redaction, renderers — no I/O
+packages/rules     every rule, its fixture, and the registry that validates both
+packages/github    Octokit wrappers: pulls, checks, reviews, permissions, fix PRs
+packages/node      filesystem view, git helpers, command runner — the Node side of a scan
+packages/action    the GitHub Action entry point + its esbuild bundle
+packages/cli       the CLI, the pre-commit hook, the MCP server
 apps/worker        Hono app, webhook, queue consumer, public API
 apps/dashboard     React + Vite dashboard, served by the Worker (assets)
-bench/             the benchmark cases and the runner
+bench/             benchmark cases, the agent gauntlet, the false-positive probe
+docs/              the documentation, and the source of the wiki
 supabase/          migrations
+scripts/           rule docs, local scan, self-review, wiki sync, smoke
 ```
+
+Node 22.12 or newer and pnpm 9.15.9 (`corepack enable` is enough). The full workflow — tests, the
+Action bundle, releases, the wiki — is in [`docs/Development.md`](docs/Development.md).
 
 The dashboard ships with a bundled demo dataset. It is shown only when the API cannot be reached — a
 static copy of the page with no Worker behind it — and the banner says so; an estate with no
@@ -544,6 +553,21 @@ belongs to GitHub and changes by the hour — so the card reads it live with the
 which stays in the tab, and asks for one instead of drawing an empty card when there is none. A
 workflow whose only recent runs are waiting for approval to start is not reported as broken: a bot's
 pull request is not a verdict about the repository.
+
+## Contributing
+
+Contributions are welcome, including the ones that only add a case the scanner gets wrong. Start with
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for the setup and the four things a pull request is checked
+against; [`docs/Development.md`](docs/Development.md) has the rest.
+
+- **A rule that misfires** — a pull request that adds the code to `bench/cases/` is worth more than a
+  report, because it stays fixed.
+- **A missing rule** — open a feature request with the pattern and why a reviewer would care. Rules
+  are defined in [`docs/Rules.md`](docs/Rules.md), written down before they are written.
+- **A confusing report** — a screenshot and the repository name are enough.
+
+The [code of conduct](CODE_OF_CONDUCT.md) applies everywhere in the project. Security issues go
+through [the advisory form](SECURITY.md), not the issue tracker.
 
 ## License
 

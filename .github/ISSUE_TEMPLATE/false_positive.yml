@@ -1,0 +1,56 @@
+name: False positive
+description: A rule reported code that is fine.
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A rule that fires on ordinary code costs more than a rule that misses a real problem, so this
+        is treated as a bug in the rule, not as a preference. The best fix is a case the benchmark can
+        keep: the code goes into `bench/cases/` and the rule learns to stay quiet on it.
+
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id
+      description: The id from the finding, e.g. `SEC-004`. Not the message.
+      placeholder: SEC-004
+    validations:
+      required: true
+
+  - type: textarea
+    id: snippet
+    attributes:
+      label: The code that was flagged
+      description: Redact anything real. A shape that shows why it is legitimate is enough.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is fine here
+      description: What makes this a legitimate use — a test fixture, a public key, a placeholder, a generated file.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where you saw it
+      options:
+        - GitHub App (webhook)
+        - GitHub Action
+        - CLI / pre-commit hook
+        - MCP server
+        - Dashboard
+        - Benchmark
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.5.0, or the CLI output of `repo-doctor --version`

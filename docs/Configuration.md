@@ -117,7 +117,7 @@ A preset picks a starting point; explicit keys always win over it.
 
 ## `rules`
 
-Per-rule overrides, keyed by the permanent rule id from [Rules](Rules):
+Per-rule overrides, keyed by the permanent rule id from [Rules](Rules.md):
 
 ```yaml
 rules:

@@ -10,7 +10,7 @@ Instructions for AI coding agents working on **repo-doctor** (formerly PR Doctor
 
 repo-doctor is a safety net for AI-assisted ("vibe coded") repositories. It runs **different sets of checks for different events**: a fast **commit pass** on every push, a deeper **pull request pass**, and a **scheduled full-repo scan**, plus a **manual pass** and a **local CLI / MCP server** that coding agents can call before they commit. It reports through GitHub check runs, review comments, issues, SARIF, a dashboard, and a machine-readable format that agents can read. Rules cover secrets, agent-specific mistakes, test integrity, running the repo's own lint/typecheck/test/build, web and mobile security, Supabase/SQL, dependencies and supply chain, CI/CD, containers, bug patterns, and repo hygiene.
 
-History: M0-M15 (see `BUILD_GUIDE.md`) delivered the PR-only version (secrets, Supabase, OSV, AI review, Action, App, dashboard, benchmark). M16 onward (see `BUILD_GUIDE_V2.md`) generalizes it.
+History: M0-M15 delivered the PR-only version (secrets, Supabase, OSV, AI review, Action, App, dashboard, benchmark). M16 onward (`BUILD_GUIDE_V2.md`) generalizes it to a pass system, a rule registry and a CLI. `CHANGELOG.md` is the record of what shipped; `DECISIONS.md` is why.
 
 ---
 

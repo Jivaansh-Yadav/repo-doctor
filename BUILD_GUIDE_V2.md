@@ -1,12 +1,14 @@
 # BUILD_GUIDE_V2.md: from PR Doctor to repo-doctor
 
-Continuation of `BUILD_GUIDE.md` (M0-M15 are done). Rules of engagement are in `AGENTS.md`; read it first. Rule definitions are in `RULES.md`. Work through milestones **in order** unless the MVP cut below says otherwise. Tick a box only when its acceptance criteria are met and `pnpm check` passes.
+This is the plan of record for the second half of the project: the design decisions behind each milestone, written before the code. It stays in the repository on purpose — the reasoning is more useful to a contributor than the checklist is, and `CHANGELOG.md` is the record of what actually shipped.
+
+M0-M15 (the PR-only version: secrets, Supabase, OSV, AI review, Action, App, dashboard, benchmark) are complete and no longer described here. Rules of engagement are in `AGENTS.md`; read it first. Rule definitions are in `docs/Rules.md`, generated from the registry by `pnpm rules:docs`. Work through milestones **in order** unless the MVP cut below says otherwise. Tick a box only when its acceptance criteria are met and `pnpm check` passes.
 
 **Kickoff prompt for the agent:**
 
-> Read `AGENTS.md`, `BUILD_GUIDE_V2.md` and `RULES.md`. M0-M15 are complete. Find the first unchecked milestone in V2 and complete it following AGENTS.md section 10. Stop after each milestone and summarize what changed, what you tested, and anything added to `DECISIONS.md` or `BLOCKERS.md`.
+> Read `AGENTS.md`, `BUILD_GUIDE_V2.md` and `docs/Rules.md`. M0-M15 are complete. Find the first unchecked milestone in V2 and complete it following AGENTS.md section 10. Stop after each milestone and summarize what changed, what you tested, and anything added to `DECISIONS.md` or `BLOCKERS.md`.
 
-**Milestone checklist**
+**Milestone checklist** — ticked means shipped and covered by `CHANGELOG.md`
 
 - [x] M16 Rename and config v2
 - [x] M17 Rule framework, RepoView, registry (migrate existing analyzers to rules)
@@ -17,17 +19,17 @@ Continuation of `BUILD_GUIDE.md` (M0-M15 are done). Rules of engagement are in `
 - [x] M22 Rule pack: agent safety (AGT)
 - [x] M23 Rule pack: test integrity and verify (TST, VER)
 - [ ] M24 Rule pack: web, Next.js, Workers, LLM, env (WEB, NXT, WRK, LLM, ENV)
-- [ ] M25 Rule pack: Supabase and database (SBA)
-- [ ] M26 Rule pack: dependencies and supply chain (DEP)
-- [ ] M27 Rule pack: CI/CD and containers (CIC, DOC)
+- [x] M25 Rule pack: Supabase and database (SBA)
+- [ ] M26 Rule pack: dependencies and supply chain (DEP) — `DEP-001` shipped (OSV-backed); the rest open
+- [x] M27 Rule pack: CI/CD and containers (CIC, DOC)
 - [ ] M28 Rule pack: bug patterns and import graph (BUG)
 - [ ] M29 External tool adapters (gitleaks, OSV-Scanner, Trivy, actionlint, zizmor, Semgrep)
 - [ ] M30 Rule pack: repo hygiene and repository settings (HYG)
 - [ ] M31 Rule packs: Android/Kotlin and Python (AND, PY)
-- [ ] M32 Auto-fix engine
-- [ ] M33 MCP server for coding agents
-- [ ] M34 Dashboard v2
-- [ ] M35 Benchmark v2, noise test, launch docs
+- [x] M32 Auto-fix engine
+- [x] M33 MCP server for coding agents
+- [x] M34 Dashboard v2
+- [x] M35 Benchmark v2, noise test, launch docs
 
 **MVP cut (recommended order if time is short):** M16 -> M17 -> M18 -> M19 -> M21 -> M22 -> M23 -> M20 -> M27 -> M26 -> M34 (thin) -> M35. Everything else is a stretch. Ship fewer, better rules rather than many noisy ones.
 
@@ -225,7 +227,7 @@ Presets:
 2. Implement the `Rule` interface and a registry (`registry.ts`) that auto-collects rules, validates metadata (unique ids, required docs and fixtures), and exposes `selectRules({ pass, categories, cost, minConfidence, config })`.
 3. Implement `DiffView` (in `packages/github`) and a test `MemoryView`. `FsView` comes in M20.
 4. Convert the existing benchmark cases to the shared fixture format; add a generic fixture test that runs every rule's `fixtures/` automatically.
-5. `pnpm rules:docs` generates `RULES.md` rows (id, catches, severity, passes, scope, cost, tier) from the registry; `--check` fails if stale.
+5. `pnpm rules:docs` generates the `docs/Rules.md` rows (id, catches, severity, passes, scope, cost, tier) from the registry; `--check` fails if stale.
 
 **Tests:** registry validation failures (duplicate id, missing fixture), selection by pass/cost/confidence, aliasing.
 **Acceptance:** all M0-M15 benchmark results are reproduced through the rule framework; no behavior regression.
@@ -345,7 +347,7 @@ Exit codes: `0` clean (or only below threshold), `1` findings at or above thresh
 
 ## M22 Rule pack: agent safety (AGT)
 
-Implement Tier 1 AGT rules from `RULES.md`, then Tier 2. Special notes:
+Implement Tier 1 AGT rules from `docs/Rules.md`, then Tier 2. Special notes:
 
 - **AGT-004 (hallucinated dependency):** `RegistryClient.getPackage(name)` returns `null` or `exists: false` -> `critical`. Only check names newly added in the change. Tolerate network failure with a note, never a false `critical`.
 - **AGT-002 (hidden Unicode):** detect zero-width characters, bidirectional controls (U+202A-202E, U+2066-2069), and Unicode tag characters in code, docs, and config; report the code point names, not the raw characters.
@@ -378,7 +380,7 @@ Implement Tier 1 then Tier 2 rules for WEB, NXT, WRK, LLM, ENV. Use a tolerant t
 
 ## M25 Rule pack: Supabase and database (SBA)
 
-Extend M3 with the rules in `RULES.md`: `security definer` without fixed `search_path`, views without `security_invoker`, destructive migrations, edited historical migrations, `verify_jwt = false`, weak auth config in `config.toml`, storage without policies, etc. SQL handling: tolerant statement splitter that understands dollar-quoted bodies and comments.
+Extend M3 with the rules in `docs/Rules.md`: `security definer` without fixed `search_path`, views without `security_invoker`, destructive migrations, edited historical migrations, `verify_jwt = false`, weak auth config in `config.toml`, storage without policies, etc. SQL handling: tolerant statement splitter that understands dollar-quoted bodies and comments.
 **Acceptance:** zero false positives on the negative fixtures; repo scans cross-check tables across **all** migrations (RLS enabled in an earlier file counts), which removes the PR-mode ambiguity.
 
 ---
@@ -462,7 +464,7 @@ Add: per-pass views, category breakdown, score trend per pass, per-commit timeli
 1. **Per-rule fixtures** are collected automatically; report precision/recall per category; CI gates: overall recall at least 0.85, precision at least 0.90, zero findings on clean cases, and per-category floors.
 2. **Agent-mistake corpus** (`bench/agent-corpus/`): realistic diffs of typical AI errors (deleted failing test, elision markers, hallucinated package via `FakeRegistry`, `.env` committed, hidden Unicode, `--no-verify`, `continue-on-error` added, `NEXT_PUBLIC_` secret, RLS missing). Report detection rate per mistake type.
 3. **Noise test** (`bench/noise/`): pinned snapshots of a few well-maintained open-source repos (record commit SHAs and licenses; keep snapshots out of the repo or fetch them in CI). Assert no `critical` findings and a findings-per-1000-lines ceiling. Every new rule must pass it before merging.
-4. **Launch docs:** README v2 (pass table, quickstart `npx repo-doctor init`, rule categories, agent integration, limits, security model), `RULES.md`, demo repo with five scripted scenarios, and a 60-90 second demo script.
+4. **Launch docs:** README v2 (pass table, quickstart `npx repo-doctor init`, rule categories, agent integration, limits, security model), `docs/Rules.md`, demo repo with five scripted scenarios, and a 60-90 second demo script.
    **Acceptance:** `pnpm check` is green with the new gates; README quickstart verified from a clean directory.
 
 ---
@@ -516,12 +518,12 @@ Note for fork pull requests: the token is read-only, so results go to the job su
 
 ## Appendix C: final verification checklist
 
-- [ ] Commit pass: fake secret in a push produces a failed check on that commit and attributes the right commit
-- [ ] PR pass: unchanged behavior from M0-M15, plus new categories
-- [ ] Scheduled pass: one health issue (updated, not duplicated), valid SARIF, badge JSON
-- [ ] Local: pre-commit hook blocks a critical finding; `--format agent` output validates against its schema
-- [ ] Deleting a failing test is flagged; `--no-verify`, `continue-on-error`, hidden Unicode and hallucinated packages are flagged
-- [ ] Baseline: existing issues do not fail PRs; new ones do
-- [ ] Config cannot be loosened by the change being checked
-- [ ] No source code stored; RLS on every table; reports contain no secrets
-- [ ] `RULES.md` regenerated; noise test and benchmark gates green; `pnpm check` green
+- [x] Commit pass: fake secret in a push produces a failed check on that commit and attributes the right commit
+- [x] PR pass: unchanged behavior from M0-M15, plus new categories
+- [x] Scheduled pass: one health issue (updated, not duplicated), valid SARIF, badge JSON
+- [x] Local: pre-commit hook blocks a critical finding; `--format agent` output validates against its schema
+- [x] Deleting a failing test is flagged; `--no-verify`, `continue-on-error`, hidden Unicode and hallucinated packages are flagged
+- [x] Baseline: existing issues do not fail PRs; new ones do
+- [x] Config cannot be loosened by the change being checked
+- [x] No source code stored; RLS on every table; reports contain no secrets
+- [x] `docs/Rules.md` regenerated; noise test and benchmark gates green; `pnpm check` green

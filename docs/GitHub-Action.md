@@ -231,7 +231,7 @@ silently ships old rules to every consumer.
 
 ```yaml
 - uses: Jivaansh-Yadav/repo-doctor/packages/action@v1 # moving major tag, follows every release
-- uses: Jivaansh-Yadav/repo-doctor/packages/action@v0.2.4 # exact release, immutable
+- uses: Jivaansh-Yadav/repo-doctor/packages/action@v0.5.0 # exact release, immutable
 ```
 
 Releases are cut by `release-please` from conventional commits, tagged `vX.Y.Z`. `v1` is a tag, not a

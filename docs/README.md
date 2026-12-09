@@ -57,14 +57,23 @@ These pages are also published as a wiki: <https://github.com/Jivaansh-Yadav/rep
 - **[Development](Development.md)** — scripts, tests, releases, what CI checks.
 - **[Limits and FAQ](Limits-and-FAQ.md)** — what it will not catch, and the questions that follow.
 
+## Taking part
+
+- **[Contributing](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/CONTRIBUTING.md)** — setup,
+  the four things a pull request is checked against, and the changes that get closed.
+- **[Security policy](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/SECURITY.md)** — how to
+  report something privately, and what counts as a vulnerability here.
+- **[Code of conduct](https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/CODE_OF_CONDUCT.md)** —
+  short, and applied.
+
 ## Status of this repository
 
 Everything below is produced by the workflows in `.github/workflows`, not by hand.
 
 | Signal                                                | Where it comes from                                   |
 | ----------------------------------------------------- | ----------------------------------------------------- |
-| `248` unit and integration tests                      | `pnpm test` — `CI` workflow                           |
-| `23` benchmark diffs, precision `100%`, recall `100%` | `pnpm bench` — fails below 90% / 85%                  |
+| Unit and integration tests, every package             | `pnpm test` — the `CI` workflow                       |
+| 54 benchmark diffs, precision and recall gates        | `pnpm bench` — fails below 90% precision / 85% recall |
 | Action bundle reproducible                            | `git diff --exit-code -- packages/action/dist`        |
 | Workflows linted                                      | `actionlint` job                                      |
 | Releases                                              | `release-please` on conventional commits              |
