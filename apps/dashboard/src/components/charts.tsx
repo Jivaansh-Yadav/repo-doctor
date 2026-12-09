@@ -1,3 +1,4 @@
+import type React from "react";
 import type { SeverityCounts } from "../api.js";
 import type { DayCell, PanelStatus, PortfolioBand, WeekBucket } from "../model.js";
 import { SEVERITIES } from "../model.js";
@@ -45,10 +46,17 @@ export function ScoreRing({ score, grade }: { score: number; grade: string }) {
           cx="64"
           cy="64"
           r={radius}
-          stroke={color}
-          strokeDasharray={`${filled} ${circumference}`}
           transform="rotate(-90 64 64)"
-          style={{ filter: `drop-shadow(0 0 8px ${color}66)` }}
+          // The arc is drawn by CSS from these three numbers: the circumference, the filled part,
+          // and the grade colour. Keeping them on the element means the draw-on animation does not
+          // need a timer in the component, and a score change animates from the old arc.
+          style={
+            {
+              "--ring-len": circumference,
+              "--ring-fill": filled,
+              "--ring-colour": color,
+            } as React.CSSProperties
+          }
         />
       </svg>
       <div className="ring-label">
@@ -79,7 +87,7 @@ export function Sparkline({
     const x = index * step;
     // A panel with nothing open is not at zero: draw its baseline down the middle so the card
     // reads as "quiet", not as a chart that failed to load.
-    const y = flat ? height / 2 : height - 2 - (value / max) * (height - 5);
+    const y = flat ? height / 2 : height - 4 - (value / max) * (height - 8);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const last = points[points.length - 1];

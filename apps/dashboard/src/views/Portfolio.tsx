@@ -87,7 +87,7 @@ export function PortfolioView({
       <header className="page-head">
         <div>
           <MicroLabel>Estate overview</MicroLabel>
-          <h1 className="text-gradient">Portfolio</h1>
+          <h1 className="page-title">Portfolio</h1>
           <p className="lede">{portfolio.headline}</p>
         </div>
         <div className="page-actions">

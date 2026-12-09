@@ -28,7 +28,7 @@ export function DirectoryView({
       <header className="page-head">
         <div>
           <MicroLabel>Coverage</MicroLabel>
-          <h1 className="text-gradient">Repositories</h1>
+          <h1 className="page-title">Repositories</h1>
           <p className="lede">
             Every repository this dashboard watches: the ones the App is installed on, plus anything added here by
             hand.

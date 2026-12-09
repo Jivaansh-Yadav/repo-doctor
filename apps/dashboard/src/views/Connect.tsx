@@ -338,7 +338,7 @@ export function ConnectView({ account, onOpen }: { account: Account; onOpen: (fu
       <header className="page-head">
         <div>
           <MicroLabel>Account</MicroLabel>
-          <h1 className="text-gradient">Connect</h1>
+          <h1 className="page-title">Connect</h1>
           <p className="lede">
             {me === null
               ? "Sign in once and the dashboard, the GitHub App and the CLI share one account."
@@ -431,7 +431,7 @@ export function CliApprovalView({ account }: { account: Account }) {
     <header className="page-head">
       <div>
         <MicroLabel>Terminal</MicroLabel>
-        <h1 className="text-gradient">Approve a terminal</h1>
+        <h1 className="page-title">Approve a terminal</h1>
         <p className="lede">
           A code is the same account without the password dance: approve it once here, and{" "}
           <code>repo-doctor status</code> reads exactly what this dashboard reads.

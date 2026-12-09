@@ -120,17 +120,38 @@
   --ease: cubic-bezier(0.2, 0.6, 0.25, 1);
   --dur: 160ms;
 
+  /* Motion scale: three durations and two curves are the whole vocabulary. State feedback is
+     immediate (--dur-1), a surface may take a beat (--dur-2), an entrance may take two (--dur-3).
+     Nothing below invents a fourth value, which is what keeps a page with this much motion from
+     feeling busy: the timing is identical everywhere, so the eye reads it as one material. */
+  --dur-1: 110ms;
+  --dur-2: 200ms;
+  --dur-3: 420ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A hover shadow is a different weight from a lifted modal: one is depth, the other is drama. */
+  --shadow-hover: 0 10px 30px -14px oklch(0.23 0.04 260 / 22%), 0 2px 6px oklch(0.23 0.04 260 / 6%);
+
+  /* Ambience: the page sits on a wash, not on a sheet of paper. One cool light from the top
+     right, one teal counter-light at the bottom left, and graph paper that fades out below the
+     fold. Light mode gets its own values rather than inheriting the console's, because a wash
+     designed for near-black is invisible on near-white. */
+  --amb-wash:
+    radial-gradient(52% 42% at 84% -8%, oklch(0.5 0.17 262 / 9%), transparent 64%),
+    radial-gradient(46% 38% at 4% 104%, oklch(0.55 0.105 205 / 7%), transparent 62%);
+  --amb-grid: oklch(0.42 0.032 260 / 3.5%);
+  --amb-grid-step: 36px;
+  /* On white the same grid that reads as a surface in dark mode reads as graph paper, so light
+     mode gets a weaker line and a shorter fade. */
+  --amb-mask-a: 24%;
+  --amb-mask-b: 66%;
+  --amb-vignette: radial-gradient(140% 100% at 50% 0%, transparent 64%, oklch(0.235 0.04 260 / 5%) 100%);
+  --amb-wash-duration: 32s;
+
   /* console signal tokens — off in light mode; the dark console remap switches them on so the
      grid / scanline / corner / glow overlays only ever paint on the phosphor theme. */
-  --con-grid: transparent;
-  --con-grid-step: 34px;
-  --con-scan: transparent;
-  --con-scan-opacity: 0;
-  --con-glow: transparent;
   --con-glow-weak: transparent;
   --con-corner: color-mix(in oklch, var(--accent) 38%, transparent);
-  --con-field: none;
-  --con-vignette: none;
 }
 
 /* Dark is the primary theme: a phosphor-green audit console on near-black. Surfaces are smoked
@@ -183,18 +204,23 @@
 
   --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.42);
   --shadow-pop: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 255, 136, 0.08);
+  --shadow-hover: 0 18px 44px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 255, 136, 0.12);
+
+  /* Ambience on near-black: the same two lights, stronger, plus a green field so the top of the
+     page has a source. The grid is dimmer than it was — a grid that competes with text reads as a
+     filter over the product rather than a surface under it. */
+  --amb-wash:
+    radial-gradient(60% 48% at 78% -10%, rgba(0, 255, 136, 0.13), transparent 62%),
+    radial-gradient(48% 40% at 6% 106%, rgba(134, 167, 255, 0.11), transparent 64%);
+  --amb-grid: rgba(255, 255, 255, 0.028);
+  --amb-grid-step: 36px;
+  --amb-mask-a: 34%;
+  --amb-mask-b: 80%;
+  --amb-vignette: radial-gradient(130% 110% at 50% 0%, transparent 58%, rgba(0, 0, 0, 0.55) 100%);
 
   /* console-only signal tokens — light mode neutralises these so the overlays vanish */
-  --con-grid: rgba(255, 255, 255, 0.05);
-  --con-grid-step: 34px;
-  --con-scan: rgba(255, 255, 255, 0.5);
-  --con-scan-opacity: 0.4;
-  --con-glow: rgba(0, 255, 136, 0.55);
-  --con-glow-weak: rgba(0, 255, 136, 0.28);
-  --con-corner: rgba(0, 255, 136, 0.42);
-  --con-field: radial-gradient(60% 50% at 78% 12%, rgba(0, 255, 136, 0.1), transparent 60%),
-    radial-gradient(45% 40% at 12% 88%, rgba(134, 167, 255, 0.07), transparent 62%);
-  --con-vignette: radial-gradient(130% 110% at 50% 0%, transparent 52%, rgba(0, 0, 0, 0.55) 100%);
+  --con-glow-weak: rgba(0, 255, 136, 0.22);
+  --con-corner: rgba(0, 255, 136, 0.3);
 }
 
 /* ---------------------------------------------------------------- base */
@@ -223,19 +249,26 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* ---- console signature overlays ----------------------------------------
-   Two fixed pseudo-layers behind everything. They read the --con-* tokens,
-   which only resolve on the dark console — in light mode they are transparent,
-   so the whole treatment switches off with the theme and never prints. */
+/* ---- ambience -------------------------------------------------------------
+   Two fixed layers behind everything, both inert and both cheap: a wash that
+   drifts with a transform only, and a static grid that masks out below the
+   fold. The wash is what stops a wide empty region reading as a gap; the mask
+   is what stops the grid reading as graph paper from edge to edge.
+
+   There are no scanlines. They were here, at 40% opacity, and at this size they
+   moired against the card borders and the type: a whole page that looked like it
+   was being viewed through a filter. The phosphor identity survives on the grid,
+   the corner ticks and the green glow, which are structure rather than texture. */
 body::before {
   content: "";
   position: fixed;
-  inset: -10%;
+  inset: -12%;
   z-index: -3;
   pointer-events: none;
-  background: var(--con-field), var(--con-vignette);
+  background: var(--amb-wash), var(--amb-vignette);
   background-repeat: no-repeat;
-  animation: fieldDrift 20s var(--ease) infinite alternate;
+  animation: fieldDrift var(--amb-wash-duration) var(--ease-in-out) infinite alternate;
+  will-change: transform;
 }
 
 body::after {
@@ -244,46 +277,27 @@ body::after {
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  opacity: var(--con-scan-opacity);
   background-image:
-    linear-gradient(var(--con-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--con-grid) 1px, transparent 1px),
-    repeating-linear-gradient(
-      to bottom,
-      var(--con-scan) 0,
-      var(--con-scan) 1px,
-      transparent 1px,
-      transparent 4px
-    );
-  background-size:
-    var(--con-grid-step) var(--con-grid-step),
-    var(--con-grid-step) var(--con-grid-step),
-    100% 4px;
-  mix-blend-mode: screen;
+    linear-gradient(var(--amb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--amb-grid) 1px, transparent 1px);
+  background-size: var(--amb-grid-step) var(--amb-grid-step);
+  -webkit-mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
+  mask-image: radial-gradient(120% 88% at 50% 0%, #000 var(--amb-mask-a), transparent var(--amb-mask-b));
 }
 
+/* Half the travel and a third of the scale the old drift used: at 2.5% and 6% the wash moved
+   enough to notice on its own, which is the wrong kind of attention for a background. */
 @keyframes fieldDrift {
   from {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(-2.5%, 2%, 0) scale(1.06);
+    transform: translate3d(-1.2%, 1%, 0) scale(1.03);
   }
 }
 
-/* glow + corner-tick utilities, borrowed straight from the console base */
-.accent-glow {
-  box-shadow: 0 0 18px var(--con-glow-weak);
-}
-
-.text-accent-glow {
-  text-shadow: 0 0 12px var(--con-glow);
-}
-
-.ring-accent {
-  filter: drop-shadow(0 0 8px var(--con-glow));
-}
-
+/* Corner ticks: two 7px brackets at the top of an instrument panel, the one decoration that
+   survives every theme because it marks a reading rather than a region. */
 .corner {
   position: relative;
 }
@@ -313,89 +327,13 @@ body::after {
   border-bottom: 0;
 }
 
-.corner-bl,
-.corner-br {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--con-corner);
-  pointer-events: none;
+/** Page titles: the page's own ink, with the accent as light rather than as paint. */
+.page-title {
+  color: var(--text-primary);
+  letter-spacing: -0.025em;
+  text-shadow: 0 0 26px color-mix(in oklch, var(--accent) 26%, transparent);
 }
 
-.corner-bl {
-  bottom: 12px;
-  left: 12px;
-  border-right: 0;
-  border-top: 0;
-}
-
-.corner-br {
-  bottom: 12px;
-  right: 12px;
-  border-left: 0;
-  border-top: 0;
-}
-
-.breathe {
-  animation: breathe 3.8s var(--ease) infinite;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.pulse-dot {
-  animation: pulseDot 2s var(--ease) infinite;
-}
-
-@keyframes pulseDot {
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--con-glow-weak);
-  }
-  50% {
-    opacity: 0.7;
-    box-shadow: 0 0 0 4px transparent;
-  }
-}
-
-/* --- KrishiLink smack: gradient text + animated underline sweep --- */
-.text-gradient {
-  background: linear-gradient(92deg, var(--accent), var(--accent-strong) 70%, var(--text-primary));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.sweep-underline {
-  position: relative;
-}
-
-.sweep-underline::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -2px;
-  width: 0;
-  height: 1.5px;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--con-glow-weak);
-  transition: width var(--dur) var(--ease);
-}
-
-.sweep-underline:hover::after,
-a:hover > .sweep-underline::after {
-  width: 100%;
-}
-
-/* --- icse smack: slow breathing orbs, monochrome, reduced-motion guarded --- */
 .breathing-orb {
   position: fixed;
   z-index: -3;
@@ -430,23 +368,11 @@ a:hover > .sweep-underline::after {
 }
 
 /* --- lambda smack: card hover-lift + conic sheen ring --- */
-.lift {
-  transition:
-    transform var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease);
-}
-
-.lift:hover {
-  transform: translateY(-4px);
-  border-color: var(--line-focus);
-  box-shadow: var(--shadow-pop);
-}
-
-/* staggered entrance for grids, KrishiLink-style */
+/* Entrance for grids: 8px of rise, 40ms of separation. Short enough that a fast reader never waits
+   for the page, slow enough that the content settles instead of appearing. */
 .stagger > * {
   opacity: 0;
-  animation: riseIn 0.5s var(--ease) forwards;
+  animation: riseIn var(--dur-3) var(--ease-out) forwards;
 }
 
 .stagger > *:nth-child(1) {
@@ -471,7 +397,7 @@ a:hover > .sweep-underline::after {
 @keyframes riseIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -595,16 +521,23 @@ hr {
 .link {
   appearance: none;
   border: 0;
-  background: none;
   padding: 0;
+  background-color: transparent;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 calc(100% - 1px);
+  background-size: 0% 1px;
   color: var(--text-link);
   cursor: pointer;
   font: inherit;
   text-align: left;
+  transition:
+    background-size var(--dur-2) var(--ease-out),
+    color var(--dur-1) var(--ease);
 }
 
 .link:hover {
-  text-decoration: underline;
+  background-size: 100% 1px;
 }
 
 .link--danger {
@@ -625,6 +558,27 @@ hr {
 
 .tone-text-neutral {
   color: var(--text-tertiary);
+}
+
+/* The panel sparkline is a supporting mark, not a chart to read: tint it toward the status colour
+   but keep it short of full saturation so a row of them does not turn the page into a signal board. */
+.tone-stroke-good,
+.tone-stroke-warn,
+.tone-stroke-bad,
+.tone-stroke-neutral {
+  color: var(--text-tertiary);
+}
+
+.tone-stroke-good {
+  color: color-mix(in oklch, var(--tone-good) 62%, var(--text-tertiary));
+}
+
+.tone-stroke-warn {
+  color: color-mix(in oklch, var(--tone-warn) 68%, var(--text-tertiary));
+}
+
+.tone-stroke-bad {
+  color: color-mix(in oklch, var(--tone-bad) 70%, var(--text-tertiary));
 }
 
 /* ---------------------------------------------------------------- shell */
@@ -716,12 +670,28 @@ hr {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 7px 10px 7px 12px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: var(--text-base);
   font-weight: 500;
   text-decoration: none;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.rail-nav a::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateY(-50%);
+  transition: height var(--dur-2) var(--ease-out);
 }
 
 .rail-nav a:hover {
@@ -730,11 +700,20 @@ hr {
   text-decoration: none;
 }
 
+.rail-nav a:hover::before {
+  height: 12px;
+  opacity: 0.55;
+}
+
 .rail-nav a.is-active {
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.rail-nav a.is-active::before {
+  height: 18px;
+  box-shadow: 0 0 10px var(--con-glow-weak);
 }
 
 .rail-section {
@@ -987,12 +966,14 @@ hr {
 }
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: var(--control-h);
   padding: 0 12px;
+  overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -1002,12 +983,40 @@ hr {
   letter-spacing: 0.005em;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  transition:
+    background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
 }
 
 .button:hover {
   background: var(--accent-strong);
-  box-shadow: 0 0 18px var(--con-glow-weak);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent),
+    0 8px 22px -10px color-mix(in oklch, var(--accent) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.button:active {
+  transform: translateY(0);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent);
+}
+
+/* One sheen pass per hover, on the filled button only. It is a single transformed gradient, so it
+   costs the compositor nothing, and it is what makes a flat green rectangle read as a surface. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 24%, oklch(1 0 0 / 38%), transparent 76%);
+  transform: translateX(-140%);
+  transition: transform 620ms var(--ease-out);
+  pointer-events: none;
+}
+
+.button:not(.button--ghost):hover::after {
+  transform: translateX(140%);
 }
 
 .button:disabled {
@@ -1025,6 +1034,12 @@ hr {
   border-color: var(--line-strong);
   background: var(--surface-sunken);
   color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  transform: none;
+}
+
+.button--ghost:active {
+  box-shadow: none;
 }
 
 .button--small {
@@ -1060,6 +1075,12 @@ hr {
   padding: 14px 18px 13px;
   border-left: 1px solid var(--line-soft);
   min-width: 0;
+  transition: background var(--dur-2) var(--ease-out);
+}
+
+.kpi:hover,
+.stat:hover {
+  background: color-mix(in oklch, var(--surface-sunken) 62%, transparent);
 }
 
 .kpi:first-child,
@@ -1075,6 +1096,12 @@ hr {
   letter-spacing: -0.03em;
   line-height: 1.05;
   color: var(--text-primary);
+  transition: color var(--dur-2) var(--ease-out);
+}
+
+.kpi:hover .kpi-value,
+.stat:hover .stat-value {
+  color: var(--accent-ink);
 }
 
 .stat-label,
@@ -1110,15 +1137,25 @@ hr {
   background: var(--surface-card);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: var(--shadow-card);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 6%),
+    var(--shadow-card);
   transition:
-    transform var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease);
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
 }
 
+/* Depth follows the pointer; colour does not. A card is a container, not a control, so hovering it
+   lifts the surface and leaves the border alone — the accent border is reserved for a card that
+   actually has focus inside it. */
 .card:hover {
-  border-color: color-mix(in oklch, var(--accent) 24%, var(--line-hair));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 9%),
+    var(--shadow-hover);
+}
+
+.card:focus-within {
+  border-color: color-mix(in oklch, var(--accent) 30%, var(--line-hair));
 }
 
 .card-head {
@@ -1252,8 +1289,18 @@ hr {
   border-bottom: 0;
 }
 
+.table tbody td,
+.commits-table tbody td {
+  transition: background var(--dur-1) var(--ease);
+}
+
 .table tbody tr:hover td {
   background: var(--surface-sunken);
+}
+
+/* The accent marks the row the pointer is on, in the gutter, where it cannot move a column. */
+.table tbody tr:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .register-row {
@@ -2004,6 +2051,11 @@ hr {
   width: 108px;
   height: 108px;
   color: var(--tone-neutral);
+  transition: filter var(--dur-3) var(--ease-out);
+}
+
+.ring:hover {
+  filter: drop-shadow(0 0 14px color-mix(in oklch, currentColor 32%, transparent));
 }
 
 .ring svg {
@@ -2020,10 +2072,22 @@ hr {
 
 .ring-fill {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--ring-colour, currentColor);
   stroke-width: 9;
   stroke-linecap: round;
-  transition: stroke-dasharray 520ms var(--ease);
+  /* The length and the filled part arrive as custom properties from the component, so the draw-on
+     is a CSS animation rather than a 900ms JS timer per render. */
+  stroke-dasharray: var(--ring-fill) var(--ring-len);
+  animation: ringIn 900ms var(--ease-out) both;
+}
+
+@keyframes ringIn {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .ring-label {
@@ -3993,9 +4057,81 @@ hr {
   }
 }
 
+/* ---------------------------------------------------------------- finish
+   Details that are invisible one at a time and obvious in aggregate: a themed scrollbar, a focus
+   ring that looks like the accent rather than the browser default, and a route that arrives
+   instead of snapping. */
+
+/* The scrollbar is part of the surface on this page: a bright OS bar down a near-black console is
+   the one element that cannot be styled by the theme. Chromium reads the WebKit rules, Firefox the
+   two standard properties. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+  background-clip: content-box;
+}
+
+/* Keyboard users get the accent twice: the outline, and a soft halo that makes it findable on a
+   dark card. Pointer users never see it. */
+:focus-visible {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent) 16%, transparent);
+}
+
+/* A route change raises the page once. Children are delayed by 40ms each, capped at four, so a
+   dashboard with eight sections does not take a second to appear. */
+@media (prefers-reduced-motion: no-preference) {
+  .main > * {
+    animation: riseIn var(--dur-3) var(--ease-out) both;
+  }
+
+  .main > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .main > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .main > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .main > *:nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+}
+
 /* ---------------------------------------------------------------- print */
 
 @media print {
+  body::before,
+  body::after {
+    display: none !important;
+  }
+
   .rail,
   .mobile-bar,
   .report-sections,
