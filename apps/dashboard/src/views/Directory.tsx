@@ -46,7 +46,7 @@ export function DirectoryView({
           hint="Add one by name below, or import the repositories your GitHub token can see."
         />
       ) : (
-        <Card title="Watched" subtitle="Every repository this dashboard can open, in alphabetical order." padded={false}>
+        <Card title="Watched" subtitle="Every repository this dashboard can open, in alphabetical order." padded={false} scroll>
           <div className="table-scroll">
             <table className="table directory-table">
               <thead>

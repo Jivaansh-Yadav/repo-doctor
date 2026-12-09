@@ -1,5 +1,44 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Severity } from "../api.js";
+
+/**
+ * Whether a scroll region has more to show, and whether it is already at the end.
+ *
+ * A card that is mostly one list is capped and scrolled, so the "there is more" cue has to be drawn
+ * only while that is true: the fade over the bottom edge is the only sign the card scrolls on a
+ * platform with overlay scrollbars. Measured rather than assumed — a card whose list happens to fit
+ * shows no fade at all, and the cue goes away once the last row is reached.
+ */
+function useScrollEdges(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [edges, setEdges] = useState({ overflow: false, atEnd: true });
+
+  // No dependency list: this runs after every render, so a list that arrives late is measured. The
+  // scroll listener keeps it honest while the region moves.
+  useEffect(() => {
+    if (!enabled) return;
+    const el = ref.current;
+    if (el === null) return;
+
+    const measure = () => {
+      const overflow = el.scrollHeight - el.clientHeight > 2;
+      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      setEdges((prev) => (prev.overflow === overflow && prev.atEnd === atEnd ? prev : { overflow, atEnd }));
+    };
+
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  });
+
+  return edges;
+}
 
 export function Card({
   title,
@@ -8,6 +47,7 @@ export function Card({
   children,
   className = "",
   padded = true,
+  scroll = false,
   id,
 }: {
   title?: ReactNode;
@@ -16,10 +56,20 @@ export function Card({
   children: ReactNode;
   className?: string;
   padded?: boolean;
+  /** Bound the height and let the body scroll. For a card that is mostly one list: the panel stops
+   * growing at `--card-max-h` instead of stretching the page and the row it sits in. */
+  scroll?: boolean;
   id?: string;
 }) {
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const edges = useScrollEdges(bodyRef, scroll);
+
   return (
-    <section id={id} className={`card ${className}`.trim()}>
+    <section
+      id={id}
+      className={`card${scroll ? " card--scroll" : ""} ${className}`.trim()}
+      data-overflow={scroll ? (edges.overflow && !edges.atEnd ? "true" : "false") : undefined}
+    >
       {title || action ? (
         <header className="card-head">
           <div>
@@ -29,7 +79,9 @@ export function Card({
           {action ? <div className="card-action">{action}</div> : null}
         </header>
       ) : null}
-      <div className={padded ? "card-body" : "card-bleed"}>{children}</div>
+      <div ref={bodyRef} className={padded ? "card-body" : "card-bleed"}>
+        {children}
+      </div>
     </section>
   );
 }

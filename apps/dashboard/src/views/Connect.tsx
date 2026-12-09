@@ -260,6 +260,7 @@ function RepositoriesCard({
     <Card
       title="Repositories"
       subtitle={me === null ? "Sign in to see yours" : "Everything the App can read, scored or not"}
+      scroll
     >
       {me === null ? (
         <p className="muted small">

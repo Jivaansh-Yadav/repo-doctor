@@ -145,6 +145,7 @@ export function PortfolioView({
             subtitle="Sorted by what would hurt first: criticals, then high findings, then the score."
             action={<span className="muted small">{portfolio.total} watched</span>}
             padded={false}
+            scroll
           >
             <div className="table-scroll">
               <table className="table register">
@@ -262,7 +263,7 @@ export function PortfolioView({
             <DistributionBars bands={portfolio.distribution} />
           </Card>
 
-          <Card title="Latest activity">
+          <Card title="Latest activity" scroll>
             <ul className="activity">
               {portfolio.recent.map((item) => (
                 <li key={item.fullName}>

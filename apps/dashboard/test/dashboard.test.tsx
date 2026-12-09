@@ -178,6 +178,43 @@ describe("dashboard", () => {
     expect(screen.getByText(/2 repositories, 1 healthy/)).toBeTruthy();
   });
 
+  it("keeps the rail to the repositories scanned most recently", async () => {
+    // The rail is a shortcut, not an index: forty watched repositories make it a second navigation
+    // that never ends, so it shows the latest six scans, newest first, and nothing unscanned.
+    const scanned = (score: number, hoursAgo: number) =>
+      latest({ score, createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
+
+    const repositories = [
+      { owner: "acme", name: "never", fullName: "acme/never", isPrivate: false, latest: null, latestScan: null },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        owner: "acme",
+        name: `r${index}`,
+        fullName: `acme/r${index}`,
+        isPrivate: false,
+        latest: scanned(90 - index, index + 1),
+        latestScan: scanned(90 - index, index + 1),
+      })),
+    ];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories });
+      }),
+    );
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Portfolio" });
+    await waitFor(() => expect(document.querySelectorAll(".rail-repos li")).toHaveLength(6));
+
+    const names = [...document.querySelectorAll(".rail-name")].map((node) => node.textContent ?? "");
+    expect(names[0]).toContain("r0");
+    expect(names.join(" ")).not.toContain("never");
+    expect(names.join(" ")).not.toContain("r7");
+    expect(screen.getByText("Recently scanned")).toBeTruthy();
+  });
+
   it("keeps the tall cards in the main column", async () => {
     // The sidebar sits beside the main column with `align-items: start`, so a short main
     // column leaves a void. Both pages therefore put the tallest card on the left.

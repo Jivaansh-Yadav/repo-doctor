@@ -20,6 +20,20 @@ import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
 import { CliApprovalView, ConnectView } from "./views/Connect.js";
 
+/** The rail is a shortcut, not an index: it shows what was scanned recently, newest first. The
+ * Repositories page is the complete list. */
+const RAIL_RECENT = 6;
+
+function recentlyScanned(items: readonly RepositoryListItem[]) {
+  return items
+    .flatMap((item) => {
+      const latest = assessmentOf(item);
+      return latest === null ? [] : [{ item, latest }];
+    })
+    .sort((a, b) => b.latest.createdAt.localeCompare(a.latest.createdAt))
+    .slice(0, RAIL_RECENT);
+}
+
 type Route =
   | { name: "portfolio" }
   | { name: "directory" }
@@ -157,6 +171,8 @@ export default function App() {
       });
     return [...list, ...extra];
   }, [tracked, added, demo, accountItems]);
+
+  const recent = useMemo(() => recentlyScanned(repos), [repos]);
 
   const loadReport = useCallback(
     async (fullName: string): Promise<RepositoryReport> => {
@@ -300,42 +316,39 @@ export default function App() {
 
         <div className="rail-section">
           <div className="rail-head">
-            <span>Watched</span>
-            <span className="rail-count">{repos.length}</span>
+            <span>Recently scanned</span>
+            <span className="rail-count">{recent.length}</span>
           </div>
           {tracked === null ? (
             <Skeleton rows={5} />
-          ) : repos.length === 0 ? (
-            <p className="muted small rail-empty">Nothing yet.</p>
+          ) : recent.length === 0 ? (
+            <p className="muted small rail-empty">
+              {repos.length === 0 ? "Nothing yet." : "Nothing scanned yet — open a repository to run the first pass."}
+            </p>
           ) : (
             <ul className="rail-repos">
-              {[...repos]
-                .sort((a, b) => a.fullName.localeCompare(b.fullName))
-                .map((item) => {
-                  const latest = assessmentOf(item);
-                  const tone = latest === null ? "none" : latest.score >= 90 ? "good" : latest.score >= 75 ? "warn" : "bad";
-                  const active = route.name === "report" && route.fullName.toLowerCase() === item.fullName.toLowerCase();
-                  return (
-                    <li key={item.fullName}>
-                      <button
-                        type="button"
-                        className={`rail-repo${active ? " is-active" : ""}`}
-                        onClick={() => open(item.fullName)}
-                      >
-                        <span className={`rail-score tone-text-${tone === "none" ? "neutral" : tone}`}>
-                          {latest ? latest.score : "—"}
-                        </span>
-                        <span className="rail-name">
-                          <span className="rail-owner">{item.owner}/</span>
-                          {item.name}
-                        </span>
-                        {latest && latest.counts.critical > 0 ? (
-                          <span className="rail-critical" title={`${latest.counts.critical} critical open`} />
-                        ) : null}
-                      </button>
-                    </li>
-                  );
-                })}
+              {recent.map(({ item, latest }) => {
+                const tone = latest.score >= 90 ? "good" : latest.score >= 75 ? "warn" : "bad";
+                const active = route.name === "report" && route.fullName.toLowerCase() === item.fullName.toLowerCase();
+                return (
+                  <li key={item.fullName}>
+                    <button
+                      type="button"
+                      className={`rail-repo${active ? " is-active" : ""}`}
+                      onClick={() => open(item.fullName)}
+                    >
+                      <span className={`rail-score tone-text-${tone}`}>{latest.score}</span>
+                      <span className="rail-name">
+                        <span className="rail-owner">{item.owner}/</span>
+                        {item.name}
+                      </span>
+                      {latest.counts.critical > 0 ? (
+                        <span className="rail-critical" title={`${latest.counts.critical} critical open`} />
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <button type="button" className="rail-add" onClick={() => setDialogOpen(true)}>

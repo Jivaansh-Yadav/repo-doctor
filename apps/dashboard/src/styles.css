@@ -1103,20 +1103,21 @@ hr {
 }
 
 /* Mixed in sRGB, not OKLCH: at 5% over white, an OKLCH mix interpolates the white's undefined hue
-   and turns a green metric pink. */
+   and turns a green metric pink. 13% rather than 9% because at 9% a white card with a coloured
+   spine still read as a white card — the tint has to be visible across the whole cell to be a tone. */
 [data-theme="light"] .kpi[data-tone] {
-  border-left: 3px solid color-mix(in srgb, var(--kpi-tone) 62%, var(--line-hair));
-  background: color-mix(in srgb, var(--kpi-tone) 9%, var(--surface-card));
+  border-left: 3px solid color-mix(in srgb, var(--kpi-tone) 72%, var(--line-hair));
+  background: color-mix(in srgb, var(--kpi-tone) 13%, var(--surface-card));
 }
 
 /* The number itself is the reading, so it carries the colour; a cell that already names its tone
    with a `tone-text-*` class keeps the text colour it chose. */
 [data-theme="light"] .kpi[data-tone] > strong:not([class*="tone-text"]) {
-  color: color-mix(in srgb, var(--kpi-tone) 86%, var(--text-primary));
+  color: color-mix(in srgb, var(--kpi-tone) 92%, var(--text-primary));
 }
 
 [data-theme="light"] .kpi[data-tone]:hover {
-  background: color-mix(in srgb, var(--kpi-tone) 8%, var(--surface-card));
+  background: color-mix(in srgb, var(--kpi-tone) 17%, var(--surface-card));
 }
 
 .kpi:hover,
@@ -1250,6 +1251,104 @@ hr {
 .card-note {
   padding: 0 var(--card-pad) var(--card-pad);
   color: var(--text-tertiary);
+}
+
+/* ---------------------------------------------------------------- scrolling cards
+
+   A card that is mostly one list — a repository list, a risk register, a findings ledger — scrolls
+   inside itself. Before this, such a card grew to whatever the list was: forty repositories made a
+   5000px panel that dragged its whole grid row with it, so the card beside it ended in the middle of
+   a screen of empty background and the page read as broken. Bounding the panel keeps every row of
+   the layout honest, whichever card happens to hold the long list that day, and the head stays put
+   while the body moves, which is the shape every dashboard list has.
+
+   The height is a viewport fraction rather than a pixel count so a laptop and a 4K monitor both show
+   roughly the same amount of list, and it never exceeds the card's own content. */
+
+.card--scroll {
+  position: relative;
+  max-height: var(--card-max-h, min(64vh, 620px));
+}
+
+.card--scroll > .card-head {
+  flex: none;
+}
+
+.card--scroll > .card-body,
+.card--scroll > .card-bleed {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room at the end so the last row is not sitting inside the fade below. */
+  padding-bottom: 26px;
+}
+
+/* The cue that there is more list: content dissolves into the panel's bottom edge instead of being
+   sliced by it. On a platform with overlay scrollbars this is the only sign the card scrolls at all.
+   Only drawn while the region actually overflows and has not reached its end — a card whose list
+   fits shows nothing, so it never dims a last row that has nowhere left to go. */
+.card--scroll::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  height: 34px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: linear-gradient(to top, var(--surface-card) 34%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+  pointer-events: none;
+}
+
+.card--scroll[data-overflow="true"]::after {
+  opacity: 1;
+}
+
+/* The header row of a table is sticky and sits on `--surface-sunken`, which is translucent. Inside a
+   scroll region that would let the rows slide underneath and show through the labels, so the card's
+   own opaque colour is painted first and the sunken tint on top of it — the same colour the header
+   had, now actually covering what passes behind. */
+
+.card--scroll .table th {
+  background-color: var(--surface-card);
+  background-image: linear-gradient(var(--surface-sunken), var(--surface-sunken));
+}
+
+/* A table inside a scrolling card must not be a scroll container of its own. `overflow-x: auto` on
+   one axis silently computes the other axis to `auto` as well, which traps the sticky header inside
+   a box that has no height and therefore never scrolls — the header then slides away with the rows.
+   The card's own region scrolls both ways instead. */
+
+.card--scroll > .card-bleed > .table-scroll {
+  overflow: visible;
+}
+
+/* The scroll region ends where the rounded corner begins, so the last row is not clipped by it. */
+.card--scroll > .card-bleed {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+@media (max-width: 720px) {
+  .card--scroll {
+    --card-max-h: 62vh;
+  }
+}
+
+/* How much list each panel shows before it starts scrolling. Tuned so the panels that share a row
+   end up in the same neighbourhood: the repository list beside the account card, the register beside
+   the activity feed. */
+
+.connect-grid > .card--scroll {
+  --card-max-h: min(52vh, 460px);
+}
+
+.col-register > .card--scroll {
+  --card-max-h: min(60vh, 560px);
+}
+
+.col-side > .card--scroll {
+  --card-max-h: min(44vh, 380px);
 }
 
 .stack {
@@ -3723,7 +3822,7 @@ hr {
 }
 
 [data-theme="light"] .table th {
-  background: color-mix(in oklch, var(--n-100) 70%, var(--surface-card));
+  background: color-mix(in srgb, var(--brand-soft) 58%, var(--n-100));
   color: var(--n-600);
 }
 
@@ -3774,6 +3873,64 @@ hr {
 
 [data-theme="light"] .rail-link.is-active {
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ---------------------------------------------------------------- light: the colour pass
+
+   The palette already existed — a blue selection system, one orange action, a severity ramp — but on
+   white most of it sat on surfaces too pale to read as colour, so the page came across as grey with
+   a single orange button. These are the places a console actually spends its palette: the links you
+   follow, the code you copy, the counts you scan. Nothing here is decoration — every rule marks
+   something that is a different kind of thing from its neighbour. */
+
+/* A repository name is the most repeated link in the product. In ink next to a grey cell it reads as
+   a label; blue is the signal, in every admin console, for "this one opens". The owner prefix stays
+   grey so the name outranks it. */
+[data-theme="light"] .repo-link,
+[data-theme="light"] .connect-repo-name,
+[data-theme="light"] .activity .link {
+  color: var(--text-link);
+}
+
+[data-theme="light"] .repo-link:hover,
+[data-theme="light"] .connect-repo-name:hover,
+[data-theme="light"] .activity .link:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+/* Inline code is a token, not prose: a tinted chip separates `npx repo-doctor-cli login` from the
+   sentence around it without asking for a second font size. */
+[data-theme="light"] :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--tint-brand);
+  color: var(--brand-600);
+}
+
+/* A command block is a different kind of surface from a panel: you copy out of it rather than read
+   it in. On white it was another grey box, so it now gets the one dark block on the page — the same
+   move Cloudflare's dashboard makes with its Wrangler snippets. */
+[data-theme="light"] .connect-snippet {
+  border-color: oklch(0.32 0.022 262);
+  background: oklch(0.235 0.018 262);
+  color: oklch(0.945 0.006 262);
+}
+
+/* The block's own text colour lives on the `code` element, which is set for a light panel. */
+[data-theme="light"] .connect-snippet code {
+  color: inherit;
+}
+
+/* The count beside a rail section is a number you glance at while scanning; the tint makes it the
+   one chip in the rail that is not grey. */
+[data-theme="light"] .rail-count {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-brand);
+  color: var(--brand-600);
+  font-size: var(--text-2xs);
+  line-height: 18px;
 }
 
 /* ---------------------------------------------------------------- low-end tier
@@ -3876,8 +4033,11 @@ html[data-perf="low"] {
 .connect-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  gap: var(--gutter);
+  /* Cards in a row share a bottom edge. A row whose two panels end at different heights reads as a
+     mistake even when both are correct, and the fix is not to make the short one taller — it is to
+     let the grid give them the same height and let the content sit at the top of each. */
+  align-items: stretch;
 }
 
 .connect-form {

@@ -271,6 +271,7 @@ export function ReportView({
         id="findings"
         title="Findings ledger"
         subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
+        scroll
       >
         <Ledger findings={report.ledger} />
       </Card>
