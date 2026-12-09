@@ -2646,7 +2646,11 @@ hr {
 
 .panel-critical,
 .panel-high,
-.panel-rest {
+/* Scoped to `:not([hidden])` rather than plain `.panel-rest`: a class rule outranks the UA sheet's
+   `[hidden] { display: none }`, so a folded panel used to keep painting its body — the attribute said
+   folded, the class said visible, and the toolbar's expand/collapse changed state without changing
+   anything on screen. The display only ever applies to a panel that is actually open. */
+.panel-rest:not([hidden]) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
