@@ -1,3 +1,16 @@
+/**
+ * The chart primitives: SVG and CSS, no chart library.
+ *
+ * Every mark here is a few dozen elements, and the heaviest page draws under a thousand of them, so a
+ * 40 kB dependency would buy nothing and cost a layout pass. The one size-dependent piece - the score
+ * trend - is given explicit dimensions by its caller rather than measured at runtime.
+ *
+ * Two rules the colours follow, because a dashboard about severity gets this wrong easily: the ramp
+ * comes from the score (`gradeColor`), never from a per-chart palette of its own, and a tone travels
+ * as a class or a custom property so the stylesheet can keep the same hue legible in both themes.
+ * Nothing here reaches for a colour directly.
+ */
+
 import type React from "react";
 import type { SeverityCounts } from "../api.js";
 import type { DayCell, PanelStatus, PortfolioBand, WeekBucket } from "../model.js";

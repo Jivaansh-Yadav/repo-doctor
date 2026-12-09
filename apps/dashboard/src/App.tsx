@@ -1,3 +1,24 @@
+/**
+ * The shell: the rail, the hash route, and the one fetch that fills both.
+ *
+ * There is no router dependency. A route is a hash - `#/` portfolio, `#/r/owner/name` report,
+ * `#/repositories` directory, `#/connect`, `#/cli` - read by `parseRoute` and written by `routeHash`.
+ * That is what makes a report a URL somebody can paste, and why the back button works without a
+ * history model of our own.
+ *
+ * Three things are deliberately outside React's normal data flow:
+ *
+ * - `cache` (a ref) holds a report already fetched during this visit. Returning to a repository
+ *   should not re-scan something a minute old, and a cache hit must not re-render the tree.
+ * - `added` lives in localStorage: repositories pinned in this browser by someone who has not
+ *   installed the App. A private-mode browser keeps them in memory and loses them, silently.
+ * - `demo` marks the bundled dataset shown when the API cannot be reached. The banner says so,
+ *   because a demo that looks like data is worse than an error state.
+ *
+ * Account, theme, sound and toasts each live in their own small module with their own subscription -
+ * none of them belong in this component's state.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,

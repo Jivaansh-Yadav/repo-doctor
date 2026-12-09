@@ -1,3 +1,11 @@
+/**
+ * Structured logging, one JSON object per line.
+ *
+ * `fields` is the whole context a line gets: a repository full name, an installation id, a rule id.
+ * Never a token, a secret, or a line of source - the log is the easiest place to undo the promise
+ * that nothing read is stored. `wrangler tail` and Logpush both read this shape, so keep it flat.
+ */
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface LogFields {
