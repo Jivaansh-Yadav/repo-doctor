@@ -264,4 +264,13 @@ describe("analyzeAi", () => {
     await analyzeAi(contextWith([ignored], { llm, config: dbConfig({ ignore: { paths: ["src/generated/**"], rules: [] } }) }));
     expect(llm.calls).toHaveLength(0);
   });
+
+  it("stops a config from asking for more than 50 files", async () => {
+    const files = Array.from({ length: 60 }, (_, i) => fileWithLines(`src/f${i}.ts`, ["export const x = 1;"]));
+    const llm = fakeLlm('{"findings":[]}');
+    const config = dbConfig();
+    config.rules["AIR-001"] = { options: { maxFiles: 500 } };
+    const { notes } = await analyzeAi(contextWith(files, { llm, config }));
+    expect(notes.some((note) => note.includes("covered 50 of 60"))).toBe(true);
+  });
 });

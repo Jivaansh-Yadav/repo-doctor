@@ -18,6 +18,8 @@ import { redactDiff } from "../redact.js";
 
 const LLM_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_FILES = 15;
+/** The ceiling `docs/Limits-and-FAQ.md` promises: a config cannot ask for an unbounded prompt. */
+const MAX_FILES_CEILING = 50;
 
 async function callModel(llm: LlmClient, system: string, user: string): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +36,7 @@ async function callModel(llm: LlmClient, system: string, user: string): Promise<
 function maxFilesOf(options: Readonly<Record<string, unknown>>): number {
   const value = options.maxFiles;
   return typeof value === "number" && Number.isInteger(value) && value > 0
-    ? value
+    ? Math.min(value, MAX_FILES_CEILING)
     : DEFAULT_MAX_FILES;
 }
 

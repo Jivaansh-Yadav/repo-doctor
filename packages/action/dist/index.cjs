@@ -43602,6 +43602,7 @@ function redactDiff(files) {
 // ../rules/src/air/index.ts
 var LLM_TIMEOUT_MS = 3e4;
 var DEFAULT_MAX_FILES = 15;
+var MAX_FILES_CEILING = 50;
 async function callModel(llm, system, user) {
   let timer;
   const timeout = new Promise((_, reject) => {
@@ -43615,7 +43616,7 @@ async function callModel(llm, system, user) {
 }
 function maxFilesOf(options) {
   const value = options.maxFiles;
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_FILES;
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? Math.min(value, MAX_FILES_CEILING) : DEFAULT_MAX_FILES;
 }
 var AIR_RULES = [
   {
