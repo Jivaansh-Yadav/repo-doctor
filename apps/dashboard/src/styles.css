@@ -3972,6 +3972,18 @@ hr {
   color: var(--brand-600);
 }
 
+/* Section jumps and the breadcrumb are the report's own navigation; in ink they read as prose.
+   Blue is the console's word for "this goes somewhere". */
+[data-theme="light"] .crumbs .link,
+[data-theme="light"] .report-sections a {
+  color: var(--text-link);
+}
+
+[data-theme="light"] .report-sections a:hover {
+  background: var(--tint-brand);
+  color: var(--accent-strong);
+}
+
 /* ---------------------------------------------------------------- low-end tier
    Set by src/perf.ts: on a machine that tells us it is small, or that measures below 40fps, every
    entry here removes decoration rather than content. Layout, colour and information are unchanged —
