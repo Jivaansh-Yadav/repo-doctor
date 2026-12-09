@@ -495,8 +495,10 @@ describe("scanning an installed repository", () => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes("/latest")) {
-        // The poll is one repository, and it is how the row learns the score arrived.
-        return new Response(JSON.stringify({ ...row, score: scanned ? 62 : null }), {
+        // The poll is one repository, and it is how the row learns the score arrived. `scannedAt` has
+        // to move with the score: the poll waits for a *newer pass*, not for "there is a number".
+        const scannedAt = scanned ? "2026-12-09T04:00:00.000Z" : null;
+        return new Response(JSON.stringify({ ...row, score: scanned ? 62 : null, scannedAt }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -517,7 +519,16 @@ describe("scanning an installed repository", () => {
           JSON.stringify({
             user: { login: "acme", name: "Acme", avatarUrl: "" },
             app: { slug: "repo-doctor-app", installUrl: "https://github.com/apps/repo-doctor-app", oauth: true },
-            installations: [{ id: 1, account: "acme", type: "User", repositories: [{ ...row, score: scanned ? 62 : null }] }],
+            installations: [
+              {
+                id: 1,
+                account: "acme",
+                type: "User",
+                repositories: [
+                  { ...row, score: scanned ? 62 : null, scannedAt: scanned ? "2026-12-09T04:00:00.000Z" : null },
+                ],
+              },
+            ],
             totals: { repositories: 1, scanned: scanned ? 1 : 0, findings: 0 },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -593,7 +604,8 @@ describe("a repository with no stored reviews", () => {
             findings: null,
             conclusion: null,
             pass: null,
-            scannedAt: null,
+            // A new pass means a new `scannedAt`; the poll compares it with the value it saw first.
+            scannedAt: scanned ? "2026-12-09T04:00:00.000Z" : null,
           });
         }
         if (path.includes("/api/me")) {
@@ -616,7 +628,7 @@ describe("a repository with no stored reviews", () => {
                     findings: null,
                     conclusion: null,
                     pass: null,
-                    scannedAt: null,
+                    scannedAt: scanned ? "2026-12-09T04:00:00.000Z" : null,
                   },
                 ],
               },
@@ -660,4 +672,47 @@ describe("coming back from an install", () => {
     // The plain read is what a settled visit does; the forcing one is what an install does.
     expect(urls.filter((url) => url.includes("/api/me?refresh=1"))).toHaveLength(1);
   });
+});
+
+describe("a stored partial scan", () => {
+  it("says so on the report, because the score outlives the click that produced it", async () => {
+    window.location.hash = "#/r/acme/api";
+    const note =
+      "Only 12 of the 79 files this pass would look at can be read: this deployment is limited by the Worker subrequest budget.";
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url);
+        if (path.includes("/report")) return jsonResponse(reportBody());
+        if (path.includes("/latest")) {
+          return jsonResponse({
+            owner: "acme",
+            name: "api",
+            fullName: "acme/api",
+            isPrivate: false,
+            score: 62,
+            counts: null,
+            findings: null,
+            conclusion: null,
+            pass: null,
+            scannedAt: "2026-12-09T04:00:00.000Z",
+            scanStatus: { state: "partial", message: note, at: "2026-12-09T04:00:00.000Z" },
+          });
+        }
+        return jsonResponse({
+          user: { login: "acme", name: "Acme", avatarUrl: "" },
+          app: { slug: "repo-doctor-app", installUrl: "", oauth: true },
+          installations: [{ id: 1, account: "acme", type: "User", repositories: [] }],
+          totals: { repositories: 0, scanned: 0, findings: 0 },
+        });
+      }),
+    );
+
+    render(<App />);
+
+    // Nobody clicked scan in this session: the caveat comes from what the Worker stored.
+    expect(await screen.findByText(/The last scan did not finish/)).toBeTruthy();
+    expect(screen.getByText(/12 of the 79/)).toBeTruthy();
+  }, 20_000);
 });

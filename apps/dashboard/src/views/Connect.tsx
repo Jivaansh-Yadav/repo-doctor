@@ -20,17 +20,23 @@ function scoreTone(score: number | null): "good" | "warn" | "bad" | "neutral" {
   return "bad";
 }
 
-/** What the row is doing about a repository that has never been scored. */
-type ScanState = "idle" | "queued" | "failed";
+/**
+ * What the row is doing about a repository that has never been scored. A finished scan can also
+ * come back `partial` — the Worker read only part of the tree — so the row says so instead of
+ * presenting a floor as a fact.
+ */
+type ScanState = "idle" | "queued" | "failed" | "partial";
 
 function RepoLine({
   repo,
   scan,
+  scanNote,
   onOpen,
   onScan,
 }: {
   repo: RepoRow;
   scan: ScanState;
+  scanNote: string | null;
   onOpen: (fullName: string) => void;
   onScan: (fullName: string) => void;
 }) {
@@ -51,9 +57,18 @@ function RepoLine({
         ) : scan === "queued" ? (
           <span className="muted small">scanning the default branch…</span>
         ) : scan === "failed" ? (
-          <button type="button" className="link small" onClick={() => onScan(repo.fullName)}>
+          <button
+            type="button"
+            className="link small"
+            title={scanNote ?? undefined}
+            onClick={() => onScan(repo.fullName)}
+          >
             scan failed — try again
           </button>
+        ) : scan === "partial" ? (
+          <span className="muted small" title={scanNote ?? undefined}>
+            partial scan · <button type="button" className="link small" onClick={() => onScan(repo.fullName)}>scan again</button>
+          </span>
         ) : (
           <button type="button" className="link small" onClick={() => onScan(repo.fullName)}>
             not scanned — scan now
@@ -213,20 +228,29 @@ function RepositoriesCard({
   onRefresh: () => Promise<void>;
 }) {
   const [scans, setScans] = useState<Record<string, ScanState>>({});
+  const [notes, setNotes] = useState<Record<string, string | null>>({});
 
-  /** Ask for a scan, watch the row until it has a score, then let the page reload the account. */
+  /** Ask for a scan, watch the row until a new pass lands, then let the page reload the account. */
   const startScan = async (fullName: string) => {
     setScans((current) => ({ ...current, [fullName]: "queued" }));
-    let scored = false;
+    let outcome = { state: "failed", message: "the scan did not start" } as {
+      state: string;
+      message: string | null;
+    };
     try {
-      scored = await scanAndWait(fullName);
-    } catch {
-      scored = false;
+      outcome = await scanAndWait(fullName);
+    } catch (error) {
+      outcome = {
+        state: "failed",
+        message: error instanceof Error ? error.message : "the scan did not start",
+      };
     }
     await onRefresh();
+    setNotes((current) => ({ ...current, [fullName]: outcome.message }));
     setScans((current) => {
       const next = { ...current };
-      if (scored) delete next[fullName];
+      if (outcome.state === "scored") delete next[fullName];
+      else if (outcome.state === "partial") next[fullName] = "partial";
       else next[fullName] = "failed";
       return next;
     });
@@ -274,6 +298,7 @@ function RepositoriesCard({
                       key={repo.fullName}
                       repo={repo}
                       scan={scans[repo.fullName] ?? "idle"}
+                      scanNote={notes[repo.fullName] ?? null}
                       onOpen={onOpen}
                       onScan={(fullName) => void startScan(fullName)}
                     />

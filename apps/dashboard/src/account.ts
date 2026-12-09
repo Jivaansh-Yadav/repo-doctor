@@ -21,6 +21,11 @@ export interface RepoRow {
   conclusion: "success" | "failure" | "neutral" | null;
   pass: string | null;
   scannedAt: string | null;
+  /**
+   * Why the last scan produced nothing, or why it covered only part of the tree. Present on
+   * `/latest`, which is what the scan button polls; the estate listing does not carry it.
+   */
+  scanStatus?: { state: "failed" | "partial"; message: string; at: string } | null;
 }
 
 export interface Installation {
@@ -160,21 +165,51 @@ export async function fetchLatest(fullName: string): Promise<RepoRow | null> {
  * The poll is one repository, not the whole estate: `/api/me` rebuilds every row for every
  * installation, and asking it twenty times to watch one score is why the button felt slow.
  */
+export type ScanOutcome =
+  | { state: "scored"; message: null }
+  | { state: "partial"; message: string }
+  | { state: "failed"; message: string }
+  | { state: "timeout"; message: string };
+
+/**
+ * Ask for a scan and wait for *a new pass*, not for "there is a score".
+ *
+ * The earlier version returned as soon as the repository had any score at all, so on a repository
+ * that had ever been scanned the button reported success immediately and showed the old number.
+ * The poll therefore watches `scannedAt` move past the value read before the request, and treats a
+ * recorded failure as an answer too — waiting twenty polls for a job that has already died is how a
+ * broken scan looked like a slow one.
+ */
 export async function scanAndWait(
   fullName: string,
   options: { attempts?: number; intervalMs?: number } = {},
-): Promise<boolean> {
+): Promise<ScanOutcome> {
+  const before = await fetchLatest(fullName).catch(() => null);
+  const startedAt = Date.now();
   const accepted = await requestScan(fullName);
-  if (!accepted.queued && typeof accepted.score === "number") return true;
+  if (!accepted.queued && typeof accepted.score === "number") {
+    return { state: "scored", message: null };
+  }
 
   const attempts = options.attempts ?? 20;
   const intervalMs = options.intervalMs ?? 3000;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
     const latest = await fetchLatest(fullName).catch(() => null);
-    if (latest !== null && latest.score !== null) return true;
+    if (latest === null) continue;
+
+    const status = latest.scanStatus ?? null;
+    const fresh = status !== null && Date.parse(status.at) >= startedAt - 2_000;
+    if (fresh && status.state === "failed") {
+      return { state: "failed", message: status.message };
+    }
+
+    if (latest.scannedAt !== null && latest.scannedAt !== (before?.scannedAt ?? null)) {
+      if (fresh && status.state === "partial") return { state: "partial", message: status.message };
+      return { state: "scored", message: null };
+    }
   }
-  return false;
+  return { state: "timeout", message: "the scan did not finish in time" };
 }
 
 export interface Account {

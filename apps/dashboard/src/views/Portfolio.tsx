@@ -19,10 +19,12 @@ export function PortfolioView({
   onAdd: () => void;
   onConnect: () => void;
   /** Ask the Worker to scan a repository it can read but has not scored; undefined when signed out. */
-  onScan?: (fullName: string) => Promise<void>;
+  onScan?: (fullName: string) => Promise<{ state: string; message: string | null }>;
 }) {
   const portfolio = useMemo(() => buildPortfolio(repos), [repos]);
   const [scanning, setScanning] = useState<string[]>([]);
+  /** Why a scan of one repository produced nothing, so the row can say it instead of going quiet. */
+  const [scanErrors, setScanErrors] = useState<Record<string, string | null>>({});
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
 
   const targets = useMemo(
@@ -200,6 +202,10 @@ export function PortfolioView({
                             </span>
                           ) : onScan === undefined ? (
                             <span className="muted">not scanned</span>
+                          ) : scanErrors[item.fullName] !== undefined ? (
+                            <span className="muted small" title={scanErrors[item.fullName] ?? undefined}>
+                              scan failed
+                            </span>
                           ) : scanning.includes(item.fullName) ? (
                             <span className="muted">scanning…</span>
                           ) : (
@@ -209,9 +215,23 @@ export function PortfolioView({
                               onClick={(event) => {
                                 event.stopPropagation();
                                 setScanning((current) => [...current, item.fullName]);
-                                void onScan(item.fullName).finally(() =>
-                                  setScanning((current) => current.filter((name) => name !== item.fullName)),
-                                );
+                                void onScan(item.fullName)
+                                  .then((outcome) =>
+                                    setScanErrors((current) => ({
+                                      ...current,
+                                      [item.fullName]: outcome.state === "failed" ? outcome.message : null,
+                                    })),
+                                  )
+                                  .catch((error: unknown) =>
+                                    setScanErrors((current) => ({
+                                      ...current,
+                                      [item.fullName]:
+                                        error instanceof Error ? error.message : "the scan did not start",
+                                    })),
+                                  )
+                                  .finally(() =>
+                                    setScanning((current) => current.filter((name) => name !== item.fullName)),
+                                  );
                               }}
                             >
                               scan now

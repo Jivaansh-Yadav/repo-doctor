@@ -14,7 +14,7 @@ import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
 import { useTheme } from "./theme.js";
-import { scanAndWait, useAccount } from "./account.js";
+import { fetchLatest, scanAndWait, useAccount, type RepoRow, type ScanOutcome as ScanReport } from "./account.js";
 import { ReportView } from "./views/Report.js";
 import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
@@ -371,8 +371,8 @@ export default function App() {
       <main className="main">
         {demo ? (
           <p className="banner">
-            <strong>Sample data</strong> — synthetic six-month history. Run <code>pnpm dev:worker</code> for live
-            reviews.
+            <strong>Sample data</strong> — the API could not be reached, so this is the bundled demo
+            estate. <a href="#/connect">Connect GitHub</a> to read your own repositories.
           </p>
         ) : null}
 
@@ -391,8 +391,14 @@ export default function App() {
             onScan={
               account.state.status === "connected"
                 ? async (fullName) => {
-                    await scanAndWait(fullName).catch(() => false);
+                    const outcome = await scanAndWait(fullName).catch(
+                      (error: unknown): ScanReport => ({
+                        state: "failed",
+                        message: error instanceof Error ? error.message : "the scan did not start",
+                      }),
+                    );
                     await account.refresh();
+                    return outcome;
                   }
                 : undefined
             }
@@ -421,9 +427,15 @@ export default function App() {
                 ? async () => {
                     // The cached report is the "nothing stored" answer this button exists to replace.
                     cache.current.delete(route.fullName.toLowerCase());
-                    await scanAndWait(route.fullName).catch(() => false);
+                    const outcome = await scanAndWait(route.fullName).catch(
+                      (error: unknown): ScanReport => ({
+                        state: "failed",
+                        message: error instanceof Error ? error.message : "the scan did not start",
+                      }),
+                    );
                     cache.current.delete(route.fullName.toLowerCase());
                     await account.refresh();
+                    return outcome;
                   }
                 : undefined
             }
@@ -469,13 +481,32 @@ function ReportRoute({
   demo: boolean;
   onBack: () => void;
   /** Ask for a scan of this repository, when the account covers it. */
-  onScan?: () => Promise<void>;
+  onScan?: () => Promise<ScanReport>;
 }) {
   const [state, setState] = useState<
     { status: "loading" } | { status: "ready"; raw: RepositoryReport } | { status: "error"; message: string }
   >({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [scanning, setScanning] = useState<"idle" | "running" | "failed">("idle");
+  const [scanning, setScanning] = useState<"idle" | "running" | "failed" | "partial">("idle");
+  const [scanNote, setScanNote] = useState<string | null>(null);
+  const [storedCaveat, setStoredCaveat] = useState<string | null>(null);
+
+  // A partial or failed pass belongs to the score that was stored, not to the moment someone
+  // clicked scan: whoever opens the route later still deserves to know the tree was not read whole.
+  useEffect(() => {
+    if (!onScan) return; // sample mode, or signed out: there is no per-person scan state to read
+    let alive = true;
+    fetchLatest(fullName)
+      .then((latest: RepoRow | null) => {
+        if (alive) setStoredCaveat(latest?.scanStatus ? latest.scanStatus.message : null);
+      })
+      .catch(() => {
+        if (alive) setStoredCaveat(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fullName, onScan, attempt]);
 
   useEffect(() => {
     let alive = true;
@@ -536,18 +567,31 @@ function ReportRoute({
                 disabled={scanning === "running"}
                 onClick={() => {
                   setScanning("running");
+                  setScanNote(null);
                   void onScan()
-                    .then(() => {
-                      setScanning("idle");
-                      setAttempt((count) => count + 1);
+                    .then((outcome) => {
+                      setScanNote(outcome.message);
+                      if (outcome.state === "scored") {
+                        setScanning("idle");
+                        setAttempt((count) => count + 1);
+                        return;
+                      }
+                      // A partial scan still stored a score: show it, and say what it missed.
+                      setScanning(outcome.state === "partial" ? "partial" : "failed");
+                      if (outcome.state === "partial") setAttempt((count) => count + 1);
                     })
-                    .catch(() => setScanning("failed"));
+                    .catch((error: unknown) => {
+                      setScanNote(error instanceof Error ? error.message : null);
+                      setScanning("failed");
+                    });
                 }}
               >
                 {scanning === "running" ? "Scanning…" : "Scan now"}
               </button>
-              {scanning === "failed" ? (
-                <span className="muted small">That scan did not finish. Try again in a moment.</span>
+              {scanning === "failed" || scanning === "partial" ? (
+                <span className="muted small">
+                  {scanNote ?? "That scan did not finish. Try again in a moment."}
+                </span>
               ) : null}
             </span>
           )}
@@ -556,5 +600,12 @@ function ReportRoute({
     );
   }
 
-  return <ReportView raw={state.raw} demo={demo} onBack={onBack} />;
+  return (
+    <ReportView
+      raw={state.raw}
+      demo={demo}
+      onBack={onBack}
+      caveat={scanNote ?? storedCaveat}
+    />
+  );
 }

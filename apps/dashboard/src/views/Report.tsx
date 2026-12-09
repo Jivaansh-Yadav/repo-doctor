@@ -10,7 +10,18 @@ import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
 import { Ledger } from "../components/Ledger.js";
 
-export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo: boolean; onBack: () => void }) {
+export function ReportView({
+  raw,
+  demo,
+  onBack,
+  caveat = null,
+}: {
+  raw: RepositoryReport;
+  demo: boolean;
+  onBack: () => void;
+  /** What the last scan could not finish, if anything. Shown above the score so it is not read blind. */
+  caveat?: string | null;
+}) {
   const report = useMemo(() => buildReport(raw), [raw]);
   const repoUrl = `https://github.com/${report.fullName}`;
   const [exporting, setExporting] = useState(false);
@@ -64,6 +75,12 @@ export function ReportView({ raw, demo, onBack }: { raw: RepositoryReport; demo:
         <a href="#commits">Commits</a>
         <a href="#workflows">Workflows</a>
       </nav>
+
+      {caveat === null ? null : (
+        <p className="banner" role="status">
+          <strong>The last scan did not finish.</strong> {caveat}
+        </p>
+      )}
 
       <header className="report-head">
         <div className="report-identity">
