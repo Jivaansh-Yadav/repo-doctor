@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { RepositoryReport } from "../api.js";
 import { buildReport } from "../model.js";
 import { PASS_LABEL, VERDICT_LABEL } from "../model.js";
 import { agentBrief, findingsMarkdown, reportMarkdown } from "../markdown.js";
 import { fullDate, relativeTime, shortSha, signed } from "../format.js";
+import { scrollToSection } from "../section.js";
 import { Card, MicroLabel, Pill, SeverityDot } from "../components/ui.js";
 import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, WeeklyBars } from "../components/charts.js";
 import { CiPanel } from "../components/CiPanel.js";
@@ -43,11 +44,14 @@ function shareUrl(fullName: string): string {
 export function ReportView({
   raw,
   demo,
+  section = null,
   onBack,
   caveat = null,
 }: {
   raw: RepositoryReport;
   demo: boolean;
+  /** The section the URL asked for, read once the report has rendered and its cards exist. */
+  section?: string | null;
   onBack: () => void;
   /** What the last scan could not finish, if anything. Shown above the score so it is not read blind. */
   caveat?: string | null;
@@ -57,6 +61,14 @@ export function ReportView({
   const [view, setView] = useState<View>(storedView);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  /* A shared `#/r/owner/name#findings` link lands here, and only now is there a card to land on:
+     the route renders a skeleton until the report arrives. Switching readings re-runs the jump,
+     because the two readings do not share their section ids. */
+  useEffect(() => {
+    if (section === null) return;
+    scrollToSection(section);
+  }, [section, view]);
 
   function switchView(next: View) {
     setView(next);
@@ -157,7 +169,7 @@ export function ReportView({
         </span>
       </nav>
 
-      {view === "clinical" ? <ChartIndex /> : null}
+      {view === "clinical" ? <ChartIndex base={`#/r/${report.fullName}`} /> : null}
 
       {caveat === null ? null : (
         <p className="banner" role="status">

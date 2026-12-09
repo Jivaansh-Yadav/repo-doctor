@@ -16,7 +16,11 @@ export type ChartSlotSpec = {
   /** The two characters that stand for the slot. Case matters: Hx, never HX. */
   code: string;
   term: string;
-  /** The section this slot points at, on the report page. */
+  /**
+   * The section this slot points at, written as a fragment on its own. The report route prepends its
+   * own path when it builds the link (`#/r/owner/name#findings`), because a bare `#findings` would be
+   * read by the hash router as a route.
+   */
   href: string;
   /** One line, on hover, so the shorthand never needs a glossary. */
   blurb: string;

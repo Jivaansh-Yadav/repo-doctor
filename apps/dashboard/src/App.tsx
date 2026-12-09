@@ -70,12 +70,17 @@ type Route =
   | { name: "directory" }
   | { name: "connect" }
   | { name: "cli" }
-  | { name: "report"; fullName: string };
+  /** `section` is the part of the report to land on: `#/r/owner/name#findings`. */
+  | { name: "report"; fullName: string; section: string | null };
 
 const ADDED_KEY = "repo-doctor.added";
 
 function parseRoute(hash: string): Route {
-  const clean = hash.replace(/^#\/?/, "").replace(/\/$/, "");
+  // Everything after the second `#` is a section of the page the first one routes to. Splitting here
+  // keeps `#/r/owner/name#findings` a report route instead of an unknown one.
+  const [rawPath = "", rawSection = ""] = hash.replace(/^#\/?/, "").split("#");
+  const clean = rawPath.replace(/\/$/, "");
+  const section = rawSection === "" ? null : rawSection;
   if (clean === "" || clean === "portfolio") return { name: "portfolio" };
   if (clean === "repositories" || clean === "directory") return { name: "directory" };
   if (clean === "connect") return { name: "connect" };
@@ -85,6 +90,7 @@ function parseRoute(hash: string): Route {
     return {
       name: "report",
       fullName: `${decodeURIComponent(match[1])}/${decodeURIComponent(match[2])}`,
+      section,
     };
   return { name: "portfolio" };
 }
@@ -236,7 +242,7 @@ export default function App() {
   }, []);
 
   const open = useCallback(
-    (fullName: string) => navigate({ name: "report", fullName }),
+    (fullName: string) => navigate({ name: "report", fullName, section: null }),
     [navigate],
   );
 
@@ -554,6 +560,7 @@ export default function App() {
           ) : (
             <ReportRoute
               fullName={route.fullName}
+              section={route.section}
               loadReport={loadReport}
               demo={demo}
               onBack={() => navigate({ name: "portfolio" })}
@@ -619,12 +626,15 @@ export default function App() {
 
 function ReportRoute({
   fullName,
+  section,
   loadReport,
   demo,
   onBack,
   onScan,
 }: {
   fullName: string;
+  /** A section of the report named in the URL, for a link that was shared or bookmarked. */
+  section: string | null;
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   demo: boolean;
   onBack: () => void;
@@ -751,6 +761,12 @@ function ReportRoute({
   }
 
   return (
-    <ReportView raw={state.raw} demo={demo} onBack={onBack} caveat={scanNote ?? storedCaveat} />
+    <ReportView
+      raw={state.raw}
+      demo={demo}
+      section={section}
+      onBack={onBack}
+      caveat={scanNote ?? storedCaveat}
+    />
   );
 }

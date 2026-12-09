@@ -32,14 +32,16 @@ describe("chart shorthand", () => {
   });
 
   it("gives the index one jump link per slot", () => {
-    render(<ChartIndex />);
+    render(<ChartIndex base="#/r/acme/app" />);
 
     const links = [...document.querySelectorAll<HTMLAnchorElement>(".chart-index-item")];
+    // The route stays in front of the fragment. Clicking a bare `#findings` used to replace the
+    // route with an unknown page, which is how the index sent readers back to the portfolio.
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "#diagnosis",
-      "#history",
-      "#findings",
-      "#treatment",
+      "#/r/acme/app#diagnosis",
+      "#/r/acme/app#history",
+      "#/r/acme/app#findings",
+      "#/r/acme/app#treatment",
     ]);
     expect(links.map((link) => link.textContent)).toEqual([
       "DxDiagnosis",
@@ -47,5 +49,31 @@ describe("chart shorthand", () => {
       "SxSymptoms",
       "TxTreatment",
     ]);
+  });
+
+  it("scrolls to the section it names, and keeps the URL honest", () => {
+    const scrolled: number[] = [];
+    const original = window.scrollTo;
+    window.scrollTo = ((options: ScrollToOptions | number) => {
+      scrolled.push(typeof options === "number" ? options : (options.top ?? 0));
+    }) as typeof window.scrollTo;
+    const section = document.createElement("section");
+    section.id = "findings";
+    document.body.append(section);
+
+    render(<ChartIndex base="#/r/acme/app" />);
+    const link = [...document.querySelectorAll<HTMLAnchorElement>(".chart-index-item")][2];
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link?.dispatchEvent(event);
+
+    // jsdom has no layout, so the target of the scroll is checked for being a number rather than for
+    // its value: what matters here is that the click scrolled at all, and did not become a route.
+    expect(scrolled).toHaveLength(1);
+    expect(Number.isFinite(scrolled[0])).toBe(true);
+    expect(event.defaultPrevented).toBe(true);
+    expect(window.location.hash).toBe("#/r/acme/app#findings");
+
+    window.scrollTo = original;
+    section.remove();
   });
 });
