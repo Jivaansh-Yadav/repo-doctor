@@ -15,6 +15,15 @@ the CLI, and a scan you can start from any of them.
   installed repository has metrics without waiting for a push ([68a6031](https://github.com/Jivaansh-Yadav/repo-doctor/commit/68a6031), [1940f1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1940f1a))
 * the account's own repositories are readable through `/api/me/repos/...`, private ones included ([1940f1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/1940f1a))
 
+### Performance
+
+* the installation's repository list is cached in the Worker for ten minutes and dropped by the
+  installation webhook, so the dashboard, the reports and `repo-doctor status` stop paying GitHub's
+  0.4–1.0 s listing call on every request — a warm load measured 215 ms against 1825 ms cold, where
+  every load used to be cold ([983d114](https://github.com/Jivaansh-Yadav/repo-doctor/commit/983d114))
+* a running scan is polled through `/api/me/repos/:owner/:repo/latest` instead of rebuilding the
+  whole estate twenty times ([983d114](https://github.com/Jivaansh-Yadav/repo-doctor/commit/983d114))
+
 ### Bug Fixes
 
 * every pass stored a repository as neither public nor private, which kept the public directory empty
