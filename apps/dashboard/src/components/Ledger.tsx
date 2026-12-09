@@ -112,19 +112,19 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
           <tbody>
             {shown.map((finding) => (
               <tr key={`${finding.id}-${finding.path}-${finding.line}`}>
-                <td>
+                <td className="ledger-sev">
                   <span className="sev-cell">
                     <SeverityDot severity={finding.severity} />
                     {SEVERITY_LABEL[finding.severity]}
                   </span>
                 </td>
-                <td>
+                <td className="ledger-rule">
                   <span className="with-copy">
                     <code className="rule-id">{finding.rule}</code>
                     <CopyButton value={finding.rule} iconOnly title="Rule id" />
                   </span>
                 </td>
-                <td className="loc">
+                <td className="loc ledger-loc">
                   <span className="with-copy">
                     <a href={finding.fileUrl} target="_blank" rel="noreferrer" title={`${finding.path}:${finding.line}`}>
                       {finding.path}
@@ -133,11 +133,11 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
                     <CopyButton value={`${finding.path}:${finding.line}`} iconOnly title="File and line" />
                   </span>
                 </td>
-                <td className="finding-cell">{finding.title}</td>
-                <td className="nowrap" title={new Date(finding.firstSeen).toISOString()}>
+                <td className="finding-cell ledger-find">{finding.title}</td>
+                <td className="nowrap ledger-age" title={new Date(finding.firstSeen).toISOString()}>
                   {relativeTime(finding.firstSeen)}
                 </td>
-                <td>
+                <td className="ledger-commit">
                   <a className="mono sha" href={finding.commitUrl} target="_blank" rel="noreferrer">
                     {shortSha(finding.commitSha)}
                   </a>

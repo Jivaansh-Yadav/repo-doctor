@@ -2499,6 +2499,20 @@ tr:hover .copy--icon,
   color: var(--line-strong);
 }
 
+/* A path is one word with no spaces in it, so on a phone a long one — a migration under
+   `supabase/migrations/` is the usual offender — refuses to shrink, holds its meta row at full
+   min-content width, and takes the card and the whole page with it: the document ends up wider than
+   the window and every scroll gesture starts panning the layout sideways. Let the path break inside
+   itself instead, and keep its copy control from being squeezed away. */
+.rx-meta > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rx-meta .copy {
+  flex: none;
+}
+
 .rx-meta strong {
   color: var(--text-primary);
   font-family: var(--font-mono);
@@ -3498,6 +3512,65 @@ tr:hover .copy--icon,
   padding-bottom: 9px;
 }
 
+/* Six columns of findings do not shrink gracefully: left to the table's own algorithm the path
+   column takes every spare pixel and the finding — the thing being read — is squeezed into a
+   three-word-wide sliver, then the table overflows the card and has to be dragged sideways. Fixed
+   widths end that argument: every column gets a share of the card, the finding keeps the largest
+   one, and the table never grows a scrollbar of its own. */
+.ledger-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.ledger-table th:nth-child(1) {
+  width: 12%;
+}
+
+.ledger-table th:nth-child(2) {
+  width: 12%;
+}
+
+.ledger-table th:nth-child(3) {
+  width: 27%;
+}
+
+.ledger-table th:nth-child(5) {
+  width: 11%;
+}
+
+.ledger-table th:nth-child(6) {
+  width: 10%;
+}
+
+.ledger-table .finding-cell {
+  min-width: 0;
+}
+
+/* A rule id is a token, not a word: `SBA-009` broken across two lines reads as two rules. Its
+   column is the narrowest in the table, which is exactly where the breaks would happen. */
+.ledger-table .ledger-rule {
+  white-space: nowrap;
+}
+
+/* The path can be long, and a table row that grows to three lines because of it loses the scan it
+   was built for. On a wide screen the path holds one line and truncates; the `title` on the link and
+   the copy control beside it still carry the whole path and line. Stacked on a phone there is no
+   row to keep tidy, so the path wraps — with its line number welded shut, because `:165` broken over
+   two lines is a different line. */
+.ledger-table .loc .with-copy {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.ledger-table .loc a {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ledger-table .sev-cell {
   display: inline-flex;
   align-items: center;
@@ -3547,6 +3620,101 @@ tr:hover .copy--icon,
   text-align: center;
   color: var(--text-tertiary);
   font-size: var(--text-sm);
+}
+
+/* On a phone the ledger has no room for six columns, and a table you have to drag sideways to read
+   one finding is not a table any more — it is a scrollbar with a caption. The same rows become
+   stacked entries instead: severity, rule and age on the first line, the finding on its own line
+   where it can be read, then where it lives and the commit that introduced it. No horizontal
+   scrolling, and the scan still reads down the page. */
+@media (max-width: 720px) {
+  .ledger-table {
+    min-width: 0;
+  }
+
+  .ledger-table thead {
+    display: none;
+  }
+
+  .ledger-table,
+  .ledger-table tbody {
+    display: block;
+  }
+
+  .ledger-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sev rule age"
+      "find find find"
+      "loc loc commit";
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .ledger-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .ledger-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ledger-sev {
+    grid-area: sev;
+  }
+
+  .ledger-rule {
+    grid-area: rule;
+  }
+
+  .ledger-age {
+    grid-area: age;
+    text-align: right;
+  }
+
+  .ledger-find {
+    grid-area: find;
+    margin-top: 3px;
+    max-width: none;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.4;
+  }
+
+  .ledger-loc {
+    grid-area: loc;
+    max-width: none;
+  }
+
+  .ledger-table .ledger-loc .with-copy {
+    display: inline-flex;
+    width: auto;
+  }
+
+  .ledger-table .ledger-loc a {
+    display: inline;
+    flex: 0 1 auto;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* `:165` is not a word to break: the number stays with its colon and moves as a unit. */
+  .ledger-table .ledger-loc .loc-line {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .ledger-commit {
+    grid-area: commit;
+    text-align: right;
+  }
 }
 
 .search {
@@ -3614,6 +3782,76 @@ tr:hover .copy--icon,
 
 .commits-table tbody tr:hover td {
   background: var(--surface-sunken);
+}
+
+/* Wording that only exists in a stacked layout, where the column header that used to explain the
+   value is gone. Hidden wherever the table still has its headers. */
+.stack-only {
+  display: none;
+}
+
+/* Same story as the ledger: five columns and a score bar on a phone means dragging the table
+   sideways to see the score. Stacked, each pass reads as two lines — what was scored, when, and
+   what it came back with. */
+@media (max-width: 720px) {
+  .commits-table thead {
+    display: none;
+  }
+
+  .commits-table,
+  .commits-table tbody {
+    display: block;
+  }
+
+  .commits-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sha when"
+      "pass pass"
+      "score findings";
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .commits-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .commits-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .commit-sha {
+    grid-area: sha;
+  }
+
+  .commit-when {
+    grid-area: when;
+    text-align: right;
+  }
+
+  .commit-pass {
+    grid-area: pass;
+  }
+
+  .commit-score {
+    grid-area: score;
+  }
+
+  .commit-findings {
+    grid-area: findings;
+    text-align: right;
+  }
+
+  .stack-only {
+    display: inline;
+  }
 }
 
 .sha {

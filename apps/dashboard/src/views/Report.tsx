@@ -419,7 +419,7 @@ export function ReportView({
             <tbody>
               {report.commits.slice(0, 12).map((commit) => (
                 <tr key={`${commit.sha}-${commit.at}`}>
-                  <td>
+                  <td className="commit-sha">
                     <span className="with-copy">
                       <a className="mono sha" href={commit.url} target="_blank" rel="noreferrer">
                         {shortSha(commit.sha)}
@@ -427,7 +427,7 @@ export function ReportView({
                       <CopyButton value={commit.sha} iconOnly title="Full commit SHA" />
                     </span>
                   </td>
-                  <td className="nowrap">
+                  <td className="nowrap commit-pass">
                     {commit.pullUrl === null ? null : (
                       <a className="link" href={commit.pullUrl} target="_blank" rel="noreferrer">
                         {PASS_LABEL[commit.pass]} (#{commit.pullNumber})
@@ -440,18 +440,23 @@ export function ReportView({
                     ) : null}
                     {commit.pullUrl === null && commit.pass !== "commit" ? PASS_LABEL[commit.pass] : null}
                   </td>
-                  <td>
+                  <td className="commit-score">
                     <ScoreBar score={commit.score} />
                     <span className="score-number">{commit.score}</span>
                   </td>
-                  <td>
+                  <td className="commit-findings">
                     {commit.findings === 0 ? (
                       <span className="muted">clean</span>
                     ) : (
-                      <span className="tone-text-warn">{commit.findings}</span>
+                      <>
+                        <span className="tone-text-warn">{commit.findings}</span>
+                        {/* The header row carries this word on a wide screen; stacked, there is no
+                            header left to say what the number counts. */}
+                        <span className="stack-only"> {commit.findings === 1 ? "finding" : "findings"}</span>
+                      </>
                     )}
                   </td>
-                  <td className="nowrap" title={fullDate(commit.at)}>
+                  <td className="nowrap commit-when" title={fullDate(commit.at)}>
                     {relativeTime(commit.at)}
                   </td>
                 </tr>
