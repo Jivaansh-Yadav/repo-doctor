@@ -113,6 +113,12 @@ entropy to a formula and a variable name to a reader. Values that are references
 and neither are values in a local development stack (`infra/`, `test/`, `docker/`): the guess is
 worth nothing there, and the typed patterns above it still fire anywhere.
 
+The scan of this repository then found the case where a value never exists to leak:
+`` const token = `rd_${randomToken(24)}` ``. The `${…}` hole means the string is assembled by the
+call, so the source holds a prefix and an expression and no credential at all. `SEC-011` now skips
+any value with an interpolation hole, which took the dogfood run from one finding to zero without
+loosening the entropy test.
+
 ### A coverage upload is allowed to fail
 
 ```yaml
