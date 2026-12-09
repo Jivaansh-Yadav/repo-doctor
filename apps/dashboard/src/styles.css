@@ -110,6 +110,16 @@
   --tone-bad: var(--rose-500);
   --tone-neutral: var(--n-500);
 
+  /* --- semantic: chart shorthand ---------------------------------------------
+     Dx, Hx, Sx, Tx each own one ink, because the mark is meant to be recognised before it is read.
+     Every one of them is a dark step of its hue rather than the display colour: they are set at
+     10–11px inside a card, and the palette's own violet, amber and green land between 3.0:1 and
+     3.9:1 there, which is a mark you squint at instead of one you scan. */
+  --code-dx: oklch(0.44 0.16 262);
+  --code-hx: oklch(0.42 0.17 300);
+  --code-sx: oklch(0.45 0.13 55);
+  --code-tx: oklch(0.42 0.11 155);
+
   /* --- semantic: depth. Almost flat; elevation is for things that float. --- */
   --shadow-card: 0 1px 2px oklch(0.23 0.04 260 / 4%);
   --shadow-pop: 0 12px 28px -12px oklch(0.23 0.04 260 / 28%), 0 2px 6px oklch(0.23 0.04 260 / 6%);
@@ -267,6 +277,13 @@
      signature, and they are the first thing that made this look like anything but a dashboard. */
   --con-glow-weak: transparent;
   --con-corner: transparent;
+
+  /* The same four inks, lifted for near-black. Paired with the light set they hold one hue and one
+     meaning across both themes — the shorthand is the page's vocabulary, not a decoration. */
+  --code-dx: #93c5fd;
+  --code-hx: #c4b5fd;
+  --code-sx: #f5c451;
+  --code-tx: #4ade80;
 }
 
 /* ---------------------------------------------------------------- base */
@@ -2360,21 +2377,6 @@ tr:hover .copy--icon,
   color: var(--text-link);
 }
 
-.rx-mark {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-inverse);
-  color: var(--surface-card);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
 /* ---------------------------------------------------------------- chips */
 
 .chips {
@@ -2595,12 +2597,73 @@ tr:hover .copy--icon,
 }
 
 /* Section nav anchors the long report without turning it into tabs. */
-.report-sections {
+/* ---------------------------------------------------------------- chart shorthand
+
+   Dx, Hx, Sx, Tx — the four slots of a clinical reading, and the only abbreviations this page uses
+   on purpose. Each mark is an <abbr>: the term is one hover away and screen readers announce it, so
+   the shorthand never costs a glossary.
+
+   The marks are set in the mono face, which is what a chart is typed in, against a tint of their own
+   ink rather than a fill — a chip at 10px reads as a button if it is filled, and these are labels.
+   The index is the old section nav rebuilt around them: same sticky behaviour, four entries instead
+   of five, and the four now say what the page is arguing instead of listing where its boxes are. */
+
+.chart-code {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 25px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--slot-ink) 32%, var(--line-hair));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--slot-ink) 9%, transparent);
+  color: var(--slot-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.chart-code[data-slot="dx"] {
+  --slot-ink: var(--code-dx);
+}
+
+.chart-code[data-slot="hx"] {
+  --slot-ink: var(--code-hx);
+}
+
+.chart-code[data-slot="sx"] {
+  --slot-ink: var(--code-sx);
+}
+
+.chart-code[data-slot="tx"] {
+  --slot-ink: var(--code-tx);
+}
+
+.chart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title .chart-code {
+  min-width: 24px;
+  height: 19px;
+  font-size: 10.5px;
+}
+
+.chart-index {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
-  gap: 2px;
+  gap: 3px;
   margin-inline: calc(var(--gutter) * -1);
   padding: 6px var(--gutter);
   /* Solid, not 88% plus a blur: a sticky element over a long scroll re-runs its backdrop filter on
@@ -2611,23 +2674,50 @@ tr:hover .copy--icon,
   scrollbar-width: none;
 }
 
-.report-sections::-webkit-scrollbar {
+.chart-index::-webkit-scrollbar {
   display: none;
 }
 
-.report-sections a {
-  padding: 5px 10px;
+.chart-index-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 12px 3px 5px;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   color: var(--text-secondary);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 
-.report-sections a:hover {
-  background: var(--surface-hover);
+.chart-index-item:hover {
+  background: var(--surface-card);
+  border-color: var(--line-hair);
   color: var(--text-primary);
   text-decoration: none;
+}
+
+/* Four slots and their words come to about 390px, which is the whole width of the phone this page is
+   read on. Tightening the item rather than dropping the term keeps the index legible at 390: a bar
+   of four bare codes would be a bar nobody who is new to the shorthand can use. */
+@media (max-width: 480px) {
+  .chart-index {
+    gap: 0;
+  }
+
+  .chart-index-item {
+    gap: 4px;
+    padding: 3px 4px 3px 3px;
+    font-size: var(--text-2xs);
+  }
+
+  .chart-index-item .chart-code {
+    min-width: 22px;
+    height: 19px;
+    font-size: 10.5px;
+  }
 }
 
 /* ---------------------------------------------------------------- assessment */
@@ -2647,6 +2737,14 @@ tr:hover .copy--icon,
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+/* The Dx mark sits on the kicker line, not in a card head: the assessment card is the one card that
+   opens the reading, and a header rule above it would put a seam through the first sentence. */
+.assessment-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .assessment-headline {
@@ -4024,7 +4122,7 @@ tr:hover .copy--icon,
     padding: 18px 14px 56px;
   }
 
-  .report-sections {
+  .chart-index {
     margin-inline: -14px;
     padding-inline: 14px;
   }
@@ -4344,14 +4442,8 @@ tr:hover .copy--icon,
 
 /* Section jumps and the breadcrumb are the report's own navigation; in ink they read as prose.
    Blue is the console's word for "this goes somewhere". */
-[data-theme="light"] .crumbs .link,
-[data-theme="light"] .report-sections a {
+[data-theme="light"] .crumbs .link {
   color: var(--text-link);
-}
-
-[data-theme="light"] .report-sections a:hover {
-  background: var(--tint-brand);
-  color: var(--accent-strong);
 }
 
 /* ---------------------------------------------------------------- dark: the component rebuild
@@ -5572,7 +5664,7 @@ html[data-perf="low"] {
 
   .rail,
   .mobile-bar,
-  .report-sections,
+  .chart-index,
   .page-actions,
   .crumbs-end {
     display: none !important;

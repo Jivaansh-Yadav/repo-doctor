@@ -11,6 +11,7 @@ import type { Severity } from "../api.js";
 import type { Panel, Report } from "../model.js";
 import { PANEL_STATUS_LABEL, SEVERITY_LABEL, SEVERITY_WEIGHT } from "../model.js";
 import { fullDate, monthDay, relativeTime, shortSha } from "../format.js";
+import { chartSlot } from "../chart.js";
 
 const PAGE_W = 595.28; // A4 portrait, points
 const PAGE_H = 841.89;
@@ -661,7 +662,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
 
   // --------------------------------------------------------------- chart
   sheet.space(14);
-  sheet.section("Score and intake", "SECTION 2");
+  sheet.section("Score and intake", `SECTION 2 · ${chartSlot("hx").code}`);
   sheet.mark("2", "Score and intake");
   sheet.para(
     "The line is every full scan of the branch. Pull requests and commit passes are left out on purpose: they score a diff, not the branch.",
@@ -859,7 +860,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   // -------------------------------------------------------- prescription
   if (report.prescriptions.length > 0) {
     sheet.begin();
-    sheet.section("Prescription", "SECTION 3");
+    sheet.section("Prescription", `SECTION 3 · ${chartSlot("tx").code}`);
     sheet.mark("3", "Prescription");
     sheet.para(
       "Ranked by severity and spread. Each line is one rule, one fix, and every place in the repository it was found.",
@@ -933,7 +934,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   // -------------------------------------------------------------- ledger
   if (report.ledger.length > 0) {
     sheet.begin();
-    sheet.section("Findings ledger", "APPENDIX A");
+    sheet.section("Findings ledger", `APPENDIX A · ${chartSlot("sx").code}`);
     sheet.mark("A", "Findings ledger");
     const severityLine = (["critical", "high", "medium", "low"] as const)
       .map((severity) => [severity, report.counts[severity]] as const)

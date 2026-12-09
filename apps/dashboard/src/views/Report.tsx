@@ -12,6 +12,7 @@ import { PrescriptionList } from "../components/Prescription.js";
 import { Ledger } from "../components/Ledger.js";
 import { CopyButton, CopyMenu } from "../components/Copy.js";
 import { PlainReport } from "../components/PlainReport.js";
+import { ChartIndex, ChartMark, ChartTitle } from "../components/Chart.js";
 
 /**
  * Two readings of one scan. `plain` is the default because the person who needs this page most is the
@@ -156,15 +157,7 @@ export function ReportView({
         </span>
       </nav>
 
-      {view === "clinical" ? (
-        <nav className="report-sections" aria-label="Report sections">
-          <a href="#overview">Overview</a>
-          <a href="#findings">Findings</a>
-          <a href="#history">History</a>
-          <a href="#commits">Commits</a>
-          <a href="#workflows">Workflows</a>
-        </nav>
-      ) : null}
+      {view === "clinical" ? <ChartIndex /> : null}
 
       {caveat === null ? null : (
         <p className="banner" role="status">
@@ -262,9 +255,12 @@ export function ReportView({
         </div>
       </div>
 
-      <Card className="assessment">
+      <Card id="diagnosis" className="assessment">
         <div className="assessment-head">
-          <MicroLabel>Assessment</MicroLabel>
+          <div className="assessment-kicker">
+            <ChartMark slot="dx" />
+            <MicroLabel>Diagnosis</MicroLabel>
+          </div>
           <p className="assessment-headline">{report.headline}</p>
         </div>
         <ul className="diagnosis">
@@ -292,7 +288,7 @@ export function ReportView({
 
       <Card
         id="history"
-        title="Score and intake"
+        title={<ChartTitle slot="hx">History</ChartTitle>}
         subtitle="The line is every full scan. Faint dots are pull requests and commit passes, which score a diff rather than the branch."
       >
         <div className="chart-legend">
@@ -333,11 +329,8 @@ export function ReportView({
       <div className={report.prescriptions.length === 0 ? "split split--fill" : "split"}>
         <div className="stack">
           <Card
-            title={
-              <>
-                <span className="rx-mark">Rx</span> Prescription
-              </>
-            }
+            id="treatment"
+            title={<ChartTitle slot="tx">Treatment</ChartTitle>}
             subtitle="Ranked by severity. Every line links to the commit and the line that needs the change."
           >
             <PrescriptionList items={report.prescriptions} />
@@ -381,7 +374,7 @@ export function ReportView({
 
       <Card
         id="findings"
-        title="Findings ledger"
+        title={<ChartTitle slot="sx">Symptoms</ChartTitle>}
         subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
         scroll
       >
