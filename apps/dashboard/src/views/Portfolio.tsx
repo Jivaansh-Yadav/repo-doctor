@@ -5,6 +5,7 @@ import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
 import { CopyMenu } from "../components/Copy.js";
 import { portfolioMarkdown } from "../markdown.js";
+import { InlineMarkdown } from "../components/RichText.js";
 import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
 
 export function PortfolioView({
@@ -329,7 +330,9 @@ export function PortfolioView({
                     <h3 className="rx-title">{action.ruleTitle}</h3>
                     <Pill tone={action.severity === "critical" ? "bad" : "warn"}>{action.count} open</Pill>
                   </div>
-                  <p className="action-fix">{action.fix}</p>
+                  <p className="action-fix">
+                    <InlineMarkdown text={action.fix} />
+                  </p>
                   <div className="rx-meta">
                     {action.repositories.slice(0, 4).map((repo) => (
                       <button key={repo} type="button" className="tag" onClick={() => onOpen(repo)}>

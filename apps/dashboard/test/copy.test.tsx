@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyButton, CopyMenu, Snippet, copyText } from "../src/components/Copy.js";
+import { InlineMarkdown } from "../src/components/RichText.js";
 
 /**
  * The clipboard is the whole point of these controls, so the test watches what actually reaches it —
@@ -121,5 +122,33 @@ describe("Snippet", () => {
     expect(screen.getByText("- uses: Jivaansh-Yadav/repo-doctor@v1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Copy/ }));
     await waitFor(() => expect(written).toEqual(["- uses: Jivaansh-Yadav/repo-doctor@v1"]));
+  });
+});
+
+describe("InlineMarkdown", () => {
+  /* The ruleset authors write these strings in Markdown, and the dashboard used to print the
+     backticks. A code span is also the one part of a fix instruction someone pastes into an editor,
+     so it has to be the string itself, not the syntax around it. */
+  it("renders a code span as a copyable chip without the backticks", async () => {
+    render(<InlineMarkdown text={"Add `with (security_invoker = true)` to the view."} />);
+
+    const chip = screen.getByRole("button", { name: "Copy with (security_invoker = true)" });
+    expect(chip.textContent).toBe("with (security_invoker = true)");
+    fireEvent.click(chip);
+    await waitFor(() => expect(written).toEqual(["with (security_invoker = true)"]));
+  });
+
+  it("renders bold runs as strong text", () => {
+    render(<InlineMarkdown text={"**Rotate the key** first."} />);
+
+    expect(document.querySelector("strong")?.textContent).toBe("Rotate the key");
+    expect(screen.getByText(/first\./)).toBeTruthy();
+  });
+
+  it("leaves text with no markdown exactly as written", () => {
+    render(<InlineMarkdown text={"Roll the key in the Stripe dashboard."} />);
+
+    expect(document.querySelector(".inline-mark")).toBeNull();
+    expect(screen.getByText("Roll the key in the Stripe dashboard.")).toBeTruthy();
   });
 });

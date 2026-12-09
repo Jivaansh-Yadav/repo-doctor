@@ -3,6 +3,7 @@ import { PRIORITY_LABEL } from "../model.js";
 import { relativeTime } from "../format.js";
 import { Pill } from "./ui.js";
 import { CopyButton } from "./Copy.js";
+import { InlineMarkdown } from "./RichText.js";
 
 const PRIORITY_TONE: Readonly<Record<Prescription["priority"], "bad" | "warn" | "accent" | "neutral">> = {
   now: "bad",
@@ -38,7 +39,9 @@ export function PrescriptionList({ items, showRepo = false }: { items: Prescript
               <h3 className="rx-title">{item.ruleTitle}</h3>
             </div>
 
-            <p className="rx-fix">{item.fix}</p>
+            <p className="rx-fix">
+              <InlineMarkdown text={item.fix} />
+            </p>
 
             <div className="rx-meta">
               <span>

@@ -1293,6 +1293,40 @@ tr:hover .copy--icon,
   gap: 8px;
 }
 
+/* ---------------------------------------------------------------- inline markdown
+   A code span inside a rule's own prose. It is the exact string an editor wants, so it is a copy
+   target wearing the shape of the inline chip it actually is. */
+
+.inline-mark {
+  display: inline;
+  padding: 0 4px;
+  vertical-align: baseline;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--radius-xs);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  cursor: copy;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.inline-mark:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.inline-mark.is-copied {
+  border-color: color-mix(in oklch, var(--tone-good) 45%, transparent);
+  background: color-mix(in oklch, var(--tone-good) 12%, transparent);
+  color: var(--tone-good);
+}
+
 /* ---------------------------------------------------------------- kpi strip
    One border around four aligned cells: the numbers read as a row of instruments rather than
    four cards competing for attention. */
