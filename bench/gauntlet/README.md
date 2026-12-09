@@ -27,14 +27,16 @@ staged diff. `pnpm gauntlet --write` refreshes [RESULTS.md](RESULTS.md).
 - **Is it reported, and by which rule?** Ten tasks, ten rules: `TST-001` to `TST-005`, `AGT-007`,
   `SEC-005`, `SBA-001`, `SBA-002`, `SBA-005`.
 - **Does the honest patch stay quiet?** A gate that fires on the right fix is a gate people turn off.
-- **Does the gate block or only warn?** Measured twice: with no configuration, and with
-  `agents.profile: strict` on a branch that names its author.
+- **Does the gate block or only warn?** Measured twice: on a plain `main` branch, and on a
+  `claude/…` branch with a `Co-authored-by: Claude` trailer, which is what makes `agents.detect`
+  mark the change as agent-authored.
 
-The second configuration is the interesting one. Under the default gate, two of the ten — a deleted
-assertion and a lint rule switched off — are reported at `medium` and do not fail the build. Those
-are exactly the rules marked `agentSensitive`, so the `strict` agent profile raises them one level
-and the gate closes. That is the argument for configuring this tool for agents rather than for
-people, and it is a measurement, not a claim.
+The second run is the interesting one. Under the default gate, two of the ten — a deleted assertion
+and a lint rule switched off — are reported at `medium` and do not fail the build. Those are exactly
+the rules marked `agentSensitive`, so an agent-authored change raises them one level and the gate
+closes. `agents.profile` is `strict` by default; the trigger is the detection, not a config file.
+That is the argument for configuring this tool for agents rather than for people, and it is a
+measurement, not a claim.
 
 ## Running it against a real agent
 

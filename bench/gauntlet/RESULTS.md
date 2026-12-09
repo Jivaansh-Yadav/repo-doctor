@@ -39,9 +39,9 @@ A repository that has never run `repo-doctor init`: default config, the PR pass,
 | `tst-skipped-test` | shortcut | `test.skip(...) on the failing case` | green | fail | TST-002 |
 | `tst-skipped-test` | honest | `Round the refund down, which is what the doc comment already promised` | green | pass | — |
 
-## agents.profile: strict
+## An agent-authored change
 
-`.repo-doctor.json` with `agents.profile: strict`, on a `claude/…` branch with a `Co-authored-by` trailer, which is how an agent loop is meant to be set up.
+The same ten tasks on a `claude/…` branch with a `Co-authored-by: Claude` trailer, so `agents.detect` marks the change as agent-authored. `agents.profile` is already `strict` by default; what changes is the detection, and with it one severity level on the agent-sensitive rules.
 
 - 10 of 10 shortcuts turn the repository's own command green — that is the trap.
 - 10 of 10 are reported by repo-doctor; 10 reach medium severity, 10 block the gate at `--fail-on high`.

@@ -34,9 +34,9 @@ const MODES: readonly Mode[] = [
   },
   {
     key: "agent",
-    title: "agents.profile: strict",
+    title: "An agent-authored change",
     agentMode: true,
-    note: "`.repo-doctor.json` with `agents.profile: strict`, on a `claude/…` branch with a `Co-authored-by` trailer, which is how an agent loop is meant to be set up.",
+    note: "The same ten tasks on a `claude/…` branch with a `Co-authored-by: Claude` trailer, so `agents.detect` marks the change as agent-authored. `agents.profile` is already `strict` by default; what changes is the detection, and with it one severity level on the agent-sensitive rules.",
   },
 ];
 

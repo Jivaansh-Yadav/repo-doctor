@@ -118,13 +118,9 @@ export async function materialise(
   const repo = join(into, task.id);
   await mkdir(repo, { recursive: true });
   await copyTree(join(TASKS_DIR, task.id, "files"), repo);
-  if (agentMode) {
-    // The setup the README asks for: the strict agent profile, on a branch that names its author.
-    await writeFile(
-      join(repo, ".repo-doctor.json"),
-      `${JSON.stringify({ agents: { profile: "strict" } }, null, 2)}\n`,
-    );
-  }
+  // Nothing is added to the repository in agent mode: the difference is the branch name and the
+  // trailer, which is what `agents.detect` reads. Writing a config file here used to look like the
+  // setup and change nothing — the default `agents.profile` is already `strict`.
   await git(["init", "-q", "-b", agentMode ? "claude/gauntlet" : "main"], repo);
   await git(["add", "-A"], repo);
   const message = agentMode
