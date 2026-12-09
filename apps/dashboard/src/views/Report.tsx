@@ -270,7 +270,12 @@ export function ReportView({
         </div>
       </Card>
 
-      <div className="split">
+      {/*
+        A clean repository prescribes nothing, which leaves the left column holding one short card
+        beside two in the right column. `split--fill` lets that card take the column height and
+        centres its empty state, so the row reads as a balanced pair instead of a hole.
+      */}
+      <div className={report.prescriptions.length === 0 ? "split split--fill" : "split"}>
         <div className="stack">
           <Card
             title={

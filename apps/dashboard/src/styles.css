@@ -2314,12 +2314,6 @@ tr:hover .copy--icon,
   color: var(--text-link);
 }
 
-.rx-empty {
-  padding: 14px 0 4px;
-  color: var(--text-tertiary);
-  font-size: var(--text-sm);
-}
-
 .rx-mark {
   display: inline-grid;
   place-items: center;
@@ -3105,6 +3099,24 @@ tr:hover .copy--icon,
 
 .split--even {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A column holding a single short card (a repository with nothing to prescribe) would otherwise
+   stop a third of the way down while the other column keeps going. Stretch the card over the row
+   height and centre its empty state inside, so the two columns end level. */
+.split--fill {
+  align-items: stretch;
+}
+
+.split--fill > .stack > .card:only-child {
+  flex: 1;
+}
+
+.split--fill > .stack > .card:only-child > .card-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
 }
 
 .file-list {

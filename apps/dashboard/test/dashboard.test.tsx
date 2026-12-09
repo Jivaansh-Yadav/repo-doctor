@@ -753,3 +753,52 @@ describe("a stored partial scan", () => {
     expect(screen.getByText(/12 of the 79/)).toBeTruthy();
   }, 20_000);
 });
+
+describe("a repository with nothing to prescribe", () => {
+  function cleanBody() {
+    return {
+      ...reportBody(),
+      reviews: [
+        {
+          ...latest({ score: 100, conclusion: "success", counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, findings: 0 }),
+          ref: "refs/heads/main",
+          agentAuthored: false,
+          findings: [],
+        },
+      ],
+    };
+  }
+
+  it("levels the two columns instead of leaving a hole under the empty prescription", async () => {
+    window.location.hash = "#/r/acme/api";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/report") ? jsonResponse(cleanBody()) : jsonResponse({ repositories: [] }),
+      ),
+    );
+
+    render(<App />);
+
+    expect(await screen.findByText("Nothing to prescribe")).toBeTruthy();
+    // The left column holds one short card beside two in the right column: it takes the row height.
+    const split = document.querySelector(".split");
+    expect(split?.classList.contains("split--fill")).toBe(true);
+    expect(split?.querySelectorAll(":scope > .stack")[0]?.children).toHaveLength(1);
+  });
+
+  it("keeps the columns natural when there is something to fix", async () => {
+    window.location.hash = "#/r/acme/api";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/report") ? jsonResponse(reportBody()) : jsonResponse({ repositories: [] }),
+      ),
+    );
+
+    render(<App />);
+
+    await screen.findByText("acme/api", { selector: "h1" });
+    expect(document.querySelector(".split")?.classList.contains("split--fill")).toBe(false);
+  });
+});
