@@ -1,9 +1,12 @@
 /**
  * The mark: a shield with a heartbeat across it, traced from the 512px source icon in
- * `assets/brand/mark.svg`. One path pair, in currentColor, so the tile, the rail and the PDF all draw
- * the same curve and each theme decides the ink.
+ * `assets/brand/mark.svg`. One path pair, in currentColor, so the rail, the mobile bar and the PDF
+ * all draw the same curve and each theme decides the ink.
+ *
+ * Pass `size` when the caller has a number; leave it off to let CSS own the box (`.brand-mark`),
+ * which is how the rail keeps the signature centred on the wordmark.
  */
-export function Mark({ size = 18 }: { size?: number }) {
+export function Mark({ size }: { size?: number }) {
   return (
     <svg
       viewBox="0 0 48 48"

@@ -23,12 +23,14 @@
   --n-900: oklch(0.235 0.04 260);
   --n-950: oklch(0.175 0.033 260);
 
-  /* --- primitive: the mark's own two colours, fixed in both themes --- */
-  /* The logo is the one thing the theme system does not re-tint: the tile is always the brand
-     yellow and the mark is always ink, the same two values that are in the app icon, so a
-     screenshot of the rail and the icon in a browser tab are recognisably the same object. */
+  /* --- primitive: the mark's own colours, one per theme ---
+     The mark is drawn, not tiled: a shield with a heartbeat, stroked. On the console it is the brand
+     yellow; on paper it is a deep amber, because #fbc139 on white is 1.6:1 and a logo that faint is
+     not a logo. Same geometry, same stroke — the light and dark variants a brand kit carries of one
+     signature, and the one place the theme system re-inks the signature rather than the frame. */
   --brand-yellow: #fbc139;
-  --brand-ink: #141518;
+  --brand-amber: #b87800;
+  --brand-mark: var(--brand-amber);
 
   /* --- primitive: hue families, one step each, plus a soft partner --- */
   --brand-500: oklch(0.5 0.17 262);
@@ -208,6 +210,9 @@
   --line-soft: #1d1d21;
   --line-strong: #3a3a42;
   --line-focus: rgba(59, 130, 246, 0.55);
+
+  /* The signature keeps its yellow here: 11.9:1 on the near-black page. */
+  --brand-mark: var(--brand-yellow);
 
   --accent: #3b82f6;
   --accent-strong: #60a5fa;
@@ -613,11 +618,13 @@ hr {
   overscroll-behavior: contain;
 }
 
+/* The signature, then the name, stacked and centred in the rail: the mark is the anchor of the
+   column, not a bullet beside a word. The mobile bar keeps the horizontal lockup, because there
+   the bar is one line tall. */
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 6px;
+  gap: 9px;
   color: var(--text-primary);
   text-decoration: none;
 }
@@ -626,41 +633,60 @@ hr {
   text-decoration: none;
 }
 
+.rail .brand {
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0 2px;
+  text-align: center;
+}
+
+.rail .brand > span {
+  align-items: center;
+}
+
 .brand-mark {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  background: var(--brand-yellow);
-  color: var(--brand-ink);
+  width: 54px;
+  height: 54px;
+  /* No tile: the shield is drawn, and the field behind it is the page. */
+  color: var(--brand-mark);
 }
 
 .brand-mark svg {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.06;
+  /* The shield's bounding box sits low in the 48-unit box (its point runs to 42.4). Nudge it up by
+     half the difference so a bare mark reads centred on the wordmark below it. */
+  transform: translateY(-2.4%);
 }
 
 .brand > span {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.12;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-md);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+}
+
+.rail .brand > span {
+  font-size: 19px;
 }
 
 .brand em {
+  margin-top: 3px;
   font-family: var(--font-sans);
   font-style: normal;
   font-weight: 500;
   font-size: var(--text-2xs);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-tertiary);
 }
@@ -3840,24 +3866,33 @@ tr:hover .copy--icon,
   position: sticky;
   top: 0;
   z-index: 10;
+  min-height: 52px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--line-hair);
   background: var(--surface-page);
 }
 
+/* Truly centred: the two controls either side are different widths, so letting the lockup share
+   their row with `flex: 1` put it a few pixels off the middle of the screen. */
+.mobile-bar .theme-toggle {
+  margin-left: auto;
+}
+
 .mobile-bar .brand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   padding: 0;
-  flex: 1;
 }
 
 .mobile-bar .brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 
-.mobile-bar .brand-mark svg {
-  width: 21px;
-  height: 21px;
+.mobile-bar .brand > span {
+  font-size: var(--text-lg);
 }
 
 .nav-toggle {

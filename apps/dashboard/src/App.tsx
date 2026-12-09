@@ -266,7 +266,7 @@ export default function App() {
         </button>
         <a className="brand" href="#/" aria-label="repo-doctor portfolio">
           <span className="brand-mark" aria-hidden="true">
-            <Mark size={19} />
+            <Mark />
           </span>
           <span>
             repo-doctor
@@ -283,7 +283,7 @@ export default function App() {
       <aside className="rail" id="sections">
         <a className="brand" href="#/" aria-label="repo-doctor portfolio">
           <span className="brand-mark" aria-hidden="true">
-            <Mark size={19} />
+            <Mark />
           </span>
           <span>
             repo-doctor
