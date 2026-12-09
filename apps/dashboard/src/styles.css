@@ -1042,6 +1042,60 @@ hr {
   background: oklch(0 0 0 / 30%);
 }
 
+/* The provenance line. Same card surface as the banner, but the accent is the brand rule rather than
+   an amber one: this is how the number was computed, not something that went wrong. It sits under the
+   headline on the portfolio and under the KPIs on a report, where the number it explains is nearest. */
+.engine-strip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 9px 13px;
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--brand-500);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.engine-strip strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.engine-mark {
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--brand-500);
+}
+
+.engine-sep {
+  color: var(--line-strong);
+}
+
+/* The exception rides on its own line: the claim has to be read in full before the caveat, but the
+   caveat has to be visible rather than hovered. */
+.engine-aside {
+  flex-basis: 100%;
+  margin-top: 1px;
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 620px) {
+  /* On a phone the line runs to four rows; the separators cost a row each and read as debris at that
+     width, so they go and the wrap does the same job. The fragments stay in the flex flow, where the
+     gap is a real space between words. */
+  .engine-sep {
+    display: none;
+  }
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

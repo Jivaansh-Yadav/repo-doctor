@@ -29,6 +29,18 @@ export const RULES: readonly Rule[] = [
   ...DOC_RULES,
 ];
 
+/**
+ * The determinism claim, derived rather than written down.
+ *
+ * A rule declares what it needs; `needs: ["llm"]` is the only thing in the product that can make two
+ * runs of the same commit disagree. So the split is a property of the registry, and every surface
+ * that makes the claim — the CLI banner, the dashboard strip, the docs — reads it from here instead
+ * of repeating a number that a new rule would silently falsify.
+ */
+export const MODEL_RULES: readonly Rule[] = RULES.filter((rule) => rule.needs.includes("llm"));
+
+export const DETERMINISTIC_RULES: readonly Rule[] = RULES.filter((rule) => !rule.needs.includes("llm"));
+
 const ID_SHAPE = /^[A-Z]{3}-\d{3}$/;
 const SLUG_SHAPE = /^[a-z][a-z0-9-]*\/[a-z0-9-]+$/;
 

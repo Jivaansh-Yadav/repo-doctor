@@ -8,9 +8,9 @@
 
 [![npm](https://img.shields.io/npm/v/repo-doctor-cli.svg)](https://www.npmjs.com/package/repo-doctor-cli)
 
-Security review for the lines a change adds. It reads a pull request **and** every push, and reports
-leaked secrets, unsafe Supabase/SQL, vulnerable dependencies, workflows and Dockerfiles that hand a
-token away, tests weakened to go green, and risky code — as a check run, a review
+Deterministic security review for the lines a change adds. It reads a pull request **and** every push,
+and reports leaked secrets, unsafe Supabase/SQL, vulnerable dependencies, workflows and Dockerfiles
+that hand a token away, tests weakened to go green, and risky code — as a check run, a review
 with inline comments (pull requests) or a commit comment and issue (critical findings on the default
 branch), and a dashboard.
 
@@ -36,6 +36,21 @@ src/config.ts:12                       critical  SEC-001  AWS access key committ
 supabase/migrations/0003_orders.sql:1  critical  SBA-001  Table without row level security
 package.json:14                        high      DEP-001  axios@1.6.0 has 1 advisory
 ```
+
+## Deterministic by design
+
+Every rule but one reads text and files and decides. The same commit therefore produces the same
+findings, the same line numbers, the same severity and the same exit code, on your machine and on
+ours; a score that moves is a change in the code, not a different sample of an opinion. Findings
+carry ids that resolve to a page of documentation (`SEC-001` is always the same mistake, with the
+same fix), which is what makes the tool safe to put inside a pre-commit hook and to gate a merge on.
+
+The exception is opt-in and it is labelled. `AIR-001` (`ai/review`) asks a model to read the added
+lines of a pull request; it runs only when an LLM key is configured, it never runs on a commit pass,
+and its finding arrives with the same rule id and the same severity as any other. Every other number
+on the page is produced without a model anywhere in the path — and the count is printed by
+`repo-doctor --help`, `repo-doctor rules` and the dashboard from the registry itself, so it cannot
+drift from the rules that ship.
 
 ## Install in a minute
 
@@ -63,7 +78,7 @@ remote already in it:
 ```
 created   .repo-doctor.yml                 the config; every setting has a default
 created   .github/workflows/repo-doctor.yml
-created   AGENTS.md                        the five rules an agent has to follow
+created   AGENTS.md                        the rules an agent has to follow
 created   .githooks/pre-commit
 updated   core.hooksPath  (.githooks)
 badge     ![repo-doctor](https://img.shields.io/endpoint?url=…/repo-doctor-badge.json)

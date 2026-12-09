@@ -7,6 +7,7 @@ import { CopyMenu } from "../components/Copy.js";
 import { portfolioMarkdown } from "../markdown.js";
 import { InlineMarkdown } from "../components/RichText.js";
 import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
+import { EngineStrip } from "../components/Engine.js";
 
 export function PortfolioView({
   repos,
@@ -123,6 +124,8 @@ export function PortfolioView({
           </button>
         </div>
       </header>
+
+      <EngineStrip tail="A repository scores the same on every scan of the same commit." />
 
       <div className="kpis stagger">
         <div className="kpi corner" data-tone="brand">

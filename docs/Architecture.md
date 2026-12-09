@@ -43,11 +43,10 @@ importable from a Worker, a Node action and a test file without a polyfill.
    `(ctx) => Promise<DraftFinding[]>` and receives the same context: the view, the resolved config,
    per-rule options, the clock, the injected `osv` / `llm` / `registry` / `exec` clients, and a `note()`
    for anything that degraded. `runRules` selects the rules the pass allows, runs them in parallel
-   with a per-rule timeout, and merges what they return. Thirty-seven rules ship today —
-   `SEC-001..011`, `SBA-001..005`, `DEP-001`, `AIR-001`, `AGT-001..005`, `AGT-007`, `AGT-016`,
-   `AGT-022`, `AGT-024`, `TST-001..005`, `VER-001..005` — and [Rules](Rules.md) is generated from the
-   registry. A rule that needs a shell says so with `needs: ["exec"]`; when the pass has none it is
-   skipped with a note, never reported as passing.
+   with a per-rule timeout, and merges what they return. Every rule ships from the registry in
+   `packages/rules`, and [Rules](Rules.md) is generated from it, so the page and the build cannot
+   disagree about what exists. A rule that needs a shell says so with `needs: ["exec"]`; when the
+   pass has none it is skipped with a note, never reported as passing.
 3. **Excuse what has been excused.** `runPass` applies the two mechanisms a human has already ruled
    on: inline `repo-doctor-ignore` directives next to the line, and `.repo-doctor/baseline.json`,
    whose fingerprints mark findings as known. Both are counted in the notes; neither is silent.
@@ -62,6 +61,26 @@ importable from a Worker, a Node action and a test file without a polyfill.
 Because step 5 is pure, the exact text posted to GitHub is asserted in tests —
 `renderSummary` has a snapshot, and the review body is checked for its table, its links and the
 absence of duplicates.
+
+## Determinism is a property of the pipeline
+
+Those five steps have no randomness and no network in the decision path. The clock is injected and
+used only to date a finding, never to decide one; findings are sorted by file, line and rule id before
+scoring, so the completion order of a parallel `runRules` cannot leak into the output; the score is
+integer arithmetic over finding weights. Two runs over the same commit therefore produce the same
+`Finding[]` and the same exit code, which is what the renderer snapshots assert and what `bench/`
+compares.
+
+The inputs that *do* move underneath a scan are named rather than hidden. `osv` answers with an
+advisory database that changes daily, so `DEP-001` can report a new advisory for an unchanged
+lockfile; `AIR-001` asks a model, so it is the one rule whose presence depends on a key being
+configured. Everything else — every rule that reads a file, a diff, a workflow or a migration — is a
+function of the bytes in the repository.
+
+The claim is derived, not typed: `DETERMINISTIC_RULES` and `MODEL_RULES` in
+`packages/rules/src/registry.ts` split the registry on each rule's `needs`, and the CLI banner, the
+`rules` footer and the dashboard strip all read their counts from that split. A rule that starts
+needing a model leaves the deterministic set by itself.
 
 ## The interfaces that make it testable
 

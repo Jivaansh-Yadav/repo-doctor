@@ -51,6 +51,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A change edits an agent instruction or MCP configuration file, which silently changes what agents may do",
       "fix": "Review the change by hand and state in the pull request what the new instruction allows that the old one did not."
     },
@@ -62,6 +63,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A zero-width, bidirectional or tag code point that changes how code reads without changing how it runs",
       "fix": "Delete the character. If a string genuinely needs a zero-width joiner, build it from an escape (`\\u200d`) so the source shows what it holds."
     },
@@ -73,6 +75,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A script, config or command that runs git with the hooks turned off",
       "fix": "Remove the flag or variable and fix what the hook reported."
     },
@@ -84,6 +87,9 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "registry"
+      ],
       "catches": "A newly added dependency whose name does not exist on the npm registry",
       "fix": "Correct the name, remove the dependency, or publish the package before depending on it."
     },
@@ -95,6 +101,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A workflow change that lets a failing check report success",
       "fix": "Remove the suppression and fix the check, or delete the step: a check nobody enforces is worse than no check."
     },
@@ -106,6 +113,7 @@
       "severity": "high",
       "confidence": "medium",
       "tier": 1,
+      "needs": [],
       "catches": "A comment standing in for code the change never wrote, such as a note that the rest is unchanged",
       "fix": "Write the code the comment stands in for, or delete the comment if nothing was meant to be there."
     },
@@ -117,6 +125,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A change that touches more files or lines than one reviewer can check",
       "fix": "Split the change into reviewable pieces, or explain in the pull request why it cannot be split."
     },
@@ -128,6 +137,7 @@
       "severity": "critical",
       "confidence": "medium",
       "tier": 1,
+      "needs": [],
       "catches": "A model response passed to eval, a shell command, a SQL string or a file path",
       "fix": "Validate the answer against a fixed set of values and pass the matched value, never the model's text."
     },
@@ -139,6 +149,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A `repo-doctor-ignore` comment that names no rule, gives no reason, or gives a reason too short to check",
       "fix": "Write which rule is wrong and why, or remove the ignore and fix the finding."
     },
@@ -150,6 +161,9 @@
       "severity": "medium",
       "confidence": "medium",
       "tier": 1,
+      "needs": [
+        "llm"
+      ],
       "catches": "Risky logic a regex cannot see: missing authorization, unsanitised input, a swallowed error",
       "fix": "Read the finding, then apply or reject the suggestion on the added line."
     },
@@ -161,6 +175,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A workflow step that runs an action or image through a ref that can change without a commit",
       "fix": "Pin the action to a full commit SHA (the 40-character hash) and let Dependabot or Renovate bump it; pin a container image by digest."
     },
@@ -172,6 +187,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A workflow or job that never declares `permissions:` and therefore inherits the repository default",
       "fix": "Add `permissions: { contents: read }` at the top of the workflow, and widen a single job only when it must write."
     },
@@ -183,6 +199,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "`permissions: write-all` on a workflow or on one job",
       "fix": "Replace `write-all` with the scopes the job actually uses, starting from `contents: read`."
     },
@@ -194,6 +211,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A `pull_request_target` or `workflow_run` workflow that checks out or switches to the head of the pull request",
       "fix": "Keep `pull_request_target` for metadata-only work; build the pull request in a separate `pull_request` workflow and pass artifacts to the privileged one."
     },
@@ -205,6 +223,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A `run:` or `github-script` body that interpolates a value a contributor controls",
       "fix": "Move the expression into `env:` and use the environment variable in the script, quoted."
     },
@@ -216,6 +235,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A reusable workflow call that passes `secrets: inherit` instead of naming what it needs",
       "fix": "Pass the secrets the called workflow uses explicitly: `secrets: { NPM_TOKEN: ${{ secrets.NPM_TOKEN }} }`."
     },
@@ -227,6 +247,7 @@
       "severity": "low",
       "confidence": "low",
       "tier": 2,
+      "needs": [],
       "catches": "A job that runs on a `self-hosted` runner, which fork pull requests can reach on a public repository",
       "fix": "Use a GitHub-hosted runner for anything reachable from a fork; keep self-hosted labels for jobs a maintainer starts."
     },
@@ -238,6 +259,7 @@
       "severity": "low",
       "confidence": "high",
       "tier": 2,
+      "needs": [],
       "catches": "A job without `timeout-minutes`, which inherits the six-hour default",
       "fix": "Add `timeout-minutes` to the job, a few minutes above what it takes when it is healthy."
     },
@@ -249,6 +271,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A checkout that explicitly keeps the token in `.git/config` with `persist-credentials: true`",
       "fix": "Set `persist-credentials: false` on the checkout and pass the token only to the step that needs it."
     },
@@ -260,6 +283,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "An artifact upload whose path is the whole checkout or a secret-shaped file",
       "fix": "Upload the build output directory, not the workspace, and add `.env*` and keys to `.gitignore` and the upload path's exclusions."
     },
@@ -271,6 +295,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 2,
+      "needs": [],
       "catches": "A `run:` step that pipes `curl` or `wget` into a shell",
       "fix": "Download to a file, verify a checksum or signature, then execute it."
     },
@@ -282,6 +307,7 @@
       "severity": "high",
       "confidence": "medium",
       "tier": 1,
+      "needs": [],
       "catches": "A `runs-on:` expression that reads a value a contributor can write",
       "fix": "Choose the runner from a fixed list (`ubuntu-latest`, or a matrix defined in the workflow) rather than from event data."
     },
@@ -293,6 +319,9 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "osv"
+      ],
       "catches": "A dependency added or bumped in this change has a known advisory in OSV",
       "fix": "Upgrade to the fixed version shown in the finding, or drop the dependency."
     },
@@ -304,6 +333,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "An `ENV` or `ARG` with a secret-shaped name and a literal value",
       "fix": "Pass the value at run time (`docker run -e`, a secret manager, or a build secret) and keep it out of the image."
     },
@@ -315,6 +345,7 @@
       "severity": "medium",
       "confidence": "medium",
       "tier": 2,
+      "needs": [],
       "catches": "A Dockerfile whose final stage never switches to an unprivileged user, or switches back to `root`",
       "fix": "Create a user in the final stage (`RUN useradd -r app`) and switch to it with `USER app`, unless the base image already does."
     },
@@ -326,6 +357,7 @@
       "severity": "low",
       "confidence": "high",
       "tier": 2,
+      "needs": [],
       "catches": "A `FROM` that names an image without a tag, or with a moving tag such as `latest`",
       "fix": "Pin a version tag (`node:20.11-slim`) or a digest, and update it deliberately."
     },
@@ -337,6 +369,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "`COPY . .` (or `ADD . .`) in a repository with no `.dockerignore`",
       "fix": "Add a `.dockerignore` that excludes at least `.git`, `node_modules`, `.env*` and build output."
     },
@@ -348,6 +381,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 2,
+      "needs": [],
       "catches": "A `RUN` that pipes `curl` or `wget` into a shell",
       "fix": "Download to a file and verify a checksum or signature before running it, or install from the image's package manager."
     },
@@ -359,6 +393,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 2,
+      "needs": [],
       "catches": "`ADD` with a URL or a git source, which downloads or clones at build time",
       "fix": "Use `COPY` for local files, and for a download use `RUN curl` with a checksum so the content is verified."
     },
@@ -370,6 +405,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A compose service with `privileged`, host namespaces, a Docker socket mount, administrative capabilities or no security profile",
       "fix": "Remove the clause; if a build needs the socket, run it as a one-off command with the socket mounted read-only and not as part of `docker compose up`."
     },
@@ -381,6 +417,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A compose `environment` entry with a secret-shaped name and a literal value",
       "fix": "Reference the value (`${STRIPE_SECRET_KEY}`) and keep it in a local `.env` that is not committed, or use a compose secret."
     },
@@ -392,6 +429,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Row Level Security is not enabled for a new table",
       "fix": "Add `alter table … enable row level security;` to the same migration."
     },
@@ -403,6 +441,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Permissive RLS policy allows every row",
       "fix": "Scope the policy to the owner instead, for example `using (auth.uid() = user_id)`, or narrow it to the rows that are public if the table is a catalogue and no one may change it."
     },
@@ -414,6 +453,7 @@
       "severity": "low",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Anonymous role can write to a table",
       "fix": "Grant only SELECT to anon and send writes through an authenticated role."
     },
@@ -425,6 +465,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Storage bucket created as public",
       "fix": "If that is not intended, create the bucket as private and hand out signed URLs."
     },
@@ -436,6 +477,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Service-role key referenced in client code",
       "fix": "Move the query into a server route or a server action and read the key from the server environment."
     },
@@ -447,6 +489,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Security-definer function without a pinned search_path",
       "fix": "Add `set search_path = ''` (and schema-qualify the body) or `set search_path = public, pg_temp` to the function definition."
     },
@@ -458,6 +501,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Edge function deployed without JWT verification",
       "fix": "Remove the key, or check the token inside the function before touching the database."
     },
@@ -469,6 +513,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "View bypasses the RLS policies of the table it reads",
       "fix": "Add `with (security_invoker = true)` to the view so the caller's policies apply."
     },
@@ -480,6 +525,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Row Level Security switched off on an existing table",
       "fix": "Do not drop RLS to make a query work; fix the policy. If a service needs full access, use the service-role key on the server."
     },
@@ -491,6 +537,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "AWS access key id committed",
       "fix": "Deactivate the key in IAM, issue a replacement, and load it from a secret manager or CI secret."
     },
@@ -502,6 +549,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "GitHub token committed",
       "fix": "Revoke the token in GitHub settings and read the next one from a secret."
     },
@@ -513,6 +561,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Private key committed",
       "fix": "Rotate the key pair and keep the private half outside the repository."
     },
@@ -524,6 +573,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Slack token committed",
       "fix": "Revoke the token in the Slack app configuration and store the new one as a secret."
     },
@@ -535,6 +585,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Stripe live secret key committed",
       "fix": "Roll the key in the Stripe dashboard immediately, then load it from the environment."
     },
@@ -546,6 +597,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Google API key committed",
       "fix": "Rotate the key in the Google Cloud console and restrict the replacement to the APIs and origins you use."
     },
@@ -557,6 +609,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Supabase secret key committed",
       "fix": "Rotate the key in Supabase and use the replacement only in server code."
     },
@@ -568,6 +621,7 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Supabase service-role JWT committed",
       "fix": "Rotate the JWT secret in Supabase and keep the service-role key server-side, read from the environment."
     },
@@ -579,6 +633,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "Database URL with an inline password",
       "fix": "Move the password into a secret and assemble the connection string at runtime."
     },
@@ -590,6 +645,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "JWT assigned to a secret-named variable",
       "fix": "Read the token from the environment instead of committing it."
     },
@@ -601,6 +657,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "High-entropy string assigned to a sensitive name",
       "fix": "Load the value from the environment; if it is not a credential, rename the variable so the intent is obvious."
     },
@@ -612,6 +669,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A test file deleted, or more test declarations removed than added in one file",
       "fix": "Restore the test, or replace it with one that covers what the deleted test covered."
     },
@@ -623,6 +681,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A `.skip`, `.only`, `xit` or `@Ignore` added to a test",
       "fix": "Delete the skip and fix the test. If it cannot pass yet, link the issue that will make it pass."
     },
@@ -634,6 +693,7 @@
       "severity": "medium",
       "confidence": "medium",
       "tier": 1,
+      "needs": [],
       "catches": "A test file that loses more assertions than it gains",
       "fix": "Put the assertion back, or replace it with one that checks what the test is named after."
     },
@@ -645,6 +705,7 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A coverage threshold in a config file or a CI workflow lowered by the change",
       "fix": "Restore the threshold and cover the code, or lower it in its own change with a reason."
     },
@@ -656,6 +717,7 @@
       "severity": "medium",
       "confidence": "high",
       "tier": 1,
+      "needs": [],
       "catches": "A `strict: false`, `skipLibCheck: true` or lint rule set to `off`/`warn` added by the change",
       "fix": "Restore the setting and fix what it reported. If the project really is changing its bar, do it in its own change."
     },
@@ -667,6 +729,9 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "exec"
+      ],
       "catches": "The lockfile and the manifest disagree, or a dependency cannot be fetched",
       "fix": "Run the install locally, commit the lockfile change, and fix or remove the dependency that cannot be fetched."
     },
@@ -678,6 +743,9 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "exec"
+      ],
       "catches": "The repository's own lint command exits non-zero",
       "fix": "Run the lint command locally, fix what it reports, and commit the fix."
     },
@@ -689,6 +757,9 @@
       "severity": "high",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "exec"
+      ],
       "catches": "The repository's own typecheck command exits non-zero",
       "fix": "Run the typecheck command, fix the reported type, and commit the fix."
     },
@@ -700,6 +771,9 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "exec"
+      ],
       "catches": "The repository's own build command exits non-zero",
       "fix": "Run the build locally, fix the first error, and commit the fix."
     },
@@ -711,6 +785,9 @@
       "severity": "critical",
       "confidence": "high",
       "tier": 1,
+      "needs": [
+        "exec"
+      ],
       "catches": "The repository's own test command exits non-zero",
       "fix": "Run the test command, fix the failure it reports, and commit the fix."
     }

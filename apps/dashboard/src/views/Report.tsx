@@ -14,6 +14,7 @@ import { Ledger } from "../components/Ledger.js";
 import { CopyButton, CopyMenu } from "../components/Copy.js";
 import { PlainReport } from "../components/PlainReport.js";
 import { ChartIndex, ChartMark, ChartTitle } from "../components/Chart.js";
+import { EngineStrip } from "../components/Engine.js";
 
 /**
  * Two readings of one scan. `plain` is the default because the person who needs this page most is the
@@ -228,6 +229,16 @@ export function ReportView({
           </div>
         </div>
       </header>
+
+      <EngineStrip
+        tail={
+          view === "plain"
+            ? "Read the same way twice: scanning this commit again gives this same list and this same score."
+            : report.scan
+              ? `Re-scanning ${shortSha(report.scan.commitSha)} reproduces these findings and this score.`
+              : "The same commit produces the same findings and the same score."
+        }
+      />
 
       {view === "plain" ? (
         <PlainReport report={report} url={shareUrl(report.fullName)} />

@@ -3,6 +3,10 @@
 The GitHub Action. A thin entry point: read the inputs, pick the pass, resolve the token, call the
 engine, publish. `action.yml` documents every input; the code is one file per event.
 
+Deterministic by default: every rule but the opt-in `AIR-001` model pass decides from the diff alone,
+so the same commit always produces the same check run and the same exit code. A required status check
+that changes its mind on a re-run is worse than no check at all.
+
 ```
 src/index.ts    entry — reads inputs, dispatches
 src/inputs.ts   action.yml inputs → a validated object

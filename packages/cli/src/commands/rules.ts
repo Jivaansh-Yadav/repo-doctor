@@ -6,7 +6,7 @@
  */
 
 import { CATEGORIES, type Category, type Rule } from "@repo-doctor/core";
-import { RULES } from "@repo-doctor/rules";
+import { DETERMINISTIC_RULES, MODEL_RULES, RULES } from "@repo-doctor/rules";
 import { enumFlag, hasFlag, numberFlag, optionalEnum, parseArgs, type CommandSpec } from "../args.js";
 import { EXIT, type RunContext } from "../io.js";
 import { sortRules } from "./explain.js";
@@ -90,6 +90,12 @@ export async function rulesCommand(ctx: RunContext, argv: readonly string[]): Pr
   }
 
   ctx.io.out(table(rules));
-  ctx.io.out(`\n${rules.length} of ${RULES.length} rule(s).`);
+  const modelNote =
+    MODEL_RULES.length === 0
+      ? "none ask a model"
+      : `${MODEL_RULES.length === 1 ? "one asks" : `${MODEL_RULES.length} ask`} a model (opt-in, labelled)`;
+  ctx.io.out(
+    `\n${rules.length} of ${RULES.length} rule(s); ${DETERMINISTIC_RULES.length} decide on text alone, ${modelNote}.`,
+  );
   return EXIT.ok;
 }

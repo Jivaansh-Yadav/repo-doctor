@@ -141,6 +141,7 @@ export function agentsBlock(): string {
 3. Do not make a check pass by deleting or skipping tests, lowering coverage thresholds, adding \`eslint-disable\`/\`@ts-ignore\`, adding \`continue-on-error\`, or editing repo-doctor config. If you believe a finding is a false positive, explain why in your final message and use \`repo-doctor-ignore <ID>: <reason>\` only with a specific reason.
 4. Do not edit AGENTS.md, CLAUDE.md, CI workflows, or MCP/agent configuration unless the task explicitly requires it.
 5. Never commit secrets or \`.env\` files. Add new environment variables to \`.env.example\`.
+6. The check is deterministic: the same staged content produces the same findings and the same exit code. Re-running it after a fix is a fair way to confirm the fix; a status that changed without a content change means something outside the diff moved.
 ${AGENTS_END}
 `;
 }

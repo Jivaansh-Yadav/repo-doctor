@@ -1,7 +1,7 @@
 {
   "name": "repo-doctor analytics",
   "short_name": "repo-doctor",
-  "description": "The health of every repository the App watches, what is open, and what to fix first.",
+  "description": "A deterministic security review of every repository the App watches: every finding comes from a rule with an id.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

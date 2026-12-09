@@ -17,6 +17,8 @@ export interface RuleMeta {
   severity: Severity;
   confidence: "high" | "medium" | "low";
   tier: number;
+  /** What the rule needs to run: `llm` is the one entry that makes a verdict non-deterministic. */
+  needs: readonly string[];
   catches: string;
   fix: string;
 }

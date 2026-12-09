@@ -1,5 +1,5 @@
 name: "repo-doctor"
-description: "Safety net for AI-assisted repositories: secrets, unsafe Supabase/SQL, vulnerable dependencies, test tampering and risky code on every push and pull request."
+description: "Deterministic security review for AI-assisted repositories: secrets, unsafe Supabase/SQL, vulnerable dependencies, test tampering and risky code on every push and pull request."
 author: "repo-doctor"
 branding:
   icon: "shield"

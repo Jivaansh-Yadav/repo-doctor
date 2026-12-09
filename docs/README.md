@@ -1,8 +1,8 @@
 # repo-doctor
 
-Security review for pull request diffs. repo-doctor reads the **lines a pull request adds** and reports
-leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code — as a check run, a
-review with inline fixes, and a dashboard.
+Deterministic security review for pull request diffs. repo-doctor reads the **lines a pull request
+adds** and reports leaked secrets, unsafe Supabase/SQL, vulnerable dependencies and risky code — as a
+check run, a review with inline fixes, and a dashboard.
 
 ```
 src/config.ts:12                       critical  secrets/aws-access-key     AWS access key committed
@@ -14,6 +14,12 @@ A pull request review and a commit pass read only added lines, so a pre-existing
 re-reported on every pull request, and no source code is stored. The weekly scheduled scan is the one
 pass that reads the whole repository — that is what makes an audit an audit. Nothing reaches a model
 before the secrets in it have been redacted.
+
+The review is **deterministic**: every rule but one decides from the bytes in the repository, so the
+same commit produces the same findings, the same severity and the same exit code twice — a score that
+moves is a change in the code. The single exception, `AIR-001`, asks a model, needs an LLM key, and is
+labelled when it runs. [Architecture](Architecture.md) explains why that holds, and
+[Limits and FAQ](Limits-and-FAQ.md) says what it does not promise.
 
 ## Pick how to run it
 

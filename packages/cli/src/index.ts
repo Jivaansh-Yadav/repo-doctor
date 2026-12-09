@@ -7,6 +7,7 @@
  * found a secret".
  */
 
+import { DETERMINISTIC_RULES, MODEL_RULES, RULES } from "@repo-doctor/rules";
 import { UsageError } from "./args.js";
 import { baselineCommand } from "./commands/baseline.js";
 import { checkCommand } from "./commands/check.js";
@@ -45,8 +46,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 function helpText(): string {
   const width = Math.max(...Object.keys(COMMANDS).map((name) => name.length));
   const rows = Object.entries(COMMANDS).map(([name, command]) => `  ${name.padEnd(width)}  ${command.summary}`);
+  // Counted from the registry, not typed: a rule that starts needing a model moves itself out of the
+  // clause, and the sentence in `--help` stays true.
+  const model = MODEL_RULES.map((rule) => `${rule.slug} (${rule.id})`).join(", ");
   return [
-    `repo-doctor ${VERSION} — safety net for AI-assisted repositories`,
+    `repo-doctor ${VERSION} — deterministic security review for AI-assisted repositories`,
     "",
     "Usage:",
     "  repo-doctor <command> [options]",
@@ -55,6 +59,14 @@ function helpText(): string {
     ...rows,
     "",
     "Exit codes: 0 clean, 1 findings at or above the gate, 2 usage or config error, 3 degraded run.",
+    "",
+    "Deterministic:",
+    `  ${DETERMINISTIC_RULES.length} of ${RULES.length} rules read text and files and decide, so the same`,
+    "  diff on the same commit produces the same findings, the same line numbers and the same exit code.",
+    "  A score that moves is a code change, not a different opinion.",
+    model === ""
+      ? "  This build has no rule that asks a model."
+      : `  One rule asks a model: ${model}. It is opt-in, it needs an LLM key, it runs on pull\n  requests, and it is labelled like every other finding.`,
     "",
     "Examples:",
     "  repo-doctor check --staged --format agent      # what a pre-commit hook runs",

@@ -155,6 +155,7 @@ function renderCatalogue(): string {
       severity: rule.severity,
       confidence: rule.confidence,
       tier: rule.tier,
+      needs: rule.needs,
       catches: rule.docs.catches,
       fix: rule.docs.fix,
     }));

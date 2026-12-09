@@ -81,9 +81,23 @@ The overlap is narrower than the names suggest: those tools answer questions abo
 | **Agent reviewers** (CodeRabbit, Greptile, Copilot code review) | A model reads the whole diff and writes prose review comments | Rules decide first and alone can fail the check; the model is optional, sees redacted text only, and its lines are verified against the diff. Where the fix is mechanical the comment carries a `suggestion` block, not a paragraph asking for one |
 | **Lint, typecheck, tests** (what the agent runs before pushing) | Style, types, unused variables — the build catches them | Runs after the build is green, and asks the question the build cannot: is this line safe to merge. It can block the pull request, and it can say why in one sentence |
 | **Dependabot** | Watches the dependency graph of the default branch, opens upgrade pull requests, raises alerts | [`deps/osv`](Rules.md#depsosv--severity-of-the-advisory) checks only the versions this pull request adds or bumps — up to 50 packages — against OSV, and fails the check. It opens no fix pull request, keeps no graph, and remembers nothing between runs |
-| **CodeQL / code scanning** | Semantic dataflow and taint tracking over a whole language, alerts collected in the Security tab | Seventeen line-level rules and no dataflow: much shallower, but it speaks at merge time, in the diff, where the edit happens — and its findings can go to the same Security tab as SARIF |
+| **CodeQL / code scanning** | Semantic dataflow and taint tracking over a whole language, alerts collected in the Security tab | The whole catalogue is line-level and none of it does dataflow: much shallower, but it speaks at merge time, in the diff, where the edit happens — and its findings can go to the same Security tab as SARIF |
 | **Secret scanning and push protection** | Server-side matching over the full history, provider notification, can refuse a push before it lands | Reads the added lines of one diff, and catches shapes that format matching misses: a JWT whose claim is `service_role`, a Supabase secret key inside client code, a `postgres://` URL where only the password matters, a high-entropy string assigned to a variable named `secret` |
 | **Snyk, Semgrep, SonarQube** | Platforms: rule packs, SBOM, licence policy, container and IaC scanning, IDE plugins, dashboards, seats | One workflow file or one webhook, no server, no account, no stored code. The rule set is small enough to read in one sitting |
+
+## Deterministic versus probabilistic
+
+The tools in this space usually differ in coverage. This one differs in kind as well: every rule but
+one is a function of the bytes in the repository, so the same commit returns the same findings, the
+same lines, the same severity and the same exit code on the next run — on your machine, in CI, and in
+the hosted App. A rule id means one mistake with one documented fix, and the report for a commit is a
+fact you can diff against another commit's.
+
+A model reviewer's output is not reproducible in that sense: the same diff can come back with a
+different paragraph, a different severity, or nothing at all. The trade is real — a model can notice a
+missing authorization check that no text rule will — which is why the model pass here is opt-in, is
+labelled when it runs, and never decides the check on its own. Start with rules that cannot change
+their mind; add the model where you want its reach.
 
 ## The overlap is real
 
@@ -113,16 +127,16 @@ have been public, a policy that `using (true)` satisfies.
 A general scanner does not model a Supabase migration as a thing. `create table public.orders` is
 ordinary SQL, and under a `create table` rule it is fine; what makes it a critical finding is that
 the same file never says `enable row level security`, which a taint engine has no reason to relate
-to the table. repo-doctor has five rules for that one file type, described in
+to the table. repo-doctor has a family of rules for that one file type, described in
 [Rules](Rules.md#supabase-and-sql).
 
 ## Where it is honestly weaker
 
 - **No dataflow.** A table created in one file and granted `to anon` in another is invisible. So is a
   tainted value that crosses three functions before it reaches a query.
-- **Seventeen rules.** A rounding error next to a Semgrep or CodeQL rule pack. Anything outside the
-  list is missed unless the optional model pass happens to catch it, and the model is not a scanner
-  either.
+- **Rules, not analysis.** A rounding error next to a Semgrep or CodeQL rule pack, and every rule
+  matches text: anything outside the catalogue is missed unless the optional model pass happens to
+  catch it, and the model is not a scanner either.
 - **Diff-scoped by design.** A secret that is already in the repository is never reported again, and
   a pull request that touches no lines cannot be the moment a problem surfaces. There is no scan of
   the default branch, no nightly run, no history rewrite.

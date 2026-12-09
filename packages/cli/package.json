@@ -3,7 +3,7 @@
   "version": "0.5.0",
   "type": "module",
   "license": "MIT",
-  "description": "Safety net for AI-assisted repositories: check a diff before you commit, scan a repository, and scaffold the config an agent needs.",
+  "description": "Deterministic security review for AI-assisted repositories: check a diff before you commit, scan a repository, and scaffold the config an agent needs.",
   "keywords": [
     "security",
     "secrets",

@@ -62080,6 +62080,8 @@ var RULES = [
   ...CIC_RULES,
   ...DOC_RULES
 ];
+var MODEL_RULES = RULES.filter((rule) => rule.needs.includes("llm"));
+var DETERMINISTIC_RULES = RULES.filter((rule) => !rule.needs.includes("llm"));
 
 // ../rules/src/fixtures.ts
 var fixtureSchema = external_exports.object({

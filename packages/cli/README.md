@@ -11,7 +11,10 @@ repo-doctor mcp               # the same check as an MCP server for a coding age
 ```
 
 Node 20 or newer. No account, no token, no network for the local passes — a `check` reads the diff
-and answers.
+and answers, and answers the same way twice: sixty of the sixty-one rules decide from text and files,
+so the same staged content gives the same findings and the same exit code. The one exception is
+`AIR-001` (`ai/review`), which needs an LLM key, runs on pull requests only, and is labelled like every
+other finding. `repo-doctor --help` prints that split from the registry.
 
 ## What it finds
 
