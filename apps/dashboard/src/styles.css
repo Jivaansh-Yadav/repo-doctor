@@ -1358,7 +1358,9 @@ tr:hover .copy--icon,
 
 /* ---------------------------------------------------------------- copy menu
    The report has four texts worth copying and they are not interchangeable, so the trigger opens a
-   named list instead of guessing. Anchored right, because it is always the last control in a row. */
+   named list instead of guessing. Anchored right by default, because it is usually the last control
+   in a row — but the component measures the trigger and swaps sides when the row has wrapped and
+   there is no room to hang left (`Copy.tsx`). */
 
 .copy-wrap {
   position: relative;
@@ -1397,12 +1399,25 @@ tr:hover .copy--icon,
   z-index: 60;
   display: grid;
   gap: 1px;
-  min-width: 248px;
+  min-width: min(248px, calc(100vw - 16px));
+  /* A menu is never wider than the window it is in: at the narrowest widths the labels are the
+     thing that has to give, not the left edge of the menu. */
+  max-width: calc(100vw - 16px);
   padding: 4px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   box-shadow: var(--shadow-pop);
+}
+
+.copy-menu--start {
+  right: auto;
+  left: 0;
+}
+
+/* Pinned to the window gutter by `placeMenu`, which hands over the offset it computed. */
+.copy-menu--clamped {
+  right: auto;
 }
 
 .copy-menu button {
@@ -1425,6 +1440,12 @@ tr:hover .copy--icon,
 .copy-menu button:hover,
 .copy-menu button:focus-visible {
   background: var(--surface-hover);
+}
+
+.copy-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .copy-menu-hint {

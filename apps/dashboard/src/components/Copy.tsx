@@ -12,7 +12,7 @@
  *    reader.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -145,6 +145,34 @@ export interface CopyMenuItem {
 }
 
 /**
+ * Where a menu hangs off its trigger.
+ *
+ * `end` is right-aligned to the trigger, which is the shape you want when the trigger is the last
+ * thing in a row. But that assumption belongs to the layout above the component, and the layout
+ * breaks it: once the header's actions wrap onto their own line, the trigger can sit near the left
+ * of the window, and a 248px menu hanging leftwards from it runs off the screen — the first
+ * characters of every item clipped, "Portfolio as Markdown" reading "ortfolio as Markdown".
+ *
+ * So the placement is measured instead of assumed: hang left while there is room, otherwise hang
+ * right, and if the window is too narrow for either, pin the menu to the gutter and let it be the
+ * widest thing that fits.
+ */
+export type CopyMenuPlacement = { align: "end" } | { align: "start" } | { align: "clamped"; left: number };
+
+export const MENU_GUTTER = 8;
+
+export function placeMenu(
+  trigger: { left: number; right: number },
+  menuWidth: number,
+  viewportWidth: number,
+  gutter = MENU_GUTTER,
+): CopyMenuPlacement {
+  if (trigger.right - gutter - menuWidth >= 0) return { align: "end" };
+  if (trigger.left + gutter + menuWidth <= viewportWidth) return { align: "start" };
+  return { align: "clamped", left: gutter - trigger.left };
+}
+
+/**
  * A menu, not a button with a hidden second button: a report has four different texts worth copying
  * and they are different enough to name. The trigger reports the result after the menu closes, so the
  * feedback lands where the click was.
@@ -160,12 +188,28 @@ export function CopyMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<CopyState>("idle");
+  const [placement, setPlacement] = useState<CopyMenuPlacement>({ align: "end" });
   const wrap = useRef<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  /* Measured before paint, so the menu never appears in the wrong place and then jumps. A resize
+     while it is open re-measures for the same reason: the wrap that stranded it can unhappen. */
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const box = trigger.current?.getBoundingClientRect();
+      const width = menu.current?.offsetWidth ?? 0;
+      if (box === undefined || width === 0) return;
+      setPlacement(placeMenu(box, width, window.innerWidth));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -233,7 +277,14 @@ export function CopyMenu({
       </button>
 
       {open ? (
-        <div className="copy-menu" role="menu" aria-label={label} ref={menu} onKeyDown={onMenuKey}>
+        <div
+          className={`copy-menu copy-menu--${placement.align}`}
+          role="menu"
+          aria-label={label}
+          ref={menu}
+          onKeyDown={onMenuKey}
+          style={placement.align === "clamped" ? { left: placement.left } : undefined}
+        >
           {items.map((item) => (
             <button key={item.id} type="button" role="menuitem" onClick={() => void choose(item)}>
               <span className="copy-menu-label">{item.label}</span>
