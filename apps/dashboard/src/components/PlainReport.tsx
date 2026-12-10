@@ -92,7 +92,16 @@ function PlainFix({ report, item, index }: { report: Report; item: Prescription;
  * what is wrong, what it means for the people using the thing, and one click to hand the fix to the
  * model that wrote it.
  */
-export function PlainReport({ report, url }: { report: Report; url: string }) {
+export function PlainReport({
+  report,
+  url,
+  onClinical,
+}: {
+  report: Report;
+  url: string;
+  /** Take the reader to the other reading of the same scan. Omitted where there is nowhere to go. */
+  onClinical?: () => void;
+}) {
   const [showPrompt, setShowPrompt] = useState(false);
   const verdict = plainVerdict(report);
   const serious = report.counts.critical + report.counts.high;
@@ -185,6 +194,22 @@ export function PlainReport({ report, url }: { report: Report; url: string }) {
         repo-doctor reads every change to this repository and reports what a security engineer would stop and look at.
         None of it asks you to read code: the instructions are written for the assistant that wrote it.
       </p>
+
+      {onClinical ? (
+        <section className="plain-more">
+          <div className="plain-more-text">
+            <MicroLabel>More insight</MicroLabel>
+            <p>
+              This page is the short version. The clinical reading is the same scan with nothing left
+              out: the rule behind each finding, the file and line it sits on, the panels, the score
+              trend and every scan that produced them.
+            </p>
+          </div>
+          <button type="button" className="button" onClick={onClinical}>
+            Switch to clinical
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 }

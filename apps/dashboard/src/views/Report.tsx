@@ -118,7 +118,7 @@ export function ReportView({
               onClick={() => switchView("plain")}
               title="What it means, and what to do about it"
             >
-              Plain
+              Plain insights
             </button>
             <button
               type="button"
@@ -241,7 +241,18 @@ export function ReportView({
       />
 
       {view === "plain" ? (
-        <PlainReport report={report} url={shareUrl(report.fullName)} />
+        <PlainReport
+          report={report}
+          url={shareUrl(report.fullName)}
+          onClinical={() => {
+            switchView("clinical");
+            // The trailer sits at the foot of a long page, so the reader who takes the door would
+            // otherwise land in the middle of the reading they just asked for. `#overview` is the
+            // first block of the clinical view, and the helper leaves the scroll alone if it is not
+            // on the page yet.
+            requestAnimationFrame(() => scrollToSection("overview"));
+          }}
+        />
       ) : (
         <>
       <div className="kpis" id="overview">

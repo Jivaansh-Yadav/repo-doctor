@@ -5974,6 +5974,51 @@ html[data-perf="low"] {
   line-height: 1.6;
 }
 
+/* The plain reading ends with the way out. It is deliberately not another card: one rule of accent
+   on the leading edge, a sentence and a button, so it reads as a door rather than one more section
+   of the report to get through. */
+.plain-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border: 1px solid var(--line-hair);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.plain-more-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 74ch;
+}
+
+.plain-more p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.plain-more .button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .plain-more {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 /* The clinical reading gets the same severity currency: the ordinal carries the colour of the
    problem it introduces, so a column of numbers reads as a column of severities. */
 .rx[data-severity] {

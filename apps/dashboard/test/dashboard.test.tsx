@@ -881,7 +881,7 @@ describe("the two readings of a report", () => {
     await screen.findByText("acme/api", { selector: "h1" });
 
     expect(screen.getByRole("heading", { name: "Fix these first" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Plain" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Plain insights" }).getAttribute("aria-pressed")).toBe("true");
     // The technical reading is one click away, not printed underneath the plain one.
     expect(screen.queryByText("Test panels")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Report sections" })).toBeNull();
@@ -916,6 +916,24 @@ describe("the two readings of a report", () => {
 
     expect(await screen.findByText("Test panels")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Report sections" })).toBeTruthy();
+    expect(localStorage.getItem("repo-doctor-report-view")).toBe("clinical");
+  });
+
+  it("offers the clinical reading from the foot of the plain one", async () => {
+    window.location.hash = "#/r/acme/api";
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    // The trailer is the last thing on the page, after the closing note.
+    const trailer = document.querySelector(".plain-more");
+    expect(trailer).toBeTruthy();
+    expect(trailer!.textContent).toContain("More insight");
+
+    fireEvent.click(within(trailer as HTMLElement).getByRole("button", { name: "Switch to clinical" }));
+
+    expect(await screen.findByText("Test panels")).toBeTruthy();
     expect(localStorage.getItem("repo-doctor-report-view")).toBe("clinical");
   });
 
