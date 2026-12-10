@@ -5005,14 +5005,18 @@ tr:hover .copy--icon,
   background: var(--surface-hover);
 }
 
-/* Chips and pills sit on cards, so on dark they need a fill that is not the card's own. */
-[data-theme="dark"] .chip,
+/* Chips and pills sit on cards, so on dark they need a fill that is not the card's own. The
+   selected chip is the exception: it is painted as the inverse surface (a light pill, dark label)
+   and this block used to repaint its fill while leaving that label colour behind, so the filter you
+   had just clicked went dark-on-dark and read as switched off. Keep it out of the reach of both
+   rules — a hover on it would otherwise put the light ink back on the light pill. */
+[data-theme="dark"] .chip:not(.is-active),
 [data-theme="dark"] .pill {
   background: var(--surface-raised);
   border-color: var(--line-hair);
 }
 
-[data-theme="dark"] .chip:hover {
+[data-theme="dark"] .chip:not(.is-active):hover {
   border-color: var(--line-strong);
   color: var(--text-primary);
 }
