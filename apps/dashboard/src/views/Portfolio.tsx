@@ -128,7 +128,8 @@ export function PortfolioView({
       <EngineStrip tail="A repository scores the same on every scan of the same commit." />
 
       <div className="kpis stagger">
-        <div className="kpi corner" data-tone="brand">
+        <div className="kpi corner" data-glow="" data-tone="brand">
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Repositories</MicroLabel>
           <strong>{portfolio.total}</strong>
           <span className="kpi-foot">
@@ -138,8 +139,10 @@ export function PortfolioView({
         </div>
         <div
           className="kpi corner"
+          data-glow=""
           data-tone={portfolio.averageScore >= 90 ? "good" : portfolio.averageScore >= 75 ? "warn" : "bad"}
         >
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Average score</MicroLabel>
           <div className="kpi-grade-row">
             <strong className={`tone-text-${portfolio.averageScore >= 90 ? "good" : portfolio.averageScore >= 75 ? "warn" : "bad"}`}>
@@ -149,12 +152,14 @@ export function PortfolioView({
           </div>
           <span className="kpi-foot">median {portfolio.medianScore}</span>
         </div>
-        <div className="kpi corner" data-tone={portfolio.counts.critical > 0 ? "bad" : "good"}>
+        <div className="kpi corner" data-glow="" data-tone={portfolio.counts.critical > 0 ? "bad" : "good"}>
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Open critical</MicroLabel>
           <strong className={portfolio.counts.critical > 0 ? "tone-text-bad" : undefined}>{portfolio.counts.critical}</strong>
           <span className="kpi-foot">across {portfolio.atRisk} {portfolio.atRisk === 1 ? "repository" : "repositories"}</span>
         </div>
-        <div className="kpi corner" data-tone={portfolio.counts.high > 0 ? "warn" : "good"}>
+        <div className="kpi corner" data-glow="" data-tone={portfolio.counts.high > 0 ? "warn" : "good"}>
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Open high</MicroLabel>
           <strong className={portfolio.counts.high > 0 ? "tone-text-warn" : undefined}>{portfolio.counts.high}</strong>
           <span className="kpi-foot">{portfolio.counts.medium} medium behind them</span>

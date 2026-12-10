@@ -245,7 +245,8 @@ export function ReportView({
       ) : (
         <>
       <div className="kpis" id="overview">
-        <div className="kpi" data-tone="brand">
+        <div className="kpi" data-tone="brand" data-glow="">
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Open findings</MicroLabel>
           <strong>{report.openFindings}</strong>
           <span className="kpi-foot">
@@ -254,8 +255,10 @@ export function ReportView({
         </div>
         <div
           className="kpi"
+          data-glow=""
           data-tone={report.counts.critical > 0 ? "bad" : report.counts.high > 0 ? "warn" : "good"}
         >
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Critical / high</MicroLabel>
           <strong>
             <span className={report.counts.critical > 0 ? "tone-text-bad" : undefined}>{report.counts.critical}</span>
@@ -264,12 +267,14 @@ export function ReportView({
           </strong>
           <span className="kpi-foot">severity of what is open</span>
         </div>
-        <div className="kpi" data-tone={report.exposure > 0 ? "warn" : "good"}>
+        <div className="kpi" data-glow="" data-tone={report.exposure > 0 ? "warn" : "good"}>
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Risk exposure</MicroLabel>
           <strong>{report.exposure}</strong>
           <span className="kpi-foot">weighted points, lower is better</span>
         </div>
-        <div className="kpi" data-tone="brand">
+        <div className="kpi" data-tone="brand" data-glow="">
+          <span className="glow" aria-hidden="true" />
           <MicroLabel>Reviews</MicroLabel>
           <strong>{report.stats.reviews}</strong>
           <span className="kpi-foot">

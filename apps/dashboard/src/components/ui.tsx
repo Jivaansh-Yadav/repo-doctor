@@ -68,8 +68,10 @@ export function Card({
     <section
       id={id}
       className={`card${scroll ? " card--scroll" : ""} ${className}`.trim()}
+      data-glow=""
       data-overflow={scroll ? (edges.overflow && !edges.atEnd ? "true" : "false") : undefined}
     >
+      <span className="glow" aria-hidden="true" />
       {title || action ? (
         <header className="card-head">
           <div>
@@ -98,7 +100,8 @@ export function Stat({
   tone?: "neutral" | "good" | "warn" | "bad";
 }) {
   return (
-    <div className={`stat tone-text-${tone}`}>
+    <div className={`stat tone-text-${tone}`} data-glow="">
+      <span className="glow" aria-hidden="true" />
       <span className="stat-label">{label}</span>
       <strong className="stat-value">{value}</strong>
       {hint ? <span className="stat-hint">{hint}</span> : null}

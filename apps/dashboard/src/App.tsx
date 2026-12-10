@@ -50,6 +50,7 @@ import { CliApprovalView, ConnectView } from "./views/Connect.js";
 import { Toaster } from "./components/Toaster.js";
 import { announceScanResult, announceScanStart } from "./scan-feedback.js";
 import { primeSounds, soundEnabled, subscribeSound, toggleSound } from "./sound.js";
+import { installPointerGlow } from "./glow.js";
 
 /** The rail is a shortcut, not an index: it shows what was scanned recently, newest first. The
  * Repositories page is the complete list. */
@@ -253,6 +254,11 @@ export default function App() {
   const [sound, setSound] = useState(soundEnabled);
 
   useEffect(() => subscribeSound(() => setSound(soundEnabled)), []);
+
+  /* One listener for the whole app, installed once, because the surfaces it lights are rendered by
+     four different views and re-render on every scan. Attaching the tracking to each card would put
+     a handler on every card that the pointer never visits. */
+  useEffect(() => installPointerGlow(), []);
 
   useEffect(() => {
     const prime = () => primeSounds();

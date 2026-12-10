@@ -6143,6 +6143,67 @@ body::after {
   pointer-events: none;
 }
 
+/* ---------------------------------------------------------------- pointer glow */
+
+/* The light is feedback, not decoration: it exists only while a pointer is over a surface, and it
+   sits under that pointer. On the dark theme the page is flat slabs and hairlines, so a highlight
+   that travels with the cursor says "this is the panel you are reading" without moving anything —
+   no lift, no border change, no layout. `glow.ts` writes `--glow-x` and `--glow-y` as pixels from
+   the surface's own corner, at most once per frame, for one surface at a time. */
+
+[data-glow] {
+  position: relative;
+  --glow-color: var(--glow-tone, var(--accent));
+  --glow-size: 130px;
+  --glow-tint: color-mix(in srgb, var(--glow-color) 12%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 4%, transparent);
+}
+
+/* A card is six times the area of a KPI cell, so its light has to be wider to read as the same
+   intensity — otherwise the cursor looks like it is holding a torch on a wall. */
+[data-glow].card {
+  --glow-size: 240px;
+}
+
+/* Dark is the theme with room for light: the same accent at three times the mix is a highlight on
+   near black and a smudge on white. */
+[data-theme="dark"] [data-glow] {
+  --glow-tint: color-mix(in srgb, var(--glow-color) 34%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 9%, transparent);
+}
+
+[data-theme="dark"] [data-glow].card {
+  --glow-size: 280px;
+  --glow-tint: color-mix(in srgb, var(--glow-color) 54%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 12%, transparent);
+}
+
+/* The layer is a child element rather than a pseudo-element: `.kpi.corner` and `.card--scroll`
+   already spend their two pseudos on ticks and a fade, and a glow that silently replaced one of
+   them would be a bug nobody would look for here. A child with no size of its own costs nothing
+   and can be layered on any surface the page grows later. */
+[data-glow] > .glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle var(--glow-size) at var(--glow-x, 50%) var(--glow-y, 50%),
+    var(--glow-tint),
+    var(--glow-bleed) 55%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+  pointer-events: none;
+}
+
+/* The document carries `data-pointer="fine"` once a mouse has moved anywhere in the app, so a
+   touch-only visit never shows the light at all — a tap would otherwise park a highlight on a card
+   and leave it there. */
+[data-pointer="fine"] [data-glow]:hover > .glow {
+  opacity: 1;
+}
+
 /* ---------------------------------------------------------------- surface */
 
 /* A card is a slab, not a rectangle: six percent of white at the top edge, falling to the token
@@ -6176,26 +6237,8 @@ body::after {
   opacity: 0.9;
 }
 
-.kpi[data-tone]::after {
-  content: "";
-  position: absolute;
-  right: -30px;
-  bottom: -54px;
-  width: 150px;
-  height: 120px;
-  background: radial-gradient(
-    50% 50% at 50% 50%,
-    color-mix(in srgb, var(--kpi-tone) 26%, transparent),
-    transparent 72%
-  );
-  opacity: 0;
-  transition: opacity var(--dur-3) var(--ease-out);
-  pointer-events: none;
-}
-
-.kpi[data-tone]:hover::after {
-  opacity: 1;
-}
+/* The old corner glow sat fixed at the bottom-right of a hovered cell; the light now sits wherever
+   the pointer is — see the pointer-glow section above. */
 
 .kpi[data-tone="brand"] {
   --kpi-ramp: var(--grad-brand);
