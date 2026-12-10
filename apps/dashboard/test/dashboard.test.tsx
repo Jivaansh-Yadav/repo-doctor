@@ -228,6 +228,115 @@ describe("dashboard", () => {
     expect(screen.getByText("Recently scanned")).toBeTruthy();
   });
 
+  /**
+   * The pinned set is what lets the rail answer "where is the repository I am working on". These
+   * tests pin from both entry points, because a repository that is not already in the rail's six
+   * rows has no rail pin to click.
+   */
+  function estate(count: number) {
+    const scanned = (score: number, hoursAgo: number) =>
+      latest({ score, createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
+    return Array.from({ length: count }, (_, index) => ({
+      owner: "acme",
+      name: "r" + index,
+      fullName: "acme/r" + index,
+      isPrivate: false,
+      latest: scanned(90 - index, index + 1),
+      latestScan: scanned(90 - index, index + 1),
+    }));
+  }
+
+  function railNames() {
+    return [...document.querySelectorAll(".rail-name")].map((node) => node.textContent ?? "");
+  }
+
+  it("holds a pinned repository above the rail's recency order", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories: estate(8) });
+      }),
+    );
+
+    render(<App />);
+    await waitFor(() => expect(document.querySelectorAll(".rail-repos li")).toHaveLength(6));
+    expect(railNames()[0]).toContain("r0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pin acme/r3" }));
+
+    await waitFor(() => expect(railNames()[0]).toContain("r3"));
+    // Pinned, but still newest-first underneath it.
+    expect(railNames()[1]).toContain("r0");
+    expect(JSON.parse(localStorage.getItem("repo-doctor.pinned") ?? "[]")).toEqual(["acme/r3"]);
+    expect(screen.getByRole("button", { name: "Unpin acme/r3" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("unpins back to plain recency", async () => {
+    localStorage.setItem("repo-doctor.pinned", JSON.stringify(["acme/r4"]));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories: estate(8) });
+      }),
+    );
+
+    render(<App />);
+    await waitFor(() => expect(railNames()[0]).toContain("r4"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpin acme/r4" }));
+
+    await waitFor(() => expect(railNames()[0]).toContain("r0"));
+    expect(JSON.parse(localStorage.getItem("repo-doctor.pinned") ?? "[]")).toEqual([]);
+  });
+
+  it("pins a repository from the Repositories page, even one outside the rail", async () => {
+    // r7 is the seventh-newest scan, so the rail has no row for it and no pin to click: the
+    // directory is the only place it can be pinned from.
+    window.location.hash = "#/repositories";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories: estate(8) });
+      }),
+    );
+
+    render(<App />);
+    const table = await screen.findByRole("table");
+    expect(railNames().join(" ")).not.toContain("r7");
+
+    fireEvent.click(within(table).getByRole("button", { name: "Pin acme/r7" }));
+
+    await waitFor(() => expect(railNames()[0]).toContain("r7"));
+    expect(JSON.parse(localStorage.getItem("repo-doctor.pinned") ?? "[]")).toEqual(["acme/r7"]);
+    // The rail still holds six rows: a pin displaces the oldest scan, it does not extend the list.
+    expect(document.querySelectorAll(".rail-repos li")).toHaveLength(6);
+  });
+
+  it("drops a repository's pin when the repository is removed", async () => {
+    // A pin for a repository that is no longer watched is a promise the rail cannot keep.
+    localStorage.setItem("repo-doctor.added", JSON.stringify(["acme/r2"]));
+    localStorage.setItem("repo-doctor.pinned", JSON.stringify(["acme/r2"]));
+    window.location.hash = "#/repositories";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        return jsonResponse({ repositories: estate(8) });
+      }),
+    );
+
+    render(<App />);
+    const table = await screen.findByRole("table");
+
+    fireEvent.click(within(table).getByRole("button", { name: "Remove acme/r2" }));
+
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("repo-doctor.pinned") ?? "[]")).toEqual([]));
+    expect(JSON.parse(localStorage.getItem("repo-doctor.added") ?? "[]")).toEqual([]);
+  });
+
   it("keeps the tall cards in the main column", async () => {
     // The sidebar sits beside the main column with `align-items: start`, so a short main
     // column leaves a void. Both pages therefore put the tallest card on the left.

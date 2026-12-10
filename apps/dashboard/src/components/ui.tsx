@@ -137,6 +137,44 @@ export function SeverityDot({ severity }: { severity: Severity }) {
   return <span className={`dot dot--${severity}`} aria-label={severity} />;
 }
 
+/**
+ * Pin a repository to the top of the rail.
+ *
+ * It is one control in two places — the rail row, where a pin is noticed and removed, and the
+ * directory table, where a repository that is not in the rail at all can still be pinned. Both say
+ * the same thing to a screen reader and carry the same pressed state, so "pinned" is one idea in the
+ * product rather than two.
+ *
+ * The directory entry point is a desktop one: below 720px the table drops its action column, and the
+ * rail's pins — always shown where there is no hover — are what a phone has to work with.
+ */
+export function PinButton({
+  fullName,
+  pinned,
+  onToggle,
+  className = "",
+}: {
+  fullName: string;
+  pinned: boolean;
+  onToggle: (fullName: string) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`pin${pinned ? " is-pinned" : ""}${className === "" ? "" : ` ${className}`}`}
+      aria-pressed={pinned}
+      aria-label={`${pinned ? "Unpin" : "Pin"} ${fullName}`}
+      title={pinned ? "Unpin from the top" : "Pin to the top"}
+      onClick={() => onToggle(fullName)}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M5.6 2.5h4.8M6.4 2.5v4.2L4.2 9.4h7.6L9.6 6.7V2.5M8 9.4v4.1" />
+      </svg>
+    </button>
+  );
+}
+
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
     <div className="loading" role="status" aria-live="polite">

@@ -1,27 +1,32 @@
 import { assessmentOf, riskOf } from "../model.js";
 import type { RepositoryListItem } from "../api.js";
 import { relativeTime, shortSha } from "../format.js";
-import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
+import { Card, EmptyState, MicroLabel, Pill, PinButton } from "../components/ui.js";
 import { GradeBadge, ScoreBar } from "../components/charts.js";
 import { AddRepositoryForm, GitHubImport } from "../components/AddRepository.js";
 
 export function DirectoryView({
   repos,
   added,
+  pinned,
   demo,
   onAdd,
   onRemove,
+  onPin,
   onOpen,
 }: {
   repos: RepositoryListItem[];
   added: string[];
+  pinned: string[];
   demo: boolean;
   onAdd: (fullName: string) => Promise<string | null>;
   onRemove: (fullName: string) => void;
+  onPin: (fullName: string) => void;
   onOpen: (fullName: string) => void;
 }) {
   const watched = new Set(repos.map((item) => item.fullName.toLowerCase()));
   const addedSet = new Set(added.map((name) => name.toLowerCase()));
+  const pinnedSet = new Set(pinned.map((name) => name.toLowerCase()));
 
   return (
     <div className="directory">
@@ -105,6 +110,12 @@ export function DirectoryView({
                           )}
                         </td>
                         <td className="num nowrap">
+                          <PinButton
+                            className="pin--row"
+                            fullName={item.fullName}
+                            pinned={pinnedSet.has(item.fullName.toLowerCase())}
+                            onToggle={onPin}
+                          />
                           <button type="button" className="row-go" onClick={() => onOpen(item.fullName)} aria-label={`Open ${item.fullName}`}>
                             →
                           </button>

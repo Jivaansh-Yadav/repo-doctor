@@ -884,11 +884,39 @@ hr {
   overflow-y: auto;
 }
 
-.rail-repo {
+/* The row, not the button, carries the highlight: the pin is a sibling of the name and has to sit
+   inside the same hover surface, or the control appears to belong to the row below it. */
+.rail-item {
   display: flex;
   align-items: center;
+  gap: 2px;
+  padding-right: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.rail-item:hover {
+  background: var(--surface-hover);
+}
+
+.rail-item:hover .rail-repo {
+  color: var(--text-primary);
+}
+
+.rail-item.is-active {
+  background: var(--surface-sunken);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.rail-item.is-active .rail-repo {
+  color: var(--text-primary);
+}
+
+.rail-repo {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 9px;
-  width: 100%;
+  min-width: 0;
   padding: 6px 8px 6px 6px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -899,15 +927,79 @@ hr {
   cursor: pointer;
 }
 
-.rail-repo:hover {
-  background: var(--surface-hover);
+/* The pin control, shared by the rail row and the directory table: one glyph, one wording, one
+   pressed state. Where it is visible is the caller's business — the rail hides it until you point at
+   the row (six always-on pins would be six more things to read in a list whose whole job is to be
+   glanced at), while a table row shows it, because a row action you have to go looking for is not an
+   action. */
+.pin {
+  flex: none;
+  /* inline-grid, not grid: the directory puts this in a table cell beside the row arrow, where a
+     block-level control would claim its own line. */
+  display: inline-grid;
+  vertical-align: middle;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    opacity var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.pin svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pin:hover {
   color: var(--text-primary);
 }
 
-.rail-repo.is-active {
+/* A pinned row is a fact about the row, so the glyph stays put once taken and reads in accent. */
+.pin[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.pin--rail {
+  opacity: 0;
+}
+
+.rail-item:hover .pin--rail,
+.rail-item:focus-within .pin--rail,
+.pin--rail[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.rail-item .pin--rail:hover {
+  background: var(--surface-card);
+}
+
+/* There is no hover on a finger. Where the pointer cannot hover, the pin is always shown — a control
+   you have to find by tapping is a control that does not exist. */
+@media (hover: none) {
+  .pin--rail {
+    opacity: 1;
+  }
+}
+
+.pin--row {
+  color: var(--text-tertiary);
+}
+
+.pin--row:hover {
   background: var(--surface-sunken);
-  color: var(--text-primary);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .rail-score {
@@ -923,7 +1015,7 @@ hr {
   font-weight: 600;
 }
 
-.rail-repo.is-active .rail-score {
+.rail-item.is-active .rail-score {
   background: var(--surface-card);
 }
 

@@ -34,7 +34,7 @@ import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { Mark } from "./components/Mark.js";
-import { ErrorState, Skeleton, Spinner } from "./components/ui.js";
+import { ErrorState, PinButton, Skeleton, Spinner } from "./components/ui.js";
 import { useTheme } from "./theme.js";
 import {
   fetchLatest,
@@ -56,13 +56,27 @@ import { installPointerGlow } from "./glow.js";
  * Repositories page is the complete list. */
 const RAIL_RECENT = 6;
 
-function recentlyScanned(items: readonly RepositoryListItem[]) {
+/**
+ * Pinning is what the recency order cannot do.
+ *
+ * A six-row list sorted by scan time is a good answer to "what did I just look at" and a bad answer
+ * to "where is the repository I am working on": scan anything else and the one you care about slides
+ * out of the rail. A pinned repository is held above the list and does not count against its order —
+ * it is still in the list, it just stopped being the newest thing in it.
+ *
+ * Order inside each group is unchanged, so the rail still reads newest-first; the only difference is
+ * that pinned rows come first. Pinning more than six is allowed and simply fills the rail with them,
+ * which is a decision a reader made on purpose.
+ */
+function recentlyScanned(items: readonly RepositoryListItem[], pinned: readonly string[]) {
+  const pinnedNames = new Set(pinned.map((fullName) => fullName.toLowerCase()));
+  const rank = (fullName: string) => (pinnedNames.has(fullName.toLowerCase()) ? 0 : 1);
   return items
     .flatMap((item) => {
       const latest = assessmentOf(item);
       return latest === null ? [] : [{ item, latest }];
     })
-    .sort((a, b) => b.latest.createdAt.localeCompare(a.latest.createdAt))
+    .sort((a, b) => rank(a.item.fullName) - rank(b.item.fullName) || b.latest.createdAt.localeCompare(a.latest.createdAt))
     .slice(0, RAIL_RECENT);
 }
 
@@ -75,6 +89,7 @@ type Route =
   | { name: "report"; fullName: string; section: string | null };
 
 const ADDED_KEY = "repo-doctor.added";
+const PINNED_KEY = "repo-doctor.pinned";
 
 function parseRoute(hash: string): Route {
   // Everything after the second `#` is a section of the page the first one routes to. Splitting here
@@ -126,10 +141,38 @@ function saveAdded(list: string[]): void {
   }
 }
 
+/**
+ * Pins are names, not positions: the list they order changes every scan, and an index into it would
+ * point at a different repository next time. Stored the way the account spells the name, matched
+ * case-insensitively, so a link typed in lower case still finds its pin.
+ */
+function loadPinned(): string[] {
+  try {
+    const raw = localStorage.getItem(PINNED_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is string => typeof entry === "string" && parseFullName(entry) !== null,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePinned(list: string[]): void {
+  try {
+    localStorage.setItem(PINNED_KEY, JSON.stringify(list));
+  } catch {
+    // Private mode: the pins stay in memory for this visit.
+  }
+}
+
 export default function App() {
   const [tracked, setTracked] = useState<RepositoryListItem[] | null>(null);
   const [demo, setDemo] = useState(false);
   const [added, setAdded] = useState<string[]>(() => loadAdded());
+  const [pinned, setPinned] = useState<string[]>(() => loadPinned());
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -219,7 +262,7 @@ export default function App() {
     return [...list, ...extra];
   }, [tracked, added, demo, accountItems]);
 
-  const recent = useMemo(() => recentlyScanned(repos), [repos]);
+  const recent = useMemo(() => recentlyScanned(repos, pinned), [repos, pinned]);
 
   const loadReport = useCallback(
     async (fullName: string): Promise<RepositoryReport> => {
@@ -302,14 +345,33 @@ export default function App() {
     [account.state.status, added, demo, open, repos],
   );
 
+  /* One pin per repository, toggled from the row it belongs to rather than from a settings list: the
+     rail is where the repository goes missing, so the rail is where it is held. */
+  const togglePin = useCallback((fullName: string) => {
+    setPinned((current) => {
+      const pinned_ = current.some((entry) => entry.toLowerCase() === fullName.toLowerCase());
+      const next = pinned_
+        ? current.filter((entry) => entry.toLowerCase() !== fullName.toLowerCase())
+        : [...current, fullName];
+      savePinned(next);
+      return next;
+    });
+  }, []);
+
   const removeRepository = useCallback(
     (fullName: string) => {
       const next = added.filter((entry) => entry.toLowerCase() !== fullName.toLowerCase());
       setAdded(next);
       saveAdded(next);
       cache.current.delete(fullName.toLowerCase());
+      // A pin on a repository that is no longer watched would have nothing to hold up.
+      if (pinned.some((entry) => entry.toLowerCase() === fullName.toLowerCase())) {
+        const kept = pinned.filter((entry) => entry.toLowerCase() !== fullName.toLowerCase());
+        setPinned(kept);
+        savePinned(kept);
+      }
     },
-    [added],
+    [added, pinned],
   );
 
   useEffect(() => {
@@ -431,11 +493,14 @@ export default function App() {
                   const active =
                     route.name === "report" &&
                     route.fullName.toLowerCase() === item.fullName.toLowerCase();
+                  const isPinned = pinned.some(
+                    (entry) => entry.toLowerCase() === item.fullName.toLowerCase(),
+                  );
                   return (
-                    <li key={item.fullName}>
+                    <li key={item.fullName} className={`rail-item${active ? " is-active" : ""}`}>
                       <button
                         type="button"
-                        className={`rail-repo${active ? " is-active" : ""}`}
+                        className="rail-repo"
                         onClick={() => open(item.fullName)}
                       >
                         <span className={`rail-score tone-text-${tone}`}>{latest.score}</span>
@@ -450,6 +515,12 @@ export default function App() {
                           />
                         ) : null}
                       </button>
+                      <PinButton
+                        className="pin--rail"
+                        fullName={item.fullName}
+                        pinned={isPinned}
+                        onToggle={togglePin}
+                      />
                     </li>
                   );
                 })}
@@ -563,9 +634,11 @@ export default function App() {
             <DirectoryView
               repos={repos}
               added={added}
+              pinned={pinned}
               demo={demo}
               onAdd={addRepository}
               onRemove={removeRepository}
+              onPin={togglePin}
               onOpen={open}
             />
           ) : (
