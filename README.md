@@ -548,13 +548,14 @@ name.
 Every pass in a report links back to what it read: a pull request to its `#number`, a scan or commit
 pass to the commit, and every finding to the exact line that carries it.
 
-Every report exports as a PDF: cover with the score and verdict, test panels, the score trend, the
-prescription and the full findings ledger. The document is drawn with `pdf-lib` from the same `Report`
-the screen renders, so it paginates at row boundaries and carries the numbers the reader just saw.
+Every report exports as a PDF: a cover carrying the score, the verdict and the diagnosis, then the
+test panels, the score trend, the treatment list and the full findings ledger. The document is drawn
+with `pdf-lib` from the same `Report` the screen renders, so it paginates at row boundaries and
+carries the numbers the reader just saw.
 The library is loaded on demand, in its own chunk, only when someone asks for the file.
 
 Both two-column pages put the tall card in the main column — the risk register and its exposure on
-the portfolio, the prescription and its worst files on a report — so the sidebar runs out of cards
+the portfolio, the treatment list and its worst files on a report — so the sidebar runs out of cards
 before the main column runs out of height, instead of leaving a hole under a short list.
 
 The test panels start folded: one line per rule family carrying its own status, open count and score,

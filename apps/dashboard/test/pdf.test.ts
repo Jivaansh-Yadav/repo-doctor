@@ -57,6 +57,51 @@ describe("analysis PDF", () => {
     expect(all).toContain("PAGE 1 OF");
   });
 
+  it("labels the cover summary as the diagnosis, in the dashboard's shorthand", async () => {
+    const doc = await PDFDocument.load(await buildReportPdf(report));
+    const cover = pageTexts(doc)[0]!;
+
+    expect(cover).toContain("Dx · DIAGNOSIS");
+    for (const line of report.diagnosis) expect(cover).toContain(line.text.slice(0, 24));
+  });
+
+  it("lists the diagnosis first in the contents, alongside every section", async () => {
+    const doc = await PDFDocument.load(await buildReportPdf(report));
+    const cover = pageTexts(doc)[0]!;
+
+    expect(cover).toContain("CONTENTS");
+    expect(cover).toContain("Diagnosis");
+    expect(cover).toContain("Test panels");
+    expect(cover).toContain("Treatment");
+    expect(cover).toContain("Findings ledger");
+  });
+
+  it("calls the tx section Treatment, never Prescription", async () => {
+    const doc = await PDFDocument.load(await buildReportPdf(report));
+    const all = pageTexts(doc).join("\n");
+
+    expect(all).toContain("SECTION 3 · Tx");
+    expect(all).toContain("Treatment");
+    expect(all).not.toContain("Prescription");
+    expect(all).not.toContain("prescription");
+  });
+
+  it("survives characters the standard fonts cannot encode", async () => {
+    // `gradeOf` writes "B−" with a Unicode minus, and the copy is full of em dashes. Either one
+    // used to throw out of the export and lose the whole document.
+    const graded = {
+      ...report,
+      score: 84,
+      grade: "B\u2212",
+      diagnosis: [{ tone: "warn" as const, text: "Three panels open \u2014 one of them critical" }],
+    };
+    const doc = await PDFDocument.load(await buildReportPdf(graded));
+    const all = pageTexts(doc).join("\n");
+
+    expect(all).toContain("Grade B-");
+    expect(all).toContain("Three panels open - one of them critical");
+  });
+
   it("still emits a document when the estate is empty", async () => {
     const empty = buildReport({ ...mockReport("northwind/empty"), reviews: [] } as never);
     const doc = await PDFDocument.load(await buildReportPdf(empty));

@@ -74,15 +74,34 @@ interface Fonts {
   mono: PDFFont;
 }
 
-/** pdf-lib's standard fonts are WinAnsi; anything above U+00FF is dropped. */
+/**
+ * pdf-lib's standard fonts are WinAnsi, so text is folded into that range on the way to a page.
+ *
+ * Two things matter here. The dashes have to become something, not nothing: `sanitize` used to drop
+ * everything above U+00FF, which welded "3 panels — 1 critical" into "3 panels 1 critical". And the
+ * minus sign matters for more than copy: `formatGrade` writes "B−" with U+2212, so the cover's
+ * `Grade B−` line threw `WinAnsi cannot encode "−"` and took the whole download with it.
+ */
 function sanitize(text: string): string {
   return text
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019\u201A]/g, "'")
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/\u2026/g, "...")
     .replace(/[\u2192\u21D2]/g, "->")
     .replace(/[\u2264]/g, "<=")
     .replace(/[\u2265]/g, ">=")
+    .replace(/[\u2022\u25AA\u25CF]/g, "-")
     .replace(/[^\u0020-\u007E\u00A0-\u00FF]/g, "");
+}
+
+/**
+ * The only path from a string to a page. One unencodable character anywhere — a rule title, a
+ * finding's fix text, a grade — would otherwise throw out of the single async call behind the
+ * export button and fail the whole document, so sanitising here means no call site can forget.
+ */
+function write(page: PDFPage, text: string, options: Parameters<PDFPage["drawText"]>[1]): void {
+  page.drawText(sanitize(text), options);
 }
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
@@ -179,18 +198,18 @@ class Sheet {
     let y = top;
     cover.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.8, color: LINE });
     y -= 13;
-    cover.drawText("CONTENTS", { x: MARGIN, y, size: 6.4, font: this.font.micro, color: MUTED });
+    write(cover, "CONTENTS", { x: MARGIN, y, size: 6.4, font: this.font.micro, color: MUTED });
     y -= 6;
 
     for (const mark of this.marks) {
       y -= rowH;
       const baseline = y + 5;
-      cover.drawText(mark.index, { x: MARGIN, y: baseline, size: 7, font: this.font.mono, color: MUTED });
-      cover.drawText(mark.title, { x: MARGIN + 20, y: baseline, size: 9, font: this.font.head, color: INK });
+      write(cover, mark.index, { x: MARGIN, y: baseline, size: 7, font: this.font.mono, color: MUTED });
+      write(cover, mark.title, { x: MARGIN + 20, y: baseline, size: 9, font: this.font.head, color: INK });
 
       const number = String(mark.page);
       const numberW = this.font.mono.widthOfTextAtSize(number, 7.5);
-      cover.drawText(number, { x: PAGE_W - MARGIN - numberW, y: baseline, size: 7.5, font: this.font.mono, color: INK_2 });
+      write(cover, number, { x: PAGE_W - MARGIN - numberW, y: baseline, size: 7.5, font: this.font.mono, color: INK_2 });
 
       const from = MARGIN + 24 + this.font.head.widthOfTextAtSize(mark.title, 9);
       const to = PAGE_W - MARGIN - numberW - 10;
@@ -210,7 +229,7 @@ class Sheet {
     const size = opts.size ?? 9.2;
     const clean = fit(text, font, size, opts.width ?? CONTENT_W);
     const drawX = opts.right === undefined ? x : opts.right - font.widthOfTextAtSize(clean, size);
-    this.page.drawText(clean, { x: drawX, y: baseline, size, font, color: opts.color ?? INK, opacity: opts.opacity });
+    write(this.page, clean, { x: drawX, y: baseline, size, font, color: opts.color ?? INK, opacity: opts.opacity });
   }
 
   line(text: string, opts: TextOptions & { right?: number } = {}): void {
@@ -231,7 +250,7 @@ class Sheet {
     const width = opts.width ?? CONTENT_W - (opts.indent ?? 0);
     for (const row of wrap(text, font, size, width)) {
       this.ensure(leading);
-      this.page.drawText(row, {
+      write(this.page, row, {
         x: MARGIN + (opts.indent ?? 0),
         y: this.y - size,
         size,
@@ -250,7 +269,7 @@ class Sheet {
     const size = 6.8;
     const x = MARGIN + (opts.indent ?? 0);
     const drawX = opts.right === undefined ? x : opts.right - font.widthOfTextAtSize(sanitize(text), size);
-    this.page.drawText(sanitize(text), { x: drawX, y: this.y - size, size, font, color: opts.color ?? MUTED });
+    write(this.page, text, { x: drawX, y: this.y - size, size, font, color: opts.color ?? MUTED });
     this.y -= 11;
   }
 
@@ -280,7 +299,7 @@ class Sheet {
     const top = this.y;
     this.page.drawRectangle({ x: MARGIN, y: top - height, width: CONTENT_W, height, color: ACCENT_SOFT });
     this.page.drawRectangle({ x: MARGIN, y: top - height, width: 2.5, height, color: ACCENT });
-    this.page.drawText(sanitize(label), {
+    write(this.page, label, {
       x: MARGIN + 14,
       y: top - 15,
       size: 6.4,
@@ -288,7 +307,7 @@ class Sheet {
       color: ACCENT,
     });
     lines.forEach((row, index) => {
-      this.page.drawText(row, {
+      write(this.page, row, {
         x: MARGIN + 14,
         y: top - 29 - index * leading,
         size,
@@ -309,9 +328,9 @@ class Sheet {
     items.forEach((item, index) => {
       const x = MARGIN + index * (width + gap);
       this.page.drawRectangle({ x, y: top - height, width, height, borderColor: LINE, borderWidth: 0.7 });
-      this.page.drawText(sanitize(item.label), { x: x + 9, y: top - 14, size: 6.2, font: this.font.micro, color: MUTED });
-      this.page.drawText(sanitize(item.value), { x: x + 9, y: top - 34, size: 16, font: this.font.num, color: INK });
-      this.page.drawText(fit(item.foot, this.font.body, 6.8, width - 18), {
+      write(this.page, item.label, { x: x + 9, y: top - 14, size: 6.2, font: this.font.micro, color: MUTED });
+      write(this.page, item.value, { x: x + 9, y: top - 34, size: 16, font: this.font.num, color: INK });
+      write(this.page, fit(item.foot, this.font.body, 6.8, width - 18), {
         x: x + 9,
         y: top - 47,
         size: 6.8,
@@ -326,7 +345,7 @@ class Sheet {
     const total = this.pages.length;
     this.pages.forEach((page, index) => {
       if (index > 0) {
-        page.drawText(sanitize(headRight), {
+        write(page, headRight, {
           x: MARGIN,
           y: HEAD_RULE + 10,
           size: 6.6,
@@ -334,7 +353,7 @@ class Sheet {
           color: MUTED,
         });
         const label = "REPOSITORY ANALYSIS";
-        page.drawText(label, {
+        write(page, label, {
           x: PAGE_W - MARGIN - this.font.micro.widthOfTextAtSize(label, 6.6),
           y: HEAD_RULE + 10,
           size: 6.6,
@@ -355,9 +374,9 @@ class Sheet {
         thickness: 0.6,
         color: LINE,
       });
-      page.drawText(sanitize(footLeft), { x: MARGIN, y: 40, size: 6.6, font: this.font.micro, color: MUTED });
+      write(page, footLeft, { x: MARGIN, y: 40, size: 6.6, font: this.font.micro, color: MUTED });
       const label = `PAGE ${index + 1} OF ${total}`;
-      page.drawText(label, {
+      write(page, label, {
         x: PAGE_W - MARGIN - this.font.micro.widthOfTextAtSize(label, 6.6),
         y: 40,
         size: 6.6,
@@ -386,7 +405,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   const doc = await PDFDocument.create();
   doc.setTitle(`${report.fullName} - repository analysis`);
   doc.setAuthor("repo-doctor analytics");
-  doc.setSubject("Repository health, prescriptions and findings ledger");
+  doc.setSubject("Repository health, treatment and findings ledger");
   doc.setCreator("repo-doctor analytics");
   doc.setProducer("repo-doctor analytics");
   doc.setCreationDate(new Date(report.generatedAt));
@@ -430,8 +449,8 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   }
 
   const WORDMARK_X = MARGIN + markSize + 9;
-  cover.drawText("repo-doctor", { x: WORDMARK_X, y: PAGE_H - 62, size: 15, font: font.headBold, color: INK });
-  cover.drawText("ANALYTICS", { x: WORDMARK_X, y: PAGE_H - 74, size: 6, font: font.micro, color: MUTED });
+  write(cover, "repo-doctor", { x: WORDMARK_X, y: PAGE_H - 62, size: 15, font: font.headBold, color: INK });
+  write(cover, "ANALYTICS", { x: WORDMARK_X, y: PAGE_H - 74, size: 6, font: font.micro, color: MUTED });
   sheet.textAt("REPOSITORY ANALYSIS", 0, PAGE_H - 62, { font: font.micro, size: 7.2, color: MUTED, right: PAGE_W - MARGIN });
   sheet.textAt(fullDate(report.generatedAt), 0, PAGE_H - 74, {
     font: font.body,
@@ -468,7 +487,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     color: WHITE,
   });
   cover.drawCircle({ x: MARGIN + 8, y: pillTop + 8, size: 2, color: tone });
-  cover.drawText(pillLabel, { x: MARGIN + 14, y: pillTop + 5.2, size: 6.8, font: font.micro, color: tone });
+  write(cover, pillLabel, { x: MARGIN + 14, y: pillTop + 5.2, size: 6.8, font: font.micro, color: tone });
   sheet.y = pillTop - 18;
 
   const metaBits = [
@@ -485,17 +504,17 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   sheet.ensure(bandHeight + 10);
   cover.drawRectangle({ x: MARGIN, y: bandTop - bandHeight, width: CONTENT_W, height: bandHeight, borderColor: LINE, borderWidth: 0.8 });
   const scoreSize = 38;
-  cover.drawText("HEALTH SCORE", { x: MARGIN + 14, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
+  write(cover, "HEALTH SCORE", { x: MARGIN + 14, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
   const scoreText = String(report.score);
-  cover.drawText(scoreText, { x: MARGIN + 14, y: bandTop - 56, size: scoreSize, font: font.num, color: tone });
-  cover.drawText("/100", {
+  write(cover, scoreText, { x: MARGIN + 14, y: bandTop - 56, size: scoreSize, font: font.num, color: tone });
+  write(cover, "/100", {
     x: MARGIN + 14 + font.num.widthOfTextAtSize(scoreText, scoreSize) + 5,
     y: bandTop - 56,
     size: 10,
     font: font.body,
     color: MUTED,
   });
-  cover.drawText(`Grade ${report.grade}`, {
+  write(cover, `Grade ${report.grade}`, {
     x: MARGIN + 14,
     y: bandTop - 68,
     size: 8,
@@ -510,16 +529,16 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     thickness: 0.6,
     color: LINE,
   });
-  cover.drawText("MOVEMENT", { x: moveX + 16, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
+  write(cover, "MOVEMENT", { x: moveX + 16, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
   const deltaText = report.delta === 0 ? "Unchanged" : `${report.delta > 0 ? "+" : ""}${report.delta} points`;
-  cover.drawText(deltaText, {
+  write(cover, deltaText, {
     x: moveX + 16,
     y: bandTop - 34,
     size: 13,
     font: font.num,
     color: report.delta > 0 ? GOOD : report.delta < 0 ? BAD : INK_2,
   });
-  cover.drawText("since the previous full scan", {
+  write(cover, "since the previous full scan", {
     x: moveX + 16,
     y: bandTop - 45,
     size: 7.2,
@@ -537,10 +556,10 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   }
 
   const windowX = MARGIN + 380;
-  cover.drawText("WINDOW", { x: windowX, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
-  cover.drawText(String(report.stats.reviews), { x: windowX, y: bandTop - 36, size: 15, font: font.num, color: INK });
-  cover.drawText("reviews", { x: windowX, y: bandTop - 47, size: 7.2, font: font.body, color: MUTED });
-  cover.drawText(`${report.stats.fullScans} full scans`, { x: windowX, y: bandTop - 58, size: 7.2, font: font.body, color: MUTED });
+  write(cover, "WINDOW", { x: windowX, y: bandTop - 16, size: 6.4, font: font.micro, color: MUTED });
+  write(cover, String(report.stats.reviews), { x: windowX, y: bandTop - 36, size: 15, font: font.num, color: INK });
+  write(cover, "reviews", { x: windowX, y: bandTop - 47, size: 7.2, font: font.body, color: MUTED });
+  write(cover, `${report.stats.fullScans} full scans`, { x: windowX, y: bandTop - 58, size: 7.2, font: font.body, color: MUTED });
 
   sheet.y = bandTop - bandHeight - 16;
 
@@ -552,7 +571,12 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   ]);
 
   sheet.space(22);
-  sheet.micro("EXECUTIVE SUMMARY");
+  // The summary on the cover is the diagnosis, so it is labelled the way the dashboard's diagnosis
+  // card is: the slot code first, the word second. Without the code the document reads as three
+  // labelled slots (Hx, Tx, Sx) and one unlabelled summary, which is exactly the gap that made the
+  // exported PDF look like it was missing Dx.
+  sheet.micro(`${chartSlot("dx").code} · ${chartSlot("dx").term.toUpperCase()}`);
+  sheet.mark(chartSlot("dx").code, chartSlot("dx").term);
   sheet.space(4);
   sheet.para(report.headline, { font: font.head, size: 13.5, leading: 18, color: INK });
   sheet.space(6);
@@ -596,15 +620,15 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   const barWidth = CONTENT_W - 392;
 
   sheet.micro("PANEL", { indent: 0 });
-  sheet.page.drawText("STATUS", { x: colStatus, y: sheet.y + 11, size: 6.8, font: font.micro, color: MUTED });
-  sheet.page.drawText("OPEN", {
+  write(sheet.page, "STATUS", { x: colStatus, y: sheet.y + 11, size: 6.8, font: font.micro, color: MUTED });
+  write(sheet.page, "OPEN", {
     x: colOpen + 30 - font.micro.widthOfTextAtSize("OPEN", 6.8),
     y: sheet.y + 11,
     size: 6.8,
     font: font.micro,
     color: MUTED,
   });
-  sheet.page.drawText("SCORE", {
+  write(sheet.page, "SCORE", {
     x: colScore + 30 - font.micro.widthOfTextAtSize("SCORE", 6.8),
     y: sheet.y + 11,
     size: 6.8,
@@ -618,7 +642,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     sheet.ensure(24);
     const top = sheet.y;
     const color = TONE[panel.status];
-    sheet.page.drawText(fit(panel.label, font.bodyBold, 8.8, 150), {
+    write(sheet.page, fit(panel.label, font.bodyBold, 8.8, 150), {
       x: colTitle,
       y: top - 14,
       size: 8.8,
@@ -626,7 +650,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       color: INK,
     });
     sheet.page.drawCircle({ x: colStatus + 2.4, y: top - 11, size: 1.9, color });
-    sheet.page.drawText(PANEL_STATUS_LABEL[panel.status], {
+    write(sheet.page, PANEL_STATUS_LABEL[panel.status], {
       x: colStatus + 8,
       y: top - 14,
       size: 7.6,
@@ -634,7 +658,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       color: INK_2,
     });
     const open = String(panel.findings);
-    sheet.page.drawText(open, {
+    write(sheet.page, open, {
       x: colOpen + font.mono.widthOfTextAtSize("OPEN", 8) - font.mono.widthOfTextAtSize(open, 8),
       y: top - 14,
       size: 8,
@@ -642,7 +666,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       color: panel.findings === 0 ? MUTED : INK,
     });
     const score = String(panel.score);
-    sheet.page.drawText(score, {
+    write(sheet.page, score, {
       x: colScore + 30 - font.mono.widthOfTextAtSize(score, 8),
       y: top - 14,
       size: 8,
@@ -686,7 +710,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
         thickness: 0.5,
         color: value === 0 ? LINE : LINE_SOFT,
       });
-      sheet.page.drawText(String(value), {
+      write(sheet.page, String(value), {
         x: left - 7 - font.body.widthOfTextAtSize(String(value), 6.4),
         y: y - 2.2,
         size: 6.4,
@@ -727,14 +751,14 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       const label = String(last.score);
       const labelW = font.num.widthOfTextAtSize(label, 9);
       const labelX = x + 8 + labelW > left + width ? x - labelW - 8 : x + 8;
-      sheet.page.drawText(label, { x: labelX, y: y + 8, size: 9, font: font.num, color: ACCENT });
+      write(sheet.page, label, { x: labelX, y: y + 8, size: 9, font: font.num, color: ACCENT });
     }
 
     const weeks = report.series.weeks;
     if (weeks.length > 0) {
-      sheet.page.drawText(monthDay(weeks[0]!.start), { x: left, y: chartTop - chartH - 11, size: 6.2, font: font.body, color: MUTED });
+      write(sheet.page, monthDay(weeks[0]!.start), { x: left, y: chartTop - chartH - 11, size: 6.2, font: font.body, color: MUTED });
       const lastLabel = monthDay(weeks[weeks.length - 1]!.start);
-      sheet.page.drawText(lastLabel, {
+      write(sheet.page, lastLabel, {
         x: left + width - font.body.widthOfTextAtSize(lastLabel, 6.2),
         y: chartTop - chartH - 11,
         size: 6.2,
@@ -785,7 +809,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       }
       if (index === 0 || index === weeks.length - 1) {
         const label = monthDay(week.start);
-        sheet.page.drawText(label, {
+        write(sheet.page, label, {
           x: index === 0 ? x : x + barW - font.body.widthOfTextAtSize(label, 6.2),
           y: barTop - barH - 11,
           size: 6.2,
@@ -806,7 +830,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     sheet.ensure(12);
     for (const [label, color] of legend) {
       sheet.page.drawRectangle({ x: legendX, y: sheet.y - 7.2, width: 6, height: 6, color });
-      sheet.page.drawText(label, { x: legendX + 9, y: sheet.y - 7, size: 6.8, font: font.body, color: INK_2 });
+      write(sheet.page, label, { x: legendX + 9, y: sheet.y - 7, size: 6.8, font: font.body, color: INK_2 });
       legendX += 9 + font.body.widthOfTextAtSize(label, 6.8) + 16;
     }
     sheet.space(12);
@@ -825,7 +849,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       sheet.space(4);
       for (const file of worstFiles) {
         const top = sheet.y;
-        sheet.page.drawText(fit(file.path, font.mono, 7.2, CONTENT_W - 170), {
+        write(sheet.page, fit(file.path, font.mono, 7.2, CONTENT_W - 170), {
           x: MARGIN,
           y: top - 10,
           size: 7.2,
@@ -839,7 +863,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
         ]
           .filter(Boolean)
           .join("  \u00b7  ");
-        sheet.page.drawText(detail, {
+        write(sheet.page, detail, {
           x: MARGIN + CONTENT_W - font.body.widthOfTextAtSize(detail, 7.2),
           y: top - 10,
           size: 7.2,
@@ -857,11 +881,11 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     }
   }
 
-  // -------------------------------------------------------- prescription
+  // ------------------------------------------------------------ treatment
   if (report.prescriptions.length > 0) {
     sheet.begin();
-    sheet.section("Prescription", `SECTION 3 · ${chartSlot("tx").code}`);
-    sheet.mark("3", "Prescription");
+    sheet.section("Treatment", `SECTION 3 · ${chartSlot("tx").code}`);
+    sheet.mark("3", "Treatment");
     sheet.para(
       "Ranked by severity and spread. Each line is one rule, one fix, and every place in the repository it was found.",
       { size: 8.8, color: INK_2, gap: 14 },
@@ -874,19 +898,19 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       const chipLabel = PRIORITY_LABEL[item.priority];
       const chipW = font.micro.widthOfTextAtSize(chipLabel, 6) + 12;
       sheet.page.drawRectangle({ x: MARGIN, y: top - 12, width: chipW, height: 12, color: severity });
-      sheet.page.drawText(chipLabel, { x: MARGIN + 6, y: top - 9.2, size: 6, font: font.micro, color: WHITE });
+      write(sheet.page, chipLabel, { x: MARGIN + 6, y: top - 9.2, size: 6, font: font.micro, color: WHITE });
 
       const textX = MARGIN + Math.max(chipW + 12, 64);
-      sheet.page.drawText(item.rule, { x: textX, y: top - 10, size: 7.6, font: font.mono, color: severity });
+      write(sheet.page, item.rule, { x: textX, y: top - 10, size: 7.6, font: font.mono, color: severity });
       const countLabel = item.count === 1 ? "1 place" : `${item.count} places`;
-      sheet.page.drawText(countLabel, {
+      write(sheet.page, countLabel, {
         x: MARGIN + CONTENT_W - font.body.widthOfTextAtSize(countLabel, 7),
         y: top - 10,
         size: 7,
         font: font.body,
         color: MUTED,
       });
-      sheet.page.drawText(fit(item.ruleTitle, font.bodyBold, 10.4, CONTENT_W - (textX - MARGIN) - 60), {
+      write(sheet.page, fit(item.ruleTitle, font.bodyBold, 10.4, CONTENT_W - (textX - MARGIN) - 60), {
         x: textX,
         y: top - 26,
         size: 10.4,
@@ -904,8 +928,8 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
         .join("   ");
       const rest = item.files.length > 3 ? `   +${item.files.length - 3} more` : "";
       sheet.ensure(12);
-      sheet.page.drawText("Where", { x: textX, y: sheet.y - 7, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText(fit(`${places}${rest}`, font.mono, 6.8, MARGIN + CONTENT_W - textX - 34), {
+      write(sheet.page, "Where", { x: textX, y: sheet.y - 7, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, fit(`${places}${rest}`, font.mono, 6.8, MARGIN + CONTENT_W - textX - 34), {
         x: textX + 34,
         y: sheet.y - 7,
         size: 6.8,
@@ -916,8 +940,8 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
 
       const seen = relativeTime(item.firstSeen, new Date(report.generatedAt).getTime());
       sheet.ensure(12);
-      sheet.page.drawText("First seen", { x: textX, y: sheet.y - 7, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText(seen, {
+      write(sheet.page, "First seen", { x: textX, y: sheet.y - 7, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, seen, {
         x: textX + 34,
         y: sheet.y - 7,
         size: 7,
@@ -951,11 +975,11 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
     const header = () => {
       sheet.ensure(24);
       const y = sheet.y;
-      sheet.page.drawText("SEVERITY", { x: columns.severity, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText("RULE", { x: columns.rule, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText("LOCATION", { x: columns.location, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText("FINDING", { x: columns.finding, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
-      sheet.page.drawText("AGE", { x: columns.age - font.micro.widthOfTextAtSize("AGE", 6.4), y: y - 8, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, "SEVERITY", { x: columns.severity, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, "RULE", { x: columns.rule, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, "LOCATION", { x: columns.location, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, "FINDING", { x: columns.finding, y: y - 8, size: 6.4, font: font.micro, color: MUTED });
+      write(sheet.page, "AGE", { x: columns.age - font.micro.widthOfTextAtSize("AGE", 6.4), y: y - 8, size: 6.4, font: font.micro, color: MUTED });
       sheet.rule(y - 13);
       sheet.y = y - 18;
     };
@@ -975,15 +999,15 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
       const top = sheet.y;
       const color = severityColor(finding.severity);
       sheet.page.drawCircle({ x: columns.severity + 2.4, y: top - 7.4, size: 1.9, color });
-      sheet.page.drawText(SEVERITY_LABEL[finding.severity], {
+      write(sheet.page, SEVERITY_LABEL[finding.severity], {
         x: columns.severity + 8,
         y: top - 10,
         size: 7.6,
         font: font.body,
         color: INK_2,
       });
-      sheet.page.drawText(finding.rule, { x: columns.rule, y: top - 10, size: 7, font: font.mono, color: INK_2 });
-      sheet.page.drawText(fit(finding.path, font.mono, 6.6, columns.finding - columns.location - 10), {
+      write(sheet.page, finding.rule, { x: columns.rule, y: top - 10, size: 7, font: font.mono, color: INK_2 });
+      write(sheet.page, fit(finding.path, font.mono, 6.6, columns.finding - columns.location - 10), {
         x: columns.location,
         y: top - 10,
         size: 7,
@@ -991,10 +1015,10 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
         color: ACCENT,
       });
       titleLines.slice(0, 2).forEach((row, index) => {
-        sheet.page.drawText(row, { x: columns.finding, y: top - 10 - index * 10.2, size: 8.2, font: font.body, color: INK });
+        write(sheet.page, row, { x: columns.finding, y: top - 10 - index * 10.2, size: 8.2, font: font.body, color: INK });
       });
       const age = `${finding.ageDays}d`;
-      sheet.page.drawText(age, {
+      write(sheet.page, age, {
         x: columns.age - font.body.widthOfTextAtSize(age, 7),
         y: top - 10,
         size: 7,
@@ -1042,9 +1066,9 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
   for (const [label, value] of references) {
     sheet.ensure(18);
     const top = sheet.y;
-    sheet.page.drawText(label, { x: MARGIN, y: top - 8, size: 6.4, font: font.micro, color: MUTED });
+    write(sheet.page, label, { x: MARGIN, y: top - 8, size: 6.4, font: font.micro, color: MUTED });
     const text = fit(value, font.body, 7.8, 330);
-    sheet.page.drawText(text, {
+    write(sheet.page, text, {
       x: MARGIN + CONTENT_W - font.body.widthOfTextAtSize(text, 7.8),
       y: top - 8,
       size: 7.8,
@@ -1062,7 +1086,7 @@ async function buildDocument(report: Report, options: { sample?: boolean } = {})
 
   sheet.space(10);
   sheet.para(
-    "Prepared by repo-doctor analytics. The score, the ledger and the prescriptions all come from the same review payload the dashboard reads.",
+    "Prepared by repo-doctor analytics. The score, the ledger and the treatment steps all come from the same review payload the dashboard reads.",
     { size: 7.4, color: MUTED, font: font.italic, leading: 10.4 },
   );
 

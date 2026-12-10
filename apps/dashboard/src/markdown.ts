@@ -11,6 +11,7 @@
  * what lets the same string be copied, downloaded or posted later.
  */
 
+import { chartSlot } from "./chart.js";
 import { fullDate, relativeTime, shortSha } from "./format.js";
 import {
   PANEL_STATUS_LABEL,
@@ -98,7 +99,7 @@ export function reportMarkdown(report: Report, options: { url?: string } = {}): 
   lines.push(...severityTable(report), "");
 
   gap(lines);
-  lines.push("### Assessment", "", report.headline, "");
+  lines.push(`### ${chartSlot("dx").term}`, "", report.headline, "");
   for (const line of report.diagnosis) lines.push(`- ${line.text}`);
   if (report.nextAction !== null) {
     lines.push("", `**Start here** — ${report.nextAction}`);
@@ -106,7 +107,7 @@ export function reportMarkdown(report: Report, options: { url?: string } = {}): 
 
   if (report.prescriptions.length > 0) {
     gap(lines);
-    lines.push("### Prescription", "");
+    lines.push(`### ${chartSlot("tx").term}`, "");
     report.prescriptions.forEach((item, index) => {
       const where = item.files[0] ? ` · ${inlineCode(`${item.files[0].path}:${item.files[0].line}`)}` : "";
       lines.push(

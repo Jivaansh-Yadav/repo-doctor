@@ -76,7 +76,7 @@ describe("reportMarkdown", () => {
     const item = parsed.prescriptions[0];
 
     expect(item).toBeDefined();
-    expect(text).toContain("### Prescription");
+    expect(text).toContain("### Treatment");
     expect(text).toContain(item!.rule);
     expect(text).toContain(`\`${item!.files[0]!.path}:${item!.files[0]!.line}\``);
   });
