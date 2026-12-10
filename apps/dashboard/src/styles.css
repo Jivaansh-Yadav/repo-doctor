@@ -6154,28 +6154,30 @@ body::after {
 [data-glow] {
   position: relative;
   --glow-color: var(--glow-tone, var(--accent));
-  --glow-size: 130px;
-  --glow-tint: color-mix(in srgb, var(--glow-color) 12%, transparent);
-  --glow-bleed: color-mix(in srgb, var(--glow-color) 4%, transparent);
+  --glow-size: 90px;
+  --glow-tint: color-mix(in srgb, var(--glow-color) 7%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 2.5%, transparent);
 }
 
 /* A card is six times the area of a KPI cell, so its light has to be wider to read as the same
    intensity — otherwise the cursor looks like it is holding a torch on a wall. */
 [data-glow].card {
-  --glow-size: 240px;
+  --glow-size: 170px;
 }
 
-/* Dark is the theme with room for light: the same accent at three times the mix is a highlight on
-   near black and a smudge on white. */
+/* Dark is the theme with room for light: the same accent at roughly three times the mix is a
+   highlight on near black and a smudge on white. Kept faint on purpose — this is a hint about where
+   the cursor is, not a lamp. */
 [data-theme="dark"] [data-glow] {
-  --glow-tint: color-mix(in srgb, var(--glow-color) 34%, transparent);
-  --glow-bleed: color-mix(in srgb, var(--glow-color) 9%, transparent);
+  --glow-size: 100px;
+  --glow-tint: color-mix(in srgb, var(--glow-color) 16%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 4.5%, transparent);
 }
 
 [data-theme="dark"] [data-glow].card {
-  --glow-size: 280px;
-  --glow-tint: color-mix(in srgb, var(--glow-color) 54%, transparent);
-  --glow-bleed: color-mix(in srgb, var(--glow-color) 12%, transparent);
+  --glow-size: 200px;
+  --glow-tint: color-mix(in srgb, var(--glow-color) 26%, transparent);
+  --glow-bleed: color-mix(in srgb, var(--glow-color) 7%, transparent);
 }
 
 /* The layer is a child element rather than a pseudo-element: `.kpi.corner` and `.card--scroll`
