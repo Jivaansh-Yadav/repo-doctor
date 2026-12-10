@@ -715,7 +715,6 @@ hr {
      down the side of every page. */
   border-right: 1px solid var(--line-hair);
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* The signature, then the name, stacked and centred in the rail: the mark is the anchor of the
@@ -1763,7 +1762,12 @@ tr:hover .copy--icon,
 .card--scroll > .card-bleed {
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* No `overscroll-behavior: contain` here, on purpose. A bounded list should hand the wheel back to
+     the page when it reaches its end, and `contain` takes that hand-off away: over a card whose list
+     fits, or once the list is scrolled to the bottom, the gesture went nowhere and the page sat
+     still — a dead patch in the middle of the page that only looked like a scroll problem. The list
+     still scrolls first, because that is what a scroll container does; chaining is what happens
+     after it is done. */
   /* Room at the end so the last row is not sitting inside the fade below. */
   padding-bottom: 26px;
 }
@@ -5947,7 +5951,6 @@ html[data-perf="low"] {
   line-height: 1.65;
   white-space: pre-wrap;
   overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .plain-good ul {
