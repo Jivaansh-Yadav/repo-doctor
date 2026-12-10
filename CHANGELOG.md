@@ -42,6 +42,55 @@ could not read the whole tree says so — in the dashboard, on the stored report
 - the deployment guide explains the plan limit, the budget split and how to tell a stalled scan from a
   slow one; the security model documents sessions, device codes and CLI tokens
 
+## [0.6.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.5.0...v0.6.0) (2026-12-09)
+
+
+### Features
+
+* **dashboard:** a motion system, ambience, and interaction states ([35c5cbc](https://github.com/Jivaansh-Yadav/repo-doctor/commit/35c5cbc6288dd0e0ad82be0c765b1e4b1fe6c86f))
+* **dashboard:** blue where the words are links ([187b97d](https://github.com/Jivaansh-Yadav/repo-doctor/commit/187b97da2d7215e9359f85b433600217c4622afb))
+* **dashboard:** bound the long lists, and put some colour on the paper ([f36c561](https://github.com/Jivaansh-Yadav/repo-doctor/commit/f36c5619591157edb0e02f732e179b7160793685))
+* **dashboard:** give light mode its colour back ([31b9011](https://github.com/Jivaansh-Yadav/repo-doctor/commit/31b9011df347f4e7487eb66da9444792daa29294))
+* **dashboard:** show what the last scan could not finish ([e288d52](https://github.com/Jivaansh-Yadav/repo-doctor/commit/e288d527ad1b634b34ca84f1bcbdf8d34a811172))
+* **rules:** grow the vocabulary from 61 rules to 98 ([20fa35c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/20fa35c2d1465de67b9682a1a7f314b4241e984b))
+* say the thing this tool actually is — deterministic ([aa74029](https://github.com/Jivaansh-Yadav/repo-doctor/commit/aa7402926d1d67a1b52c5efa883e0734c5ba1676))
+* **worker:** a full scan writes the Repo health issue ([5e35690](https://github.com/Jivaansh-Yadav/repo-doctor/commit/5e35690b2f4f048b9c69a40114f3917764cad819))
+* **worker:** answer "why is there no score" on the /latest poll ([7193489](https://github.com/Jivaansh-Yadav/repo-doctor/commit/719348932e1c60e3b17bbed5a3a7bc68ea58ce87))
+* **worker:** read the whole tree in one request ([d80b619](https://github.com/Jivaansh-Yadav/repo-doctor/commit/d80b61918f764a441dc1ed2063941b7fa187d5f4))
+
+
+### Fixes
+
+* **bench:** measure the gauntlet with the defaults people actually get ([10a931d](https://github.com/Jivaansh-Yadav/repo-doctor/commit/10a931dd7d3ce673049021c0906458fc129bea1b))
+* cap the AI rule's file count at the number the docs promise ([a2412c5](https://github.com/Jivaansh-Yadav/repo-doctor/commit/a2412c55c0a8fd7d32a69c70aec9db548d9a539d))
+* **cli:** wait for a newer scan instead of reporting the old score ([c4e9bea](https://github.com/Jivaansh-Yadav/repo-doctor/commit/c4e9bea5810a25414d7b6988e407378e76bb0b95))
+* **core:** the record schema zod 4 requires a key type for ([c6190d9](https://github.com/Jivaansh-Yadav/repo-doctor/commit/c6190d908f550682126763b320e307dd799fdfe1))
+* **dashboard:** a code block is not an inline chip ([257713c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/257713cdcdb36f0306450d652632938030506011))
+* **dashboard:** a folded panel is a folded panel ([d749660](https://github.com/Jivaansh-Yadav/repo-doctor/commit/d749660df8d25b48cd073522df463fd73eb9ac5f))
+* **dashboard:** keep the route in front of a report section link ([2ebc7dd](https://github.com/Jivaansh-Yadav/repo-doctor/commit/2ebc7dd7f09fc1350103cb110f7ad17432baaa2d))
+* **dashboard:** read Tx after Sx, the way the index says the page is read ([bd3a883](https://github.com/Jivaansh-Yadav/repo-doctor/commit/bd3a883061822822752d7f1ed539be08d18e9015))
+* **dashboard:** stop the report's tables from dragging the layout sideways ([b69ccbd](https://github.com/Jivaansh-Yadav/repo-doctor/commit/b69ccbde2aff151948b0c25d6fd70e2e231a50d6))
+* **rules:** stop SEC-011 guessing at template literals built at run time ([9de2c4c](https://github.com/Jivaansh-Yadav/repo-doctor/commit/9de2c4ccb7156b0f2e1ff1cf5205d9d8707ccf7d))
+* **worker:** keep a scan inside the Worker's subrequest budget ([e282819](https://github.com/Jivaansh-Yadav/repo-doctor/commit/e282819da2fce2b568548ef1f21c0d55bc1b30ff))
+* **worker:** the test half of the program needs Node's types ([c5789bc](https://github.com/Jivaansh-Yadav/repo-doctor/commit/c5789bc4ea0ee0ea852399630559b8103c0b5604))
+
+
+### Performance
+
+* **account:** cache the installation listing and stop polling the estate ([983d114](https://github.com/Jivaansh-Yadav/repo-doctor/commit/983d114b935a9ab5684d43593f4e13a9e2dfd6b5))
+* **account:** read /api/me without the browser cache, and force it after an install ([91606ee](https://github.com/Jivaansh-Yadav/repo-doctor/commit/91606eea9c7fc66782b2dfb7fb3a7f9fc55daee5))
+* **dashboard:** stop repainting the whole page, and give light mode a palette ([64ee0fb](https://github.com/Jivaansh-Yadav/repo-doctor/commit/64ee0fb7e355cea1ee4198c3194312851f611ff9))
+
+
+### Documentation
+
+* a front door for contributors, and status lines that are still true ([4da0762](https://github.com/Jivaansh-Yadav/repo-doctor/commit/4da07628e835cd6b28da40a00aa7f155ba799bef))
+* an agent-facing guide, and the log of what a scan could not do ([0b093fa](https://github.com/Jivaansh-Yadav/repo-doctor/commit/0b093fa6f3685b1930b3d9251bf3b29d19517f5b))
+* **dashboard:** headers on the shell, the charts and the Worker log ([fad7fc9](https://github.com/Jivaansh-Yadav/repo-doctor/commit/fad7fc97aac4fe3fcbd36764ce09b6f76af19db1))
+* **decisions:** what the dependency pass actually did, including the part I got wrong ([64c1da4](https://github.com/Jivaansh-Yadav/repo-doctor/commit/64c1da4f8baa881cb8a058fc59ae46b49f8c4daf))
+* record the account latency numbers in the 0.5.0 entry ([6055c1a](https://github.com/Jivaansh-Yadav/repo-doctor/commit/6055c1a6049a487824b26bc004a94d447219e330))
+* **rules:** record the SEC-011 interpolation case ([d331631](https://github.com/Jivaansh-Yadav/repo-doctor/commit/d3316319b49361ce18ffb4a01ac62ff339f0174a))
+
 ## [0.5.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 The service and the terminal became one product: one account across the dashboard, the GitHub App and

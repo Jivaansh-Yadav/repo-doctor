@@ -1,6 +1,6 @@
 {
   "name": "repo-doctor",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Deterministic security review for AI-assisted repositories: leaked secrets, unsafe Supabase/SQL, vulnerable dependencies, test tampering and risky code, on every push and pull request.",
