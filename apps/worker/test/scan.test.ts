@@ -397,6 +397,18 @@ describe("POST /api/repos/:owner/:repo/scan", () => {
     expect(jobs).toHaveLength(0);
   });
 
+  it("stores the repository the way the account spells it, not the way the URL does", async () => {
+    const { app, env, store, cookie } = await harness();
+    // GitHub's own listing is the authority on case; a scan posted with a different one must not
+    // repaint the repository lowercase in every report and PDF that reads the record back.
+    const response = await postScan(app, env, cookie, "/api/repos/O/R/scan");
+
+    expect(response.status).toBe(202);
+    const record = await store.findRepository("o/r");
+    expect(record?.fullName).toBe("o/r");
+    expect(record?.owner).toBe("o");
+  });
+
   it("refuses a caller with no session", async () => {
     const { app, env } = await harness();
     const response = await app.request("/api/repos/o/r/scan", { method: "POST" }, env);

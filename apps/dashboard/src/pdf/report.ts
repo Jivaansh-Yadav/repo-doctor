@@ -1108,7 +1108,9 @@ export async function buildReportPdf(report: Report, options: { sample?: boolean
 
 export function pdfFileName(report: Report): string {
   const day = new Date(report.generatedAt).toISOString().slice(0, 10);
-  const slug = `${report.repository.owner}-${report.repository.name}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+  // The owner's casing belongs to the owner: `Jivaansh-Yadav`, never `jivaansh-yadav`. Only the
+  // characters a file name cannot carry are folded, so the download reads like the repository does.
+  const slug = `${report.repository.owner}-${report.repository.name}`.replace(/[^A-Za-z0-9-]+/g, "-");
   return `repo-doctor-${slug}-${day}.pdf`;
 }
 

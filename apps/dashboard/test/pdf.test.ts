@@ -47,6 +47,25 @@ describe("analysis PDF", () => {
     expect(pdfFileName(report)).toBe(`repo-doctor-northwind-payments-api-${report.generatedAt.slice(0, 10)}.pdf`);
   });
 
+  it("keeps the owner's own spelling in the file name and on the cover", async () => {
+    const mixed = {
+      ...report,
+      repository: {
+        ...report.repository,
+        owner: "Jivaansh-Yadav",
+        name: "repo-doctor",
+        fullName: "Jivaansh-Yadav/repo-doctor",
+      },
+    };
+
+    expect(pdfFileName(mixed)).toBe(`repo-doctor-Jivaansh-Yadav-repo-doctor-${report.generatedAt.slice(0, 10)}.pdf`);
+
+    const doc = await PDFDocument.load(await buildReportPdf(mixed));
+    const all = pageTexts(doc).join("\n");
+    expect(all).toContain("Jivaansh-Yadav");
+    expect(all).not.toContain("jivaansh-yadav");
+  });
+
   it("carries every open finding and every prescription", async () => {
     const doc = await PDFDocument.load(await buildReportPdf(report));
     const all = pageTexts(doc).join("\n");

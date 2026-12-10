@@ -292,6 +292,38 @@ describe("dashboard", () => {
     expect(side && within(side).queryByText("Worst files")).toBeNull();
   });
 
+  it("keeps the account's spelling of a name that was typed in lower case", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/report")
+          ? jsonResponse({
+              ...reportBody(),
+              repository: {
+                owner: "Jivaansh-Yadav",
+                name: "repo-doctor",
+                fullName: "Jivaansh-Yadav/repo-doctor",
+                isPrivate: false,
+              },
+            })
+          : jsonResponse({ repositories: [] }),
+      ),
+    );
+
+    render(<App />);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Add repository/ }))[0]!);
+
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "jivaansh-yadav/repo-doctor" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add and open" }));
+
+    // The route, the heading and the PDF file name all read the API's spelling from here on.
+    await waitFor(() => expect(window.location.hash).toBe("#/r/Jivaansh-Yadav/repo-doctor"));
+    await screen.findByText("Jivaansh-Yadav/repo-doctor", { selector: "h1" });
+  });
+
   it("refuses a repository name that is not owner/name", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ repositories: [] })));
     render(<App />);

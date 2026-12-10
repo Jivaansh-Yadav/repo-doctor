@@ -271,15 +271,20 @@ export default function App() {
   }, []);
 
   const addRepository = useCallback(
-    async (fullName: string): Promise<string | null> => {
-      const dup = repos.some((item) => item.fullName.toLowerCase() === fullName.toLowerCase());
+    async (typed: string): Promise<string | null> => {
+      const dup = repos.some((item) => item.fullName.toLowerCase() === typed.toLowerCase());
       if (dup) return "That repository is already watched.";
+      // What the API answers is the account's own spelling of the name — `Jivaansh-Yadav`, not the
+      // case someone happened to type. Everything downstream (the rail, the route, the PDF) then
+      // prints the name the way GitHub does.
+      let fullName = typed;
       if (!demo) {
-        const [owner = "", name = ""] = fullName.split("/");
+        const [owner = "", name = ""] = typed.split("/");
         try {
           const raw = await fetchReport(owner, name, {
             account: account.state.status === "connected",
           });
+          fullName = raw.repository.fullName;
           cache.current.set(fullName.toLowerCase(), raw);
         } catch (error) {
           if (error instanceof ApiError && error.status === 404) {

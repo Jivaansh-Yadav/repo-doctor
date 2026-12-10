@@ -681,11 +681,14 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       return c.json({ error: `could not read ${owner}/${repo}` }, 502);
     }
 
+    // Stored with the installation's own spelling, not the URL's: a scan posted to
+    // `/api/repos/jivaansh-yadav/repo-doctor/scan` must not repaint the repository lowercase in
+    // every view and every PDF that reads this record.
     await store.upsertRepository({
       id: meta.id,
-      owner,
-      name: repo,
-      fullName: `${owner}/${repo}`,
+      owner: scope.listed.owner,
+      name: scope.listed.name,
+      fullName: scope.listed.fullName,
       installationId,
       isPrivate: meta.private,
       isPublic: !meta.private,
