@@ -60425,6 +60425,9 @@ var CORS_WILDCARD = {
   slug: "web/cors-wildcard",
   title: "Any origin may read the response",
   severity: "medium",
+  // `catches` spells the header out to explain the rule, which reads as the header itself. The
+  // label is the mention; nothing here sets a wildcard origin.
+  // repo-doctor-ignore WEB-005: the catalogue line that quotes the header, not a response header
   catches: '`Access-Control-Allow-Origin: *` or a CORS `origin: "*"` option',
   fix: "Allow the origins the product serves from an explicit allow-list, and keep credentialed endpoints off the wildcard entirely",
   why: "The wildcard lets any site read this response from a visitor's browser."
@@ -61039,6 +61042,9 @@ var TLS_OFF = {
   slug: "env/tls-verification-disabled",
   title: "TLS certificate verification turned off",
   severity: "high",
+  // The sentence that tells a reader what to look for quotes the setting itself, so the rule reads
+  // its own description as a use of it. The prose is the mention, not the setting.
+  // repo-doctor-ignore ENV-003: the catalogue line that names the setting, not a setting in use
   catches: "A setting that disables certificate verification (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl --insecure`, \u2026)",
   fix: "Remove the override and fix the certificate or the trust store; a pinned CA bundle is the supported way to trust a private endpoint",
   why: "Without verification the connection is encrypted to whoever answers first, which is exactly what an attacker on the path is waiting for."

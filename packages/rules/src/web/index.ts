@@ -170,6 +170,9 @@ const CORS_WILDCARD: WebRuleSpec = {
   slug: "web/cors-wildcard",
   title: "Any origin may read the response",
   severity: "medium",
+  // `catches` spells the header out to explain the rule, which reads as the header itself. The
+  // label is the mention; nothing here sets a wildcard origin.
+  // repo-doctor-ignore WEB-005: the catalogue line that quotes the header, not a response header
   catches: '`Access-Control-Allow-Origin: *` or a CORS `origin: "*"` option',
   fix: "Allow the origins the product serves from an explicit allow-list, and keep credentialed endpoints off the wildcard entirely",
   why: "The wildcard lets any site read this response from a visitor's browser.",

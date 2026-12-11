@@ -102,6 +102,9 @@ const TLS_OFF = {
   slug: "env/tls-verification-disabled",
   title: "TLS certificate verification turned off",
   severity: "high" as const,
+  // The sentence that tells a reader what to look for quotes the setting itself, so the rule reads
+  // its own description as a use of it. The prose is the mention, not the setting.
+  // repo-doctor-ignore ENV-003: the catalogue line that names the setting, not a setting in use
   catches: "A setting that disables certificate verification (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl --insecure`, …)",
   fix: "Remove the override and fix the certificate or the trust store; a pinned CA bundle is the supported way to trust a private endpoint",
   why: "Without verification the connection is encrypted to whoever answers first, which is exactly what an attacker on the path is waiting for.",
