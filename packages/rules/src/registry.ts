@@ -55,6 +55,17 @@ export const MODEL_RULES: readonly Rule[] = RULES.filter((rule) => rule.needs.in
 
 export const DETERMINISTIC_RULES: readonly Rule[] = RULES.filter((rule) => !rule.needs.includes("llm"));
 
+/**
+ * The rule's sentence, by id: what a SARIF alert is called, and what the rules page is indexed by.
+ *
+ * It is derived here rather than written twice because a rule's title is metadata the registry
+ * already owns, and an alert that names a rule differently from the docs is a rule nobody can look
+ * up. Callers that emit SARIF hand this to `toSarif` so one alert per rule carries one name.
+ */
+export const RULE_TITLES: Readonly<Record<string, string>> = Object.fromEntries(
+  RULES.map((rule) => [rule.id, rule.title]),
+);
+
 const ID_SHAPE = /^[A-Z]{3}-\d{3}$/;
 const SLUG_SHAPE = /^[a-z][a-z0-9-]*\/[a-z0-9-]+$/;
 

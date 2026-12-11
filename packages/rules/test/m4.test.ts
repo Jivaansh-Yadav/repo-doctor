@@ -7,6 +7,7 @@ import {
   lowestFixedVersion,
   mapOsvVuln,
   parsePatch,
+  resolveVersion,
   severityFromScore,
   type OsvClient,
   type OsvQuery,
@@ -85,6 +86,62 @@ describe("collectDependencies", () => {
     expect(
       collectDependencies([fileWithLines("src/config.json", ['"lodash": "^4.17.20"'])]),
     ).toEqual([]);
+  });
+});
+
+describe("resolveVersion", () => {
+  // `fileWithLines` builds a file whose lines are all additions, which is what a full scan hands the
+  // rule: every line "changed", nothing removed.
+  const lockfile = (lines: string[]) => fileWithLines("pnpm-lock.yaml", lines);
+  const candidate = (name: string, spec: string) => ({
+    file: "apps/dashboard/package.json",
+    line: 26,
+    name,
+    spec,
+    section: "devDependencies",
+  });
+
+  it("picks the lockfile copy the declared range asks for, not the first one listed", () => {
+    // pnpm lists every resolution, transitive copies included, and sorts them: `vite@5.4.21` came
+    // before `vite@6.4.6`, so a workspace on `^6.0.5` was reported as running 5.4.21 and collected a
+    // code scanning alert for a version it never installed.
+    const lock = lockfile(["  vite@5.4.21:", "  vite@6.4.6:", "  vite@5.4.21(@types/node@22.0.0):"]);
+    expect(resolveVersion(candidate("vite", "^6.0.5"), [lock])).toEqual({ version: "6.4.6", exact: true });
+  });
+
+  it("takes the highest copy that fits when several do", () => {
+    // Two resolutions fit `^3.22.0`; a fresh install hoists the newer one.
+    const lock = lockfile(["  zod@3.22.3:", "  zod@3.25.76:"]);
+    expect(resolveVersion(candidate("zod", "^3.22.0"), [lock])).toEqual({ version: "3.25.76", exact: true });
+  });
+
+  it("falls back to the declared range when no lockfile copy satisfies it", () => {
+    // A workspace that has not installed the new dependency yet: the lockfile is stale, and the
+    // honest answer is the range, flagged as not exact.
+    const lock = lockfile(["  vite@5.4.21:"]);
+    expect(resolveVersion(candidate("vite", "^6.0.5"), [lock])).toEqual({ version: "6.0.5", exact: false });
+  });
+
+  it("reads a package-lock entry for the package, not for a nested copy", () => {
+    const lock = fileWithLines("package-lock.json", [
+      '    "node_modules/lodash": {',
+      '      "version": "4.17.20",',
+      "    },",
+    ]);
+    expect(resolveVersion(candidate("lodash", "^4.17.20"), [lock])).toEqual({
+      version: "4.17.20",
+      exact: true,
+    });
+  });
+
+  it("uses an unjudgeable range's only lockfile copy, and guesses nothing without one", () => {
+    const lock = lockfile(["  lodash@4.17.20:"]);
+    expect(resolveVersion(candidate("lodash", ">=4.17.19 <5"), [lock])).toEqual({
+      version: "4.17.20",
+      exact: true,
+    });
+    // No lockfile and a range the parser refuses: the candidate is skipped rather than guessed.
+    expect(resolveVersion(candidate("lodash", ">=4.17.19 <5"), [])).toBeNull();
   });
 });
 

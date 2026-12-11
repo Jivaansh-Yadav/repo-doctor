@@ -16,6 +16,7 @@ import {
   type PassResult,
   type Severity,
 } from "@repo-doctor/core";
+import { RULE_TITLES } from "@repo-doctor/rules";
 
 export const FORMATS = ["text", "json", "agent", "sarif", "md"] as const;
 export type Format = (typeof FORMATS)[number];
@@ -278,7 +279,8 @@ export function renderReport(report: Report, format: Format, colour: boolean): s
     case "md":
       return renderMarkdown(report);
     case "sarif":
-      return `${JSON.stringify(toSarif(report.result.findings), null, 2)}\n`;
+      // Rule titles, not finding titles: an alert is named after its rule (see `toSarif`).
+      return `${JSON.stringify(toSarif(report.result.findings, { ruleTitles: RULE_TITLES }), null, 2)}\n`;
     case "text":
     default:
       return renderText(report, colour);

@@ -243,6 +243,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Switch a whole rule family off, per-rule entries included.
+ *
+ * `overrideFor` prefers an exact id over the family glob, so writing `DEP-*: off` is not enough: a
+ * manifest that names `DEP-001` — this repository's own `.repo-doctor.yml` does, to set a severity
+ * floor — kept the rule (and its OSV client) on. That is how a scheduled scan asking for `osv: false`
+ * still queried OSV and uploaded dependency alerts.
+ */
+export function disableFamily(config: Config, prefix: string): Config {
+  const exact = new RegExp(`^${prefix}-\\d+$`);
+  const rules: Config["rules"] = { ...config.rules };
+  for (const key of Object.keys(rules)) {
+    if (exact.test(key)) rules[key] = "off";
+  }
+  rules[`${prefix}-*`] = "off";
+  return { ...config, rules };
+}
+
 function stringList(value: unknown, path: string, warnings: string[]): string[] {
   if (value === undefined) return [];
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value;

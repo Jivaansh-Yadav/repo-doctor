@@ -9,6 +9,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import * as core from "@actions/core";
 import {
   createLlmClient,
+  disableFamily,
   createOsvClient,
   createRegistryClient,
   type Config,
@@ -63,8 +64,10 @@ export function applyInputs(config: Config, warnings: string[]): Config {
     return true;
   };
 
-  if (!readFlag("ai-review")) config.rules["AIR-001"] = "off";
-  if (!readFlag("osv")) config.rules["DEP-*"] = "off";
+  // Family-wide, not one id: `.repo-doctor.yml` may name DEP-001 itself to narrow the severity, and
+  // an exact entry wins over the family glob. An input that says "no OSV" has to mean no OSV calls.
+  if (!readFlag("ai-review")) config = disableFamily(config, "AIR");
+  if (!readFlag("osv")) config = disableFamily(config, "DEP");
   return config;
 }
 

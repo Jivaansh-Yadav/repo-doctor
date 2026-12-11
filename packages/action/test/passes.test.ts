@@ -301,8 +301,26 @@ describe("applyInputs", () => {
     coreState.inputs.set("ai-review", "false");
     coreState.inputs.set("osv", "false");
     const config = applyInputs(defaultConfig(), []);
-    expect(config.rules["AIR-001"]).toBe("off");
+    // The family glob is the switch; `overrideFor` falls through to it whenever no exact entry
+    // applies, which is the case for a config that never named these rules.
+    expect(config.rules["AIR-*"]).toBe("off");
     expect(config.rules["DEP-*"]).toBe("off");
+  });
+
+  it("wins over a per-rule entry that would otherwise keep the family on", () => {
+    // `.repo-doctor.yml` names DEP-001 to set a severity floor, and `overrideFor` prefers an exact id
+    // over the `DEP-*` glob — so the weekly scan asking for `osv: false` computed its rule set with
+    // DEP-001 still on, built an OSV client and uploaded dependency alerts anyway.
+    const base = defaultConfig();
+    base.rules["DEP-001"] = { options: { minSeverity: "high" } };
+    base.rules["AIR-001"] = { options: { maxFiles: 5 } };
+    coreState.inputs.set("osv", "false");
+    coreState.inputs.set("ai-review", "false");
+    const config = applyInputs(base, []);
+    expect(config.rules["DEP-001"]).toBe("off");
+    expect(config.rules["DEP-*"]).toBe("off");
+    expect(config.rules["AIR-001"]).toBe("off");
+    expect(config.rules["AIR-*"]).toBe("off");
   });
 
   it("records a bad input as a note instead of failing the job", () => {

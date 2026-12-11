@@ -18,6 +18,7 @@ import {
   type PassResult,
 } from "@repo-doctor/core";
 import { CHECK_NAMES, publishCheck, type GhClient } from "@repo-doctor/github";
+import { RULE_TITLES } from "@repo-doctor/rules";
 import { resolveSarifPath } from "./inputs.js";
 
 export interface ReportInput {
@@ -77,7 +78,13 @@ export async function publishReport(input: ReportInput): Promise<boolean> {
   if (sarifPath !== undefined) {
     // Written before the job can fail, so a failing run still leaves the file for the next step.
     mkdirSync(dirname(sarifPath), { recursive: true });
-    writeFileSync(sarifPath, `${JSON.stringify(toSarif(findings), null, 2)}\n`, "utf8");
+    // The rule titles are the catalogue's: code scanning names each alert after its rule, so a
+    // finding's own title would give every DEP-001 alert the name of the first package in the list.
+    writeFileSync(
+      sarifPath,
+      `${JSON.stringify(toSarif(findings, { ruleTitles: RULE_TITLES }), null, 2)}\n`,
+      "utf8",
+    );
     core.info(`repo-doctor wrote SARIF to ${sarifPath}`);
     core.setOutput("sarif", sarifPath);
   }

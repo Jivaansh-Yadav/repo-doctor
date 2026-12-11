@@ -70,6 +70,17 @@ export interface SarifOptions {
   version?: string;
   /** Repository or documentation URL. Defaults to the project home. */
   informationUri?: string;
+  /**
+   * The rule's own sentence, by rule id: the catalogue's `title`, not a finding's.
+   *
+   * Code scanning names an alert after its rule (`rule.description` in the API, `shortDescription`
+   * in the log), so this text is shared by every alert the rule ever raises. Taking it from the first
+   * finding instead — which is what a log built without this map has to do — gave every dependency
+   * alert the name of whichever vulnerable package happened to sort first: three alerts for zod,
+   * vite and vitest all read "Vulnerable dependency: vitest@2.1.9", and a reader with three open
+   * alerts could not tell which package each one was about.
+   */
+  ruleTitles?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -86,7 +97,11 @@ export function toSarifUri(path: string): string {
 }
 
 /** Rules are emitted once each, most severe first, so `ruleIndex` is a stable lookup. */
-function collectRules(findings: readonly Finding[], helpUri: string | undefined): SarifRule[] {
+function collectRules(
+  findings: readonly Finding[],
+  helpUri: string | undefined,
+  titles: Readonly<Record<string, string>> | undefined,
+): SarifRule[] {
   const byRule = new Map<string, SarifRule>();
 
   // `findings` arrives sorted most-severe-first, and one rule can fire at several severities
@@ -97,8 +112,9 @@ function collectRules(findings: readonly Finding[], helpUri: string | undefined)
     byRule.set(finding.ruleId, {
       id: finding.ruleId,
       name: finding.ruleId,
-      // The finding title is the rule's human name: one rule, one sentence, written by the rule.
-      shortDescription: { text: finding.title },
+      // The catalogue's sentence about the rule. A finding's title names the thing it found (a
+      // package, a file, a line) and changes from alert to alert, so it cannot name the rule.
+      shortDescription: { text: titles?.[finding.ruleId] ?? finding.ruleId },
       ...(helpUri === undefined ? {} : { helpUri }),
       defaultConfiguration: { level: LEVEL[finding.severity] },
       properties: { tags: ["security"] },
@@ -111,7 +127,7 @@ function collectRules(findings: readonly Finding[], helpUri: string | undefined)
 export function toSarif(findings: readonly Finding[], options: SarifOptions = {}): SarifLog {
   const sorted = sortFindings(findings);
   const informationUri = options.informationUri ?? "https://github.com/Jivaansh-Yadav/repo-doctor";
-  const rules = collectRules(sorted, `${informationUri}/blob/main/docs/Rules.md`);
+  const rules = collectRules(sorted, `${informationUri}/blob/main/docs/Rules.md`, options.ruleTitles);
   const index = new Map(rules.map((rule, position) => [rule.id, position]));
 
   const results: SarifResult[] = sorted.map((finding) => ({

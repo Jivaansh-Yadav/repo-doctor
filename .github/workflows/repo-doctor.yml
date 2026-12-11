@@ -77,7 +77,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pass: scheduled
           ai-review: "false"
-          osv: "false"
+          # The dependency check stays on: this is the only pass that reads the whole repository, so
+          # it is the only one that can close a dependency alert as well as open one. With `osv:
+          # "false"` here the weekly SARIF upload said nothing about dependencies, and code scanning
+          # reads silence as "fixed".
           sarif-file: ${{ runner.temp }}/repo-doctor.sarif
 
       - if: always()

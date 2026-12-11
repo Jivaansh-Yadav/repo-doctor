@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { Finding, PassResult } from "@repo-doctor/core";
+import { RULE_TITLES } from "@repo-doctor/rules";
 import { renderReport, toAgentReport, type Report } from "../src/formats.js";
 
 /** The `agent` shape from BUILD_GUIDE_V2 M21, written as a schema so a drift breaks a test. */
@@ -173,6 +174,27 @@ describe("other formats", () => {
     expect(sarif.version).toBe("2.1.0");
     expect(sarif.runs[0]?.results).toHaveLength(1);
     expect(sarif.runs[0]?.tool.driver.rules).toHaveLength(1);
+  });
+
+  it("names a sarif rule after the catalogued rule, not after the first finding", () => {
+    // Code scanning titles an alert with its rule's description. The CLI used to leave that empty,
+    // so `toSarif` fell back to the first finding's title, and two DEP-001 alerts for two different
+    // packages both carried the name of whichever one came first.
+    const sarif = JSON.parse(
+      renderReport(
+        reportOf([
+          finding({ ruleId: "DEP-001", title: "Vulnerable dependency: vitest@2.1.9" }),
+          finding({ id: "b".repeat(16), ruleId: "DEP-001", title: "Vulnerable dependency: zod@3.22.3" }),
+        ]),
+        "sarif",
+        false,
+      ),
+    ) as { runs: Array<{ tool: { driver: { rules: Array<{ id: string; shortDescription: { text: string } }> } } }> };
+
+    const rules = sarif.runs[0]!.tool.driver.rules;
+    expect(rules).toHaveLength(1);
+    expect(rules[0]!.shortDescription.text).toBe(RULE_TITLES["DEP-001"]);
+    expect(rules[0]!.shortDescription.text).not.toContain("vitest");
   });
 
   it("md is a table a job summary can render, with the notes folded away", () => {

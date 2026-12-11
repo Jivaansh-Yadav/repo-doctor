@@ -54915,6 +54915,15 @@ function migrateV1(input2, warnings) {
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function disableFamily(config2, prefix) {
+  const exact = new RegExp(`^${prefix}-\\d+$`);
+  const rules = { ...config2.rules };
+  for (const key of Object.keys(rules)) {
+    if (exact.test(key)) rules[key] = "off";
+  }
+  rules[`${prefix}-*`] = "off";
+  return { ...config2, rules };
+}
 function stringList(value, path, warnings) {
   if (value === void 0) return [];
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value;
@@ -55972,55 +55981,95 @@ function exactVersionFromSpec(spec) {
   if (!match?.[2]) return null;
   return { version: match[2], exact: match[1] === "" };
 }
+var SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 function escape(name) {
   return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function fromPackageLock(name, file2) {
   const entry = new RegExp(`"node_modules/${escape(name)}"\\s*:\\s*\\{`);
+  const versions = /* @__PURE__ */ new Set();
   for (let i = 0; i < file2.additions.length; i += 1) {
     const line = file2.additions[i];
     if (!line || !entry.test(line.text)) continue;
     for (let j = i; j < Math.min(i + 12, file2.additions.length); j += 1) {
       const version2 = /"version"\s*:\s*"([^"]+)"/.exec(file2.additions[j]?.text ?? "");
-      if (version2?.[1]) return version2[1];
+      if (version2?.[1]) {
+        versions.add(version2[1]);
+        break;
+      }
     }
   }
-  return null;
+  return [...versions];
 }
 function fromPnpmLock(name, file2) {
   const entry = new RegExp(`^\\s{2,}(?:'|")?${escape(name)}@([^:'"\\s(]+)`);
+  const versions = /* @__PURE__ */ new Set();
   for (const line of file2.additions) {
     const match = entry.exec(line.text);
-    if (match?.[1]) return match[1];
+    if (match?.[1]) versions.add(match[1]);
   }
-  return null;
+  return [...versions];
 }
 function fromYarnLock(name, file2) {
   const entry = new RegExp(`^(?:'|")?${escape(name)}@[^:'"]*(?:'|")?:`);
+  const versions = /* @__PURE__ */ new Set();
   for (let i = 0; i < file2.additions.length; i += 1) {
     if (!entry.test(file2.additions[i]?.text ?? "")) continue;
     for (let j = i + 1; j < Math.min(i + 6, file2.additions.length); j += 1) {
       const version2 = /^\s+version\s+"?([^"\s]+)"?/.exec(file2.additions[j]?.text ?? "");
-      if (version2?.[1]) return version2[1];
+      if (version2?.[1]) {
+        versions.add(version2[1]);
+        break;
+      }
     }
   }
-  return null;
+  return [...versions];
 }
 var LOCKFILE_READERS = [
   { pattern: /(^|\/)package-lock\.json$/, read: fromPackageLock },
   { pattern: /(^|\/)pnpm-lock\.yaml$/, read: fromPnpmLock },
   { pattern: /(^|\/)yarn\.lock$/, read: fromYarnLock }
 ];
+var JUDGED_SPEC = /^([\^~]?)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+function judgeableSpec(spec) {
+  const target = spec.trim();
+  return target === "" || target === "*" || target === "latest" || JUDGED_SPEC.test(target);
+}
+function satisfiesSpec(version2, spec) {
+  if (!SEMVER.test(version2)) return false;
+  const target = spec.trim();
+  if (target === "" || target === "*" || target === "latest") return true;
+  const pinned = JUDGED_SPEC.exec(target);
+  if (!pinned?.[2]) return false;
+  if (compareVersions(version2, pinned[2]) < 0) return false;
+  const [major, minor] = version2.split(".");
+  const [baseMajor, baseMinor] = pinned[2].split(".");
+  if (pinned[1] === "") return version2 === pinned[2];
+  if (pinned[1] === "~") return major === baseMajor && minor === baseMinor;
+  if (baseMajor !== "0") return major === baseMajor;
+  if (baseMinor !== "0") return major === "0" && minor === baseMinor;
+  return major === "0" && minor === "0";
+}
 function resolveVersion(candidate, files) {
   for (const reader of LOCKFILE_READERS) {
     const lock = files.find((file2) => reader.pattern.test(file2.path));
     if (!lock) continue;
-    const version2 = reader.read(candidate.name, lock);
-    if (version2) return { version: version2, exact: true };
+    const versions = reader.read(candidate.name, lock);
+    if (versions.length === 0) continue;
+    const satisfying = versions.filter((version2) => satisfiesSpec(version2, candidate.spec));
+    if (satisfying.length > 0) {
+      const highest = satisfying.reduce(
+        (best, version2) => compareVersions(version2, best) > 0 ? version2 : best
+      );
+      return { version: highest, exact: true };
+    }
+    if (versions.length === 1 && !judgeableSpec(candidate.spec)) {
+      return { version: versions[0], exact: true };
+    }
+    break;
   }
   return exactVersionFromSpec(candidate.spec);
 }
-var SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 function compareVersions(a, b) {
   const left = SEMVER.exec(a);
   const right = SEMVER.exec(b);
@@ -57039,15 +57088,16 @@ var LEVEL = {
 function toSarifUri(path) {
   return path.replace(/\\/g, "/").replace(/^\.?\//, "").split("/").map((segment) => encodeURIComponent(segment)).join("/");
 }
-function collectRules(findings, helpUri) {
+function collectRules(findings, helpUri, titles) {
   const byRule = /* @__PURE__ */ new Map();
   for (const finding6 of findings) {
     if (byRule.has(finding6.ruleId)) continue;
     byRule.set(finding6.ruleId, {
       id: finding6.ruleId,
       name: finding6.ruleId,
-      // The finding title is the rule's human name: one rule, one sentence, written by the rule.
-      shortDescription: { text: finding6.title },
+      // The catalogue's sentence about the rule. A finding's title names the thing it found (a
+      // package, a file, a line) and changes from alert to alert, so it cannot name the rule.
+      shortDescription: { text: titles?.[finding6.ruleId] ?? finding6.ruleId },
       ...helpUri === void 0 ? {} : { helpUri },
       defaultConfiguration: { level: LEVEL[finding6.severity] },
       properties: { tags: ["security"] }
@@ -57058,7 +57108,7 @@ function collectRules(findings, helpUri) {
 function toSarif(findings, options = {}) {
   const sorted = sortFindings(findings);
   const informationUri = options.informationUri ?? "https://github.com/Jivaansh-Yadav/repo-doctor";
-  const rules = collectRules(sorted, `${informationUri}/blob/main/docs/Rules.md`);
+  const rules = collectRules(sorted, `${informationUri}/blob/main/docs/Rules.md`, options.ruleTitles);
   const index = new Map(rules.map((rule, position) => [rule.id, position]));
   const results = sorted.map((finding6) => ({
     ruleId: finding6.ruleId,
@@ -63437,6 +63487,9 @@ var RULES = [
 ];
 var MODEL_RULES = RULES.filter((rule) => rule.needs.includes("llm"));
 var DETERMINISTIC_RULES = RULES.filter((rule) => !rule.needs.includes("llm"));
+var RULE_TITLES = Object.fromEntries(
+  RULES.map((rule) => [rule.id, rule.title])
+);
 
 // ../rules/src/fixtures.ts
 var fixtureSchema = external_exports.object({
@@ -63917,8 +63970,8 @@ function applyInputs(config2, warnings) {
     warnings.push(`${name}: \`${raw.slice(0, 20)}\` is not true or false \u2014 using true.`);
     return true;
   };
-  if (!readFlag("ai-review")) config2.rules["AIR-001"] = "off";
-  if (!readFlag("osv")) config2.rules["DEP-*"] = "off";
+  if (!readFlag("ai-review")) config2 = disableFamily(config2, "AIR");
+  if (!readFlag("osv")) config2 = disableFamily(config2, "DEP");
   return config2;
 }
 function readFixPrInput() {
@@ -63995,8 +64048,12 @@ async function publishReport(input2) {
   const sarifPath = resolveSarifPath(getInput("sarif-file") || "repo-doctor.sarif");
   if (sarifPath !== void 0) {
     (0, import_node_fs2.mkdirSync)((0, import_node_path3.dirname)(sarifPath), { recursive: true });
-    (0, import_node_fs2.writeFileSync)(sarifPath, `${JSON.stringify(toSarif(findings), null, 2)}
-`, "utf8");
+    (0, import_node_fs2.writeFileSync)(
+      sarifPath,
+      `${JSON.stringify(toSarif(findings, { ruleTitles: RULE_TITLES }), null, 2)}
+`,
+      "utf8"
+    );
     info(`repo-doctor wrote SARIF to ${sarifPath}`);
     setOutput("sarif", sarifPath);
   }

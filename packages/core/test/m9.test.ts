@@ -82,14 +82,17 @@ describe("toSarif", () => {
   });
 
   it("links every result to its rule and emits each rule once", () => {
-    const log = toSarif([
-      finding({ id: "a" }),
-      finding({ id: "b", line: 20 }),
-      finding({ id: "c", ruleId: "DEP-001", severity: "high", category: "dependencies" }),
-    ]);
+    const log = toSarif(
+      [
+        finding({ id: "a" }),
+        finding({ id: "b", line: 20 }),
+        finding({ id: "c", ruleId: "DEP-001", severity: "high", category: "dependencies" }),
+      ],
+      { ruleTitles: { "SEC-001": "AWS access key id committed", "DEP-001": "Known advisory" } },
+    );
     const run = log.runs[0]!;
     expect(run.tool.driver.rules.map((rule) => rule.id)).toEqual(["DEP-001", "SEC-001"]);
-    expect(run.tool.driver.rules[1]!.shortDescription.text).toBe("AWS access key committed");
+    expect(run.tool.driver.rules[1]!.shortDescription.text).toBe("AWS access key id committed");
     expect(run.tool.driver.rules[1]!.helpUri).toBe(
       "https://github.com/Jivaansh-Yadav/repo-doctor/blob/main/docs/Rules.md",
     );
@@ -97,6 +100,36 @@ describe("toSarif", () => {
     for (const result of run.results) {
       expect(run.tool.driver.rules[result.ruleIndex]!.id).toBe(result.ruleId);
     }
+  });
+
+  it("names the rule once instead of naming it after the first finding", () => {
+    // Code scanning shows `shortDescription` as the alert's name and keeps finding titles out of it.
+    // Deriving the name from the first finding of the rule therefore labelled every dependency alert
+    // with whichever vulnerable package sorted first: three open alerts for zod, vite and vitest all
+    // read "Vulnerable dependency: vitest@2.1.9", and the reader could not tell them apart.
+    const log = toSarif(
+      [
+        finding({ id: "a", ruleId: "DEP-001", category: "dependencies", title: "Vulnerable dependency: vitest@2.1.9" }),
+        finding({ id: "b", ruleId: "DEP-001", category: "dependencies", title: "Vulnerable dependency: vite@5.4.21" }),
+        finding({ id: "c", ruleId: "DEP-001", category: "dependencies", title: "Vulnerable dependency: zod@3.22.3" }),
+      ],
+      { ruleTitles: { "DEP-001": "Known advisory on an added or changed dependency" } },
+    );
+    const run = log.runs[0]!;
+
+    expect(run.tool.driver.rules).toHaveLength(1);
+    expect(run.tool.driver.rules[0]!.shortDescription.text).toBe(
+      "Known advisory on an added or changed dependency",
+    );
+    // Each result still says which package it is about: the message is where the difference lives.
+    for (const [index, pkg] of ["vitest@2.1.9", "vite@5.4.21", "zod@3.22.3"].entries()) {
+      expect(run.results[index]!.message.text.startsWith(`Vulnerable dependency: ${pkg}. `)).toBe(true);
+    }
+  });
+
+  it("falls back to the rule id when it is not given a title", () => {
+    const log = toSarif([finding()]);
+    expect(log.runs[0]!.tool.driver.rules[0]!.shortDescription.text).toBe("SEC-001");
   });
 
   it("gives a rule that fires at several severities its worst level", () => {
