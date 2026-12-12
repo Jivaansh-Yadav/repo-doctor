@@ -25,6 +25,7 @@
     "quiet": "tsx bench/quiet/run.ts",
     "smoke": "node scripts/smoke.mjs",
     "build": "pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter repo-doctor-cli build",
+"deploy:worker": "pnpm --filter @repo-doctor/worker exec wrangler deploy --var ENVIRONMENT:production",
     "check": "pnpm lint && pnpm links && pnpm typecheck && pnpm test && pnpm rules:check && pnpm rules:pointers && pnpm bench && pnpm gauntlet && pnpm build",
     "dev": "pnpm --filter @repo-doctor/dashboard dev",
     "dev:worker": "pnpm --filter @repo-doctor/worker dev",

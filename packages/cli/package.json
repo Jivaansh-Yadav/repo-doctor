@@ -1,6 +1,6 @@
 {
   "name": "repo-doctor-cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "license": "MIT",
   "description": "Deterministic security review for AI-assisted repositories: check a diff before you commit, scan a repository, and scaffold the config an agent needs.",
@@ -26,7 +26,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "node ./scripts/bundle.mjs"
+    "build": "node ./scripts/bundle.mjs",
+    "prepack": "node ./scripts/bundle.mjs"
   },
   "devDependencies": {
     "@repo-doctor/core": "workspace:*",

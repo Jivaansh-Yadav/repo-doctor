@@ -128,6 +128,29 @@ opening the log, and the same check is what the dashboard's workflow card reads 
 Repo Health Report issue, pushes the badge JSON to `repo-doctor-data`, and uploads SARIF. Dogfooding
 is the only way to find out that an output stopped working.
 
+## Deploying
+
+The Worker — with the dashboard built into its assets — and the database migrations ship from
+`.github/workflows/deploy.yml` on every push to `main`: `pnpm typecheck`, the dashboard build, then
+`pnpm run deploy:worker`.
+
+```bash
+pnpm run deploy:worker                              # the same command, by hand
+pnpm run deploy:worker -- --var DASHBOARD_ORIGIN=…   # a deployment with its own origin
+```
+
+That script exists because `wrangler deploy` cannot run from the workspace root: it answers
+`The Cloudflare application detection logic has been run in the root of a workspace instead of
+targeting a specific project`, and a Cloudflare Workers Build connected to this repository runs its
+deploy command at the root by default — so the build succeeds, the deploy has nothing to deploy, and
+the log ends in a failed deploy after a green build. A Workers Build has to be pointed at
+`pnpm run deploy:worker` instead of `npx wrangler deploy` (which also pulls a wrangler from the
+network rather than the pinned one).
+
+Only one of the two should be live. A Workers Build and `deploy.yml` both fire on the same push and
+race to publish the same Worker; `deploy.yml` is the one that typechecks first and passes
+`ENVIRONMENT:production`, which the `[vars]` block in `wrangler.toml` leaves at `development`.
+
 ## Releasing
 
 [release-please](https://github.com/googleapis/release-please) reads conventional commits on `main`:
@@ -143,6 +166,43 @@ It keeps one open pull request titled `chore(main): release X.Y.Z`. Merging it w
 bumps `package.json` and the worker's reported version (`apps/worker/src/index.ts`, which carries an
 `x-release-please-version` marker), and creates tag `vX.Y.Z` — `include-component-in-tag: false`
 keeps the tag free of the package-name prefix, so `uses: …/packages/action@v1.2.3` is the pin.
+
+### The npm package
+
+`repo-doctor-cli` is published by the Release workflow, in the same run that tags the version.
+release-please moves `packages/cli/package.json` through `extra-files` in
+`release-please-config.json`, so the tarball always carries the version its tag names — the two used
+to drift, and the registry sat on 0.5.0 while the repository was already at 0.6.0, because nothing
+bumped a package the manifest did not track.
+
+After release-please creates the release, the `npm` job runs in `packages/cli`:
+
+```bash
+pnpm publish --access public --provenance --no-git-checks
+```
+
+with `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` — an npm **Automation** token, which is 2FA-exempt,
+or a granular token with read/write on the package. A GitHub token cannot publish to npm; separate
+registry, separate credentials. Without the secret the job fails at the publish step and the tag
+still exists, so a release can be published afterwards by hand.
+
+`pnpm publish` rather than `npm publish` because it rewrites `workspace:*` as it packs, so no
+consumer ever sees a protocol npm cannot resolve. `prepack` runs the esbuild bundle first: `dist/`
+is git-ignored and npm is the only place it ships, so a publish without it produces a tarball whose
+`main` does not resolve and whose bin exits `3` with "dist/index.cjs is missing". The packed tarball
+is four files — `dist/index.cjs`, `bin/repo-doctor.mjs`, `package.json`, `README.md`.
+
+Publishing by hand, from a checkout of the tag:
+
+```bash
+pnpm install
+cd packages/cli
+pnpm pack --dry-run          # the four files above, before they become immutable
+NODE_AUTH_TOKEN=… pnpm publish --access public --no-git-checks
+```
+
+An interactive token with 2FA on the account also needs `--otp=<code>`; an Automation token does
+not. Publish at the tag, or the tarball's version and its contents disagree.
 
 ### The `v1` tag
 

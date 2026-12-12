@@ -1,5 +1,10 @@
 name: Release
 
+# Two jobs, one run, in this order. release-please keeps a pull request open from conventional
+# commits; merging it tags `vX.Y.Z` and creates the release, and the job after it publishes the CLI
+# with that same version. They have to be one workflow: a release created by release-please uses
+# `GITHUB_TOKEN`, and GitHub starts no workflow from an event that token caused — a separate
+# `on: release` publish workflow compiles, reviews cleanly and never runs.
 on:
   push:
     branches: [main]
@@ -13,9 +18,50 @@ jobs:
     name: release-please
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      - id: release
+        uses: googleapis/release-please-action@v5
         with:
           # Opens a release PR from conventional commits; merging it tags the version.
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  npm:
+    name: npm
+    needs: release-please
+    # Only on the merge that released something, not on every push to main.
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # `--provenance` signs the tarball against this workflow run, so an install can be traced back
+      # to the commit and the run that produced it.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck the CLI
+        run: pnpm --filter repo-doctor-cli typecheck
+
+      # `pnpm publish`, not `npm publish`: it rewrites the `workspace:*` specifiers as it packs, so a
+      # consumer never sees a protocol npm cannot resolve. `prepack` builds `dist/index.cjs` first.
+      # `--no-git-checks` because the release commit is checked out detached at the tag.
+      - name: Publish
+        working-directory: packages/cli
+        run: pnpm publish --access public --provenance --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
