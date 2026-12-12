@@ -13,7 +13,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { EXIT, type Io } from "../io.js";
-import { ApiFailure, apiBase, apiJson, readCredentials } from "../session.js";
+import { ApiFailure, apiBase, apiJson, readCredentials, reportUrlFor } from "../session.js";
 
 const run = promisify(execFile);
 
@@ -180,6 +180,7 @@ export async function remoteScan(
           scanned: scored,
           repo: fullName,
           branch: accepted.branch ?? null,
+          reportUrl: reportUrlFor(apiBase(io), owner, repo),
           ...(failure === null ? {} : { reason: failure }),
           ...(latest ?? {}),
         },
@@ -211,5 +212,6 @@ export async function remoteScan(
   if (partial) {
     io.out(`  Partial scan: ${stored?.scanStatus?.message ?? "part of the tree was not read."}`);
   }
+  io.out(`  Full report: ${reportUrlFor(apiBase(io), owner, repo)}`);
   return EXIT.ok;
 }

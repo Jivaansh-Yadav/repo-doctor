@@ -190,11 +190,15 @@ export function findingsMarkdown(report: Report): string {
 }
 
 /**
- * A prompt for a coding agent: the findings, what each rule wants, and the order to fix them in.
+ * A prompt for a coding agent: the findings as a table, what each rule wants, and the order to fix
+ * them in.
  *
  * It is deliberately a brief and not a data dump — an agent given a score and a severity table has
- * to guess what to change, so every entry names the file, the line and the fix from the rule's own
- * docs. Nothing here is invented: a rule with no `fix` text is skipped from the instruction.
+ * to guess what to change. The two tables carry the whole instruction: one row per finding (where it
+ * is, which rule, which line on GitHub) and one row per rule (how bad, when, and the fix from the
+ * rule's own docs). A prose list made a reader re-read the same sentence for every occurrence of a
+ * rule; a table keeps one line per item and repeats nothing. Nothing here is invented: a rule with
+ * no `fix` text falls back to what it catches rather than to a fix this file made up.
  */
 export function agentBrief(report: Report, options: { url?: string } = {}): string {
   const targets = report.prescriptions;
@@ -211,21 +215,46 @@ export function agentBrief(report: Report, options: { url?: string } = {}): stri
 
   if (targets.length === 0) {
     lines.push("", "Nothing is open on the last full scan, so there is nothing to fix.");
+    gap(lines);
+    lines.push("---");
+    if (options.url) lines.push(`Report: ${options.url}`);
+    lines.push(`Generated ${fullDate(report.generatedAt)} by repo-doctor.`);
+    return lines.join("\n");
   }
 
-  targets.forEach((item, index) => {
+  // Findings are listed in the order the rules are ranked, so a reader can work down both tables at
+  // once instead of matching one order against another.
+  const rank = new Map<string, number>();
+  targets.forEach((item, index) => rank.set(item.rule, index));
+  const ordered = [...report.ledger].sort(
+    (a, b) => (rank.get(a.rule) ?? targets.length) - (rank.get(b.rule) ?? targets.length),
+  );
+
+  gap(lines);
+  lines.push("### Findings", "", "| Severity | Rule | Where | Finding |", "| :-- | :-- | :-- | :-- |");
+  for (const finding of ordered) {
+    const where = `${finding.path}:${finding.line}`;
     lines.push(
-      "",
-      `## ${index + 1}. ${item.rule} — ${item.ruleTitle}`,
-      "",
-      `${SEVERITY_LABEL[item.severity]} · ${PRIORITY_LABEL[item.priority]} · ${plural(item.count, "finding")}`,
-      "",
-      `Where: ${item.files.map((file) => `${file.path}:${file.line}`).join(", ")}`,
+      `| ${SEVERITY_LABEL[finding.severity]} | ${inlineCode(finding.rule)} | ` +
+        `${finding.fileUrl === "" ? inlineCode(where) : `[${inlineCode(where)}](${finding.fileUrl})`} | ` +
+        `${cell(finding.title)} |`,
     );
-    // The rule's `catches` is often the title again; repeating it in a prompt reads as a stutter.
-    if (item.catches !== "" && item.catches !== item.ruleTitle) lines.push(`Catches: ${item.catches}`);
-    lines.push(`Do: ${item.fix}`);
-    if (item.firstUrl !== "") lines.push("", `Line on GitHub: ${item.firstUrl}`);
+  }
+
+  gap(lines);
+  lines.push(
+    "### What each rule wants",
+    "",
+    "| # | Severity | Rule | Priority | Findings | Fix |",
+    "| --: | :-- | :-- | :-- | --: | :-- |",
+  );
+  targets.forEach((item, index) => {
+    const rule = `${inlineCode(item.rule)} — ${cell(item.ruleTitle)}`;
+    const fix = item.fix === "" ? cell(item.catches) : cell(item.fix);
+    lines.push(
+      `| ${index + 1} | ${SEVERITY_LABEL[item.severity]} | ${rule} | ${PRIORITY_LABEL[item.priority]} | ` +
+        `${item.count} | ${fix === "" ? "—" : fix} |`,
+    );
   });
 
   gap(lines);

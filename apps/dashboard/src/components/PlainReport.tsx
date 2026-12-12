@@ -5,6 +5,7 @@ import { relativeTime } from "../format.js";
 import { Card, MicroLabel } from "./ui.js";
 import { CopyButton } from "./Copy.js";
 import { InlineMarkdown } from "./RichText.js";
+import { useQueryValue } from "../url-state.js";
 import {
   plainCategory,
   plainFixPrompt,
@@ -28,12 +29,25 @@ function fileUrl(fullName: string, file: { path: string; line: number; sha: stri
   return `https://github.com/${fullName}/blob/${file.sha}/${file.path}${file.line ? `#L${file.line}` : ""}`;
 }
 
-function PlainFix({ report, item, index }: { report: Report; item: Prescription; index: number }) {
-  const [open, setOpen] = useState(false);
+function PlainFix({
+  report,
+  item,
+  index,
+  open,
+  onToggle,
+}: {
+  report: Report;
+  item: Prescription;
+  index: number;
+  /** Whether this fix's "where it is" detail is showing — one at a time, and the one is in the URL. */
+  open: boolean;
+  onToggle: () => void;
+}) {
   const tone = SEVERITY_TONE[item.severity];
 
   return (
-    <article className="plain-fix" data-severity={item.severity}>
+    <article className="plain-fix" data-severity={item.severity} data-glow="">
+      <span className="glow" aria-hidden="true" />
       <div className="plain-fix-head">
         <span className="plain-fix-index" aria-hidden="true">
           {String(index + 1).padStart(2, "0")}
@@ -56,7 +70,7 @@ function PlainFix({ report, item, index }: { report: Report; item: Prescription;
 
       <div className="plain-fix-actions">
         <CopyButton value={() => plainFixPrompt(report, item)} label="Copy the prompt for this fix" />
-        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <button type="button" className="link" aria-expanded={open} onClick={onToggle}>
           {open ? "Hide the technical detail" : "Show me where"}
         </button>
       </div>
@@ -103,6 +117,9 @@ export function PlainReport({
   onClinical?: () => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
+  /* One fix's detail is open at a time, and which one is in the URL: `?fix=GIT-001` is a link to
+     the file and line of that fix, not to the top of the page. */
+  const [fix, setFix] = useQueryValue("fix", "");
   const verdict = plainVerdict(report);
   const serious = report.counts.critical + report.counts.high;
   const moderate = report.counts.medium;
@@ -117,7 +134,8 @@ export function PlainReport({
 
   return (
     <div className="plain">
-      <section className="plain-verdict" data-tone={verdict.tone}>
+      <section className="plain-verdict" data-tone={verdict.tone} data-glow="">
+        <span className="glow" aria-hidden="true" />
         <div className="plain-verdict-main">
           <p className="plain-kicker">
             Plain reading · score {report.score}/100, {plainScoreWord(report.score)}
@@ -151,7 +169,14 @@ export function PlainReport({
           </header>
 
           {report.prescriptions.map((item, index) => (
-            <PlainFix key={item.rule} report={report} item={item} index={index} />
+            <PlainFix
+              key={item.rule}
+              report={report}
+              item={item}
+              index={index}
+              open={fix === item.rule}
+              onToggle={() => setFix(fix === item.rule ? "" : item.rule)}
+            />
           ))}
         </section>
       ) : null}

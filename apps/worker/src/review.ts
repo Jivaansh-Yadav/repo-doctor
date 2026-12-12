@@ -48,6 +48,12 @@ export interface ReviewDeps {
   registry?: RegistryClient;
   analytics?: AnalyticsSink;
   now?: () => number;
+  /**
+   * Where the dashboard shows this repository. Every check run and every comment links to it, so a
+   * reader who meets the bot in GitHub has a way through to the page that has the whole report.
+   * Absent when the deployment names no public origin (an Action run without a dashboard).
+   */
+  reportUrl?: (owner: string, repo: string) => string | undefined;
 }
 
 export interface Collection {
@@ -224,6 +230,9 @@ export async function reviewPullRequest(deps: ReviewDeps, job: ReviewJob): Promi
       conclusion: verdict,
       stats: collection.stats,
     });
+    // One address for both places a reader arrives from: the check's Details button and the comment
+    // it posts. Absent when this deployment names no origin, and then neither carries a link.
+    const reportUrl = deps.reportUrl?.(job.owner, job.repo);
 
     await publishCheck(deps.client, {
       ...ref,
@@ -232,6 +241,7 @@ export async function reviewPullRequest(deps: ReviewDeps, job: ReviewJob): Promi
       title: checkTitle(verdict, collection.findings.length),
       summary,
       annotations: toAnnotations(collection.findings),
+      ...(reportUrl === undefined ? {} : { detailsUrl: reportUrl }),
     });
 
     try {
@@ -243,6 +253,7 @@ export async function reviewPullRequest(deps: ReviewDeps, job: ReviewJob): Promi
           conclusion: verdict,
           findings: collection.findings,
           notes: collection.notes,
+          ...(reportUrl === undefined ? {} : { reportUrl }),
         }),
         comments: toReviewComments(collection.findings),
         files: collection.files,

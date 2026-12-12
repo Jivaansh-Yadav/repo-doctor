@@ -145,7 +145,7 @@ export async function approveCode(userCode: string, label: string): Promise<{ lo
 }
 
 /** Where "Sign in with GitHub" goes: the Worker starts the exchange and comes back to the app. */
-export function signInUrl(next = "/#/connect"): string {
+export function signInUrl(next = "/connect"): string {
   return `${BASE}/api/auth/login?next=${encodeURIComponent(next)}`;
 }
 

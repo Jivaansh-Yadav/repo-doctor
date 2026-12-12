@@ -9,6 +9,7 @@
  */
 
 import type {
+  Conclusion,
   Finding,
   Pass,
   ReportReview,
@@ -165,8 +166,20 @@ export interface DayCell {
 }
 
 export interface Series {
-  /** Oldest first: the order a chart reads. */
-  points: Array<{ at: string; score: number; findings: number; pullNumber: number | null; pass: Pass }>;
+  /** Oldest first: the order a chart reads. Each point carries what a hover needs to say: the score
+      alone is one number, and the pass it scored is the thing a reader asks about next. */
+  points: Array<{
+    at: string;
+    score: number;
+    findings: number;
+    pullNumber: number | null;
+    pass: Pass;
+    counts: SeverityCounts;
+    conclusion: Conclusion;
+    /** The commit the pass scored, and the ref it ran on. */
+    sha: string;
+    ref: string;
+  }>;
   weeks: WeekBucket[];
   days: DayCell[];
   /** Score at the start of the window and now, for the trend sentence. */
@@ -233,6 +246,10 @@ function buildSeries(reviews: readonly ReportReview[], weeks: number): Series {
       findings: review.findings.length,
       pullNumber: review.pullNumber,
       pass: review.pass,
+      counts: review.counts,
+      conclusion: review.conclusion,
+      sha: review.commitSha,
+      ref: review.ref,
     })),
     weeks: buckets,
     days: [...days.values()],

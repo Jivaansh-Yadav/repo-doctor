@@ -93,6 +93,16 @@ describe("the not-found handler", () => {
     expect(assets.seen).toEqual(["/acme/api"]);
   });
 
+  it("hands a repository whose name has a dot to the same shell", async () => {
+    // `/r/acme/api.js` is a page, not a file. The asset layer's SPA fallback only answers requests
+    // that match no file, and nothing in `dist/` is called `api.js`, so this reaches the shell.
+    const assets = fakeAssets();
+    const response = await createApp().fetch(request("/r/acme/api.js"), envWith(assets.binding));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(assets.seen).toEqual(["/r/acme/api.js"]);
+  });
+
   it("keeps an unknown API path JSON, not the shell", async () => {
     const assets = fakeAssets();
     const response = await createApp().fetch(request("/api/public/nope"), envWith(assets.binding));

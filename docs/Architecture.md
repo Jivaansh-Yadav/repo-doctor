@@ -133,12 +133,13 @@ two clients.
 | Commit pass orchestration                  | `apps/worker/src/commit-pass.ts`                                |
 | Command parsing and authorization          | `apps/worker/src/commands.ts`                                   |
 | Review orchestration and error reporting   | `apps/worker/src/review.ts`                                     |
+| Where a report lives, for every link       | `apps/worker/src/urls.ts`                                       |
 | Dedupe, rate limit, routing                | `apps/worker/src/index.ts`                                      |
 | Persistence (optional)                     | `apps/worker/src/supabase-store.ts`                             |
 
 ## The worker
 
-Hono, four routes:
+Hono; the public routes, which the dashboard reads without a session:
 
 | Route                                        | Purpose                                         |
 | -------------------------------------------- | ----------------------------------------------- |

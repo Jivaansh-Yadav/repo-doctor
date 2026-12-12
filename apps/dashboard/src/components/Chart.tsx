@@ -32,14 +32,15 @@ export function ChartTitle({ slot, children }: { slot: ChartSlot; children: Reac
  * jump link. The old nav said Overview / Findings / History / Commits / Workflows and told a reader
  * nothing about how those sections relate; these four say what the page is arguing.
  *
- * `base` is the route the report is being read at (`#/r/owner/name`). The section is appended to it
- * rather than written on its own: a bare `#findings` would be read by the router as a route, which
- * is how these links used to send a reader to the portfolio.
+ * `base` is the path the report is being read at (`/r/owner/name`). The section is appended as a
+ * fragment, which is what a browser already knows how to scroll to; the handler below only replaces
+ * the browser's own jump with one that measures the sticky chrome, and records the section without
+ * adding a history entry.
  */
 export function ChartIndex({ base }: { base: string }) {
   function jump(event: MouseEvent<HTMLAnchorElement>, id: string, href: string) {
     // A modified click belongs to the browser: middle-click and cmd-click open the link elsewhere,
-    // and the router handles that URL the same way on arrival.
+    // and that URL lands on the section by itself, because the fragment is real.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     if (!scrollToSection(id)) return;
     event.preventDefault();

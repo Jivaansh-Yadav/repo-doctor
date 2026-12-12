@@ -115,7 +115,7 @@ export function PortfolioView({
                 id: "link",
                 label: "Link to this page",
                 hint: "URL",
-                value: () => `${window.location.origin}${window.location.pathname}#/`,
+                value: () => `${window.location.origin}/portfolio`,
               },
             ]}
           />

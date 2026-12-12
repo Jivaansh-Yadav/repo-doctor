@@ -1066,29 +1066,38 @@ hr {
   padding: 4px 10px;
 }
 
+/* One row: who you are, the way out of the theme, and what version this is. It used to be two rows
+   plus a status badge, which made the quietest corner of the rail the busiest — the badge repeated
+   what the banner already says when the data is a sample, and the version had a row's worth of
+   weight for a fact nobody reads twice. The sign-in link is the only thing that needs the width, so
+   it takes it and the two controls sit beside it. */
 .rail-foot {
   display: flex;
-  /* Two rows, not one: the sign-in link and the three small chips are more than the rail's width
-     can hold, and a squeezed row used to break "Connect GitHub" across two lines mid-phrase. */
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  padding: 12px 6px 0;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 0;
   border-top: 1px solid var(--line-hair);
   color: var(--text-tertiary);
 }
 
-.rail-foot-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.rail-foot .rail-user,
+.rail-foot .rail-signin {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.rail-foot-end {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.rail-foot .theme-switch {
+  flex: none;
+}
+
+.rail-version {
+  flex: none;
+  color: var(--text-tertiary);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+  /* Nothing to click, and the full weight of a label would make it look like one. */
+  user-select: none;
 }
 
 .main {
@@ -1123,6 +1132,12 @@ hr {
 .banner strong {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+/* A sign-in that failed is not the same notice as sample data: the amber rule is for "read this",
+   the critical one is for "this did not happen". */
+.banner--critical {
+  border-left-color: var(--sev-critical);
 }
 
 .banner code {
@@ -2337,6 +2352,82 @@ tr:hover .copy--icon,
   background: var(--line-soft);
 }
 
+/* ---- one row per severity -------------------------------------------------
+   The rows are a grid so the tracks line up at every width the card takes: a dot, the level's name,
+   the bar that stretches, the number. An empty level keeps its track and dims its label — the track
+   is the point, and a row that vanished would take the card's height with it. */
+
+.sev-rows {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sev-row {
+  display: grid;
+  grid-template-columns: 6px 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--text-2xs);
+}
+
+.sev-row-name {
+  color: var(--text-secondary);
+  text-transform: capitalize;
+}
+
+.sev-row-track {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.sev-row-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.sev-row-fill--critical {
+  background: var(--sev-critical);
+}
+
+.sev-row-fill--high {
+  background: var(--sev-high);
+}
+
+.sev-row-fill--medium {
+  background: var(--sev-medium);
+}
+
+.sev-row-fill--low {
+  background: var(--sev-low);
+}
+
+.sev-row-fill--info {
+  background: var(--sev-info);
+}
+
+.sev-row-count {
+  min-width: 16px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+}
+
+.sev-row.is-zero .sev-row-name,
+.sev-row.is-zero .sev-row-count {
+  color: var(--text-tertiary);
+  font-weight: 400;
+}
+
 /* ---------------------------------------------------------------- distribution */
 
 .dist {
@@ -3411,6 +3502,168 @@ tr:hover .copy--icon,
   fill: var(--line-strong);
 }
 
+/* ---------------------------------------------------------------- chart hover */
+
+/* The frame is the hover surface. The SVG keeps its aspect ratio at every width the card takes, so
+   a percentage of the frame lands on the same place as a coordinate in the drawing — which is what
+   lets the tooltip sit on a point without measuring anything at runtime. */
+.chart-frame {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.chart-frame:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Invisible, not absent: every point owns a column of the plot so the pointer does not have to
+   find a two-pixel dot to read what it scored. */
+.chart-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+
+/* The plot's own backdrop, under every mark. Without it a pointer between two points — or in the
+   padding, or over a gridline — lands on the SVG's background and the chart reads as dead. */
+.chart-surface {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.chart-cursor {
+  pointer-events: none;
+}
+
+.chart-cross {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.5;
+}
+
+.dot-active {
+  fill: var(--surface-card);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 3px;
+  min-width: 150px;
+  max-width: min(250px, calc(100vw - 24px));
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+  animation: chart-tip-in 110ms ease-out;
+}
+
+/* Near an edge the card opens the other way, and near the top it drops below its point, so the
+   reading never leaves the chart's own space. */
+.chart-tip--start {
+  transform: translate(0, calc(-100% - 12px));
+}
+
+.chart-tip--end {
+  transform: translate(-100%, calc(-100% - 12px));
+}
+
+.chart-tip--below {
+  transform: translate(-50%, 12px);
+}
+
+.chart-tip--below.chart-tip--start {
+  transform: translate(0, 12px);
+}
+
+.chart-tip--below.chart-tip--end {
+  transform: translate(-100%, 12px);
+}
+
+@keyframes chart-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.chart-tip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chart-tip-kind {
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.chart-tip-when {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.chart-tip-score {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.chart-tip-score span {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.chart-tip-line {
+  color: var(--text-secondary);
+}
+
+.chart-tip-line--mono {
+  max-width: 210px;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The comparison line: what this pass changed against the one before it, tinted by direction
+   because "-4 points" and "+4 points" are opposite news in the same sentence shape. It wraps
+   rather than clipping: the tooltip is 250px wide and this sentence is longer than that. */
+.chart-tip-delta {
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.chart-tip-delta.is-up {
+  color: var(--tone-good);
+}
+
+.chart-tip-delta.is-down {
+  color: var(--tone-bad);
+}
+
 .chart-legend {
   display: flex;
   align-items: center;
@@ -3567,6 +3820,14 @@ tr:hover .copy--icon,
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The worst-files card is a shortlist beside a long Treatment card, not a second ledger. It keeps the
+   height of the three rows it shows and scrolls the rest, so a repository with forty dirty files does
+   not drag the row it sits in down the page. 168px is the three-row card plus the scroll region's own
+   end padding; the fade and the scrollbar do the telling. */
+.card--files {
+  --card-max-h: 168px;
 }
 
 .file-list li {
@@ -3899,6 +4160,14 @@ tr:hover .copy--icon,
 
 .commits-table tbody tr:hover td {
   background: var(--surface-sunken);
+}
+
+/* The pass history is a log, not a page: the card keeps ten rows in view and scrolls the rest, with
+   the column headers pinned to the top of the region so a row read near the bottom still says what
+   its columns are. 486px is the card head, the sticky header row and ten 36px rows; `64vh` keeps a
+   short laptop window from showing a card taller than the screen. */
+.card--commits {
+  --card-max-h: min(486px, 64vh);
 }
 
 /* Wording that only exists in a stacked layout, where the column header that used to explain the
@@ -4518,8 +4787,12 @@ tr:hover .copy--icon,
 
 /* Truly centred: the two controls either side are different widths, so letting the lockup share
    their row with `flex: 1` put it a few pixels off the middle of the screen. */
-.mobile-bar .theme-toggle {
+.mobile-bar .theme-switch {
   margin-left: auto;
+  /* Slightly larger than in the rail foot: it is the only control on the right of a 52px bar, and at
+     26px it read as a chip rather than the bar's matching pair with the menu button. */
+  width: 28px;
+  height: 28px;
 }
 
 .mobile-bar .brand {
@@ -4555,33 +4828,97 @@ tr:hover .copy--icon,
   display: none;
 }
 
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 7px;
+/* The switch is round because it holds one mark, not a label: a pill around a sun would read as a
+   button with a missing word. 26px keeps it off the pointer's way in the rail foot and still gives
+   the disc room to be a disc at 18px inside. */
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--line-hair);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 600;
   cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
 
-.theme-toggle:hover {
+.theme-switch:hover {
   border-color: var(--line-strong);
   color: var(--text-primary);
 }
 
-.theme-toggle svg {
-  width: 13px;
-  height: 13px;
+.theme-switch svg {
+  width: 18px;
+  height: 18px;
+  overflow: visible;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.7;
   stroke-linecap: round;
+}
+
+/* Both marks are the same two shapes at different phases, so the switch is a transition rather than
+   a redraw: the mask's cut circle slides in to bite a crescent out of the disc while the rays shrink
+   and turn away. The plate and the cut are pure black and white because a mask reads luminance —
+   inheriting `currentColor` would leave a grey bite that never fully removes the disc. */
+.theme-switch-mask-plate {
+  fill: #fff;
+  stroke: none;
+}
+
+.theme-switch-cut {
+  fill: #000;
+  stroke: none;
+  transform-box: view-box;
+  transform: translate(26px, 0);
+  transition: transform var(--dur-3) var(--ease-out);
+}
+
+.theme-switch-disc {
+  fill: currentColor;
+  stroke: none;
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform var(--dur-3) var(--ease-out);
+}
+
+.theme-switch-rays {
+  stroke: currentColor;
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    opacity var(--dur-2) var(--ease);
+}
+
+/* The sun's rays sit outside the disc; a moon has none, so they retreat toward the centre and fade
+   instead of being unmounted mid-animation. */
+[data-theme="dark"] .theme-switch-rays {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.32);
+}
+
+[data-theme="dark"] .theme-switch-cut {
+  transform: translate(3.4px, -2.4px);
+}
+
+[data-theme="dark"] .theme-switch-disc {
+  transform: rotate(-16deg) scale(1.04);
+}
+
+/* A mask move is not a hint, it is a state, and a reader who asked for less motion still has to see
+   which theme is on. The shapes jump to their end state; the colour change carries the click. */
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-cut,
+  .theme-switch-disc,
+  .theme-switch-rays {
+    transition: none;
+  }
 }
 
 /* ---------------------------------------------------------------- responsive */
@@ -6314,8 +6651,13 @@ body::after {
    sits under that pointer. On the dark theme the page is flat slabs and hairlines, so a highlight
    that travels with the cursor says "this is the panel you are reading" without moving anything —
    no lift, no border change, no layout. `glow.ts` writes `--glow-x` and `--glow-y` as pixels from
-   the surface's own corner, at most once per frame, for one surface at a time. */
+   the surface's own corner, at most once per frame, for one surface at a time.
 
+   One light for every surface. The radius was once tied to the area of the thing it lit — a card got
+   170px because it is six times a KPI cell — and that made one gesture read as two different
+   effects depending on which panel the cursor crossed. A KPI cell, a card and a plain-reading card
+   now throw the identical circle: same radius, same mix, so the light behaves like one part of the
+   product rather than a per-component decision. */
 [data-glow] {
   position: relative;
   --glow-color: var(--glow-tone, var(--accent));
@@ -6324,10 +6666,14 @@ body::after {
   --glow-bleed: color-mix(in srgb, var(--glow-color) 2.5%, transparent);
 }
 
-/* A card is six times the area of a KPI cell, so its light has to be wider to read as the same
-   intensity — otherwise the cursor looks like it is holding a torch on a wall. */
-[data-glow].card {
-  --glow-size: 170px;
+/* The plain reading colours its own surfaces: a fix throws the colour of its severity, a verdict the
+   colour of what it concluded. Only the tone changes; the circle is the same one everywhere. */
+[data-glow].plain-fix {
+  --glow-tone: var(--fix-sev);
+}
+
+[data-glow].plain-verdict {
+  --glow-tone: var(--plain-tone);
 }
 
 /* Dark is the theme with room for light: the same accent at roughly three times the mix is a
@@ -6337,12 +6683,6 @@ body::after {
   --glow-size: 100px;
   --glow-tint: color-mix(in srgb, var(--glow-color) 16%, transparent);
   --glow-bleed: color-mix(in srgb, var(--glow-color) 4.5%, transparent);
-}
-
-[data-theme="dark"] [data-glow].card {
-  --glow-size: 200px;
-  --glow-tint: color-mix(in srgb, var(--glow-color) 26%, transparent);
-  --glow-bleed: color-mix(in srgb, var(--glow-color) 7%, transparent);
 }
 
 /* The layer is a child element rather than a pseudo-element: `.kpi.corner` and `.card--scroll`
@@ -6722,7 +7062,8 @@ body::after {
 
 @media print {
   .atmosphere,
-  .toaster {
+  .toaster,
+  .glow {
     display: none !important;
   }
 

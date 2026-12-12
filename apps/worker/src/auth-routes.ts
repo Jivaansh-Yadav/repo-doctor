@@ -373,8 +373,10 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     const code = c.req.query("code") ?? "";
     const state = c.req.query("state") ?? "";
     const stored = state === "" ? null : await auth.get(`auth:state:${state}`);
-    // A state this Worker did not issue is stale or forged; both end the same way.
-    if (stored === null) return c.redirect(`${originOf(c)}/?connect=expired`, 302);
+    // A state this Worker did not issue is stale or forged; both end the same way. The failure lands
+    // on `/connect` — the page that offers the button — because a reader sent to the portfolio has
+    // no idea why they are not signed in.
+    if (stored === null) return c.redirect(`${originOf(c)}/connect?connect=expired`, 302);
     await auth.delete(`auth:state:${state}`);
 
     try {
@@ -388,12 +390,12 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       const sessionId = await createSession(auth, identity, now());
       const signed = await signSessionId(c.env.SESSION_SECRET ?? "", sessionId);
       return c.body(null, 302, {
-        location: `${originOf(c)}${stored}?connect=ok`,
+        location: `${originOf(c)}${stored}${stored.includes("?") ? "&" : "?"}connect=ok`,
         "set-cookie": sessionCookie(signed, SESSION_TTL_SECONDS),
       });
     } catch (error) {
       log("warn", "oauth callback failed", { error: errorMessage(error) });
-      return c.redirect(`${originOf(c)}/?connect=failed`, 302);
+      return c.redirect(`${originOf(c)}/connect?connect=failed`, 302);
     }
   });
 
@@ -732,7 +734,7 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     if (!(await checkRateLimit(c.env.DEDUPE, `cli:device:${minute}`, 60))) {
       return c.json({ error: "too many attempts" }, 429);
     }
-    return c.json(await startDevice(auth, `${originOf(c)}/#/cli`, now()));
+    return c.json(await startDevice(auth, `${originOf(c)}/cli`, now()));
   });
 
   app.post("/api/cli/device/poll", async (c) => {

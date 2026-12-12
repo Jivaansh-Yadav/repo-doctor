@@ -52,15 +52,26 @@ function clinicalView() {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  window.location.hash = "";
+  window.history.replaceState(null, "", "/");
   localStorage.clear();
   sessionStorage.clear();
 });
 
+/**
+ * Stand at a path before rendering.
+ *
+ * The app reads the address bar once, the way a browser hands a URL to a page, so a test arrives by
+ * writing the location rather than by clicking its way there. `replaceState` is what a hand-typed
+ * URL does: no history entry, and no navigation the test has to wait for.
+ */
+function visit(path: string) {
+  window.history.replaceState(null, "", path);
+}
+
 beforeEach(() => {
-  window.location.hash = "#/";
-  // Every test starts without a query string: `?connect=ok` is a state one test needs and no other.
-  window.history.replaceState(null, "", "/#/");
+  // Every test starts at the portfolio and without a query string: `?connect=ok` is a state one test
+  // needs and no other.
+  window.history.replaceState(null, "", "/");
 });
 
 describe("dashboard", () => {
@@ -72,7 +83,7 @@ describe("dashboard", () => {
 
   it("falls back to the sample estate when the API is unreachable", async () => {
     clinicalView();
-    window.location.hash = "#/r/northwind/payments-api";
+    visit("/r/northwind/payments-api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -88,7 +99,7 @@ describe("dashboard", () => {
 
   it("renders the report from the live API", async () => {
     clinicalView();
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -115,7 +126,7 @@ describe("dashboard", () => {
   it("labels the trend axis once per date, however short the series", async () => {
     clinicalView();
     // One review is one point: first, middle and last are the same review.
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -130,7 +141,7 @@ describe("dashboard", () => {
   });
 
   it("exports the analysis as a PDF", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -294,7 +305,7 @@ describe("dashboard", () => {
   it("pins a repository from the Repositories page, even one outside the rail", async () => {
     // r7 is the seventh-newest scan, so the rail has no row for it and no pin to click: the
     // directory is the only place it can be pinned from.
-    window.location.hash = "#/repositories";
+    visit("/repositories");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -319,7 +330,7 @@ describe("dashboard", () => {
     // A pin for a repository that is no longer watched is a promise the rail cannot keep.
     localStorage.setItem("repo-doctor.added", JSON.stringify(["acme/r2"]));
     localStorage.setItem("repo-doctor.pinned", JSON.stringify(["acme/r2"]));
-    window.location.hash = "#/repositories";
+    visit("/repositories");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -340,7 +351,7 @@ describe("dashboard", () => {
   it("keeps the tall cards in the main column", async () => {
     // The sidebar sits beside the main column with `align-items: start`, so a short main
     // column leaves a void. Both pages therefore put the tallest card on the left.
-    window.location.hash = "#/";
+    visit("/");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -361,7 +372,7 @@ describe("dashboard", () => {
 
   it("links each scored pass to the pull request it read", async () => {
     clinicalView();
-    window.location.hash = "#/r/northwind/payments-api";
+    visit("/r/northwind/payments-api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -383,7 +394,7 @@ describe("dashboard", () => {
 
   it("keeps the worst files under the prescription", async () => {
     clinicalView();
-    window.location.hash = "#/r/northwind/payments-api";
+    visit("/r/northwind/payments-api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -429,7 +440,9 @@ describe("dashboard", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Add and open" }));
 
     // The route, the heading and the PDF file name all read the API's spelling from here on.
-    await waitFor(() => expect(window.location.hash).toBe("#/r/Jivaansh-Yadav/repo-doctor"));
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/r/Jivaansh-Yadav/repo-doctor"),
+    );
     await screen.findByText("Jivaansh-Yadav/repo-doctor", { selector: "h1" });
   });
 
@@ -448,7 +461,7 @@ describe("dashboard", () => {
 
 describe("panel folding", () => {
   async function openSampleReport() {
-    window.location.hash = "#/r/northwind/payments-api";
+    visit("/r/northwind/payments-api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -519,7 +532,7 @@ describe("panel folding", () => {
     view.unmount();
 
     // A repository nobody has folded before opens the way every repository does.
-    window.location.hash = "#/r/northwind/web-storefront";
+    visit("/r/northwind/web-storefront");
     render(<App />);
     await screen.findByText("northwind/web-storefront", { selector: "h1" });
     expect(panelToggles().length).toBeGreaterThan(0);
@@ -589,7 +602,7 @@ describe("workflows and test results", () => {
 
   it("shows the sample pipeline in sample mode, and says it is made up", async () => {
     clinicalView();
-    window.location.hash = "#/r/northwind/payments-api";
+    visit("/r/northwind/payments-api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -607,7 +620,7 @@ describe("workflows and test results", () => {
 
   it("asks for a token when the report is live and there is none", async () => {
     clinicalView();
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     const calls: string[] = [];
     vi.stubGlobal("fetch", liveFetch(calls));
     render(<App />);
@@ -623,7 +636,7 @@ describe("workflows and test results", () => {
   it("reads the workflows and the checks with the token already in this tab", async () => {
     clinicalView();
     sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     const calls: string[] = [];
     vi.stubGlobal("fetch", liveFetch(calls));
     render(<App />);
@@ -642,7 +655,7 @@ describe("workflows and test results", () => {
   it("shows the workflows even when GitHub refuses to return the checks", async () => {
     clinicalView();
     sessionStorage.setItem("repo-doctor.github-token", "ghp_test");
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -662,7 +675,7 @@ describe("workflows and test results", () => {
 
   it("takes a token from the card itself and remembers it for the tab", async () => {
     clinicalView();
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     const calls: string[] = [];
     vi.stubGlobal("fetch", liveFetch(calls));
     render(<App />);
@@ -776,7 +789,7 @@ describe("a repository with no stored reviews", () => {
   };
 
   it("offers a scan instead of a dead end, and opens the report once one lands", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     let scanned = false;
     const posts: string[] = [];
     const polls: string[] = [];
@@ -860,7 +873,7 @@ describe("a repository with no stored reviews", () => {
 
 describe("coming back from an install", () => {
   it("asks the Worker to re-read the installation instead of trusting its copy", async () => {
-    window.history.replaceState(null, "", "/?connect=ok#/connect");
+    window.history.replaceState(null, "", "/connect?connect=ok");
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -878,9 +891,25 @@ describe("coming back from an install", () => {
   });
 });
 
+describe("a sign-in that did not finish", () => {
+  it("says so on the page that offers the button, and does not keep it in the URL", async () => {
+    window.history.replaceState(null, "", "/connect?connect=expired");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ repositories: [] })));
+
+    render(<App />);
+
+    expect(await screen.findByText(/That sign-in link had expired/)).toBeTruthy();
+    // The message is about something that already happened: a reload must not replay it, and a
+    // shared link must not carry it.
+    await waitFor(() => expect(window.location.search).toBe(""));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/That sign-in link had expired/)).toBeNull();
+  });
+});
+
 describe("a stored partial scan", () => {
   it("says so on the report, because the score outlives the click that produced it", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     const note =
       "Only 12 of the 79 files this pass would look at can be read: this deployment is limited by the Worker subrequest budget.";
 
@@ -938,7 +967,7 @@ describe("a repository with nothing to prescribe", () => {
 
   it("levels the two columns instead of leaving a hole under the empty prescription", async () => {
     clinicalView();
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -957,7 +986,7 @@ describe("a repository with nothing to prescribe", () => {
 
   it("keeps the columns natural when there is something to fix", async () => {
     clinicalView();
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
@@ -983,7 +1012,7 @@ describe("the two readings of a report", () => {
   }
 
   it("opens on the plain reading, because the reader is not the author", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     stubReport();
 
     render(<App />);
@@ -996,8 +1025,27 @@ describe("the two readings of a report", () => {
     expect(screen.queryByRole("navigation", { name: "Report sections" })).toBeNull();
   });
 
+  it("gives the plain reading's cards the same pointer light as the clinical ones", async () => {
+    visit("/r/acme/api");
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    // `glow.ts` only writes coordinates onto `[data-glow]`, and `[data-glow] > .glow` is the layer
+    // that paints them; a surface without both is a card the cursor ignores.
+    const surfaces = [
+      ...document.querySelectorAll<HTMLElement>(".plain-verdict, .plain-fix, .plain-prompt, .plain-good"),
+    ];
+    expect(surfaces.length).toBeGreaterThan(1);
+    for (const surface of surfaces) {
+      expect(surface.hasAttribute("data-glow")).toBe(true);
+      expect([...surface.children].some((child) => child.classList.contains("glow"))).toBe(true);
+    }
+  });
+
   it("says what the finding means before saying where it is", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     stubReport();
 
     render(<App />);
@@ -1015,7 +1063,7 @@ describe("the two readings of a report", () => {
   });
 
   it("switches to the clinical reading and remembers the choice", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     stubReport();
 
     render(<App />);
@@ -1029,7 +1077,7 @@ describe("the two readings of a report", () => {
   });
 
   it("offers the clinical reading from the foot of the plain one", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     stubReport();
 
     render(<App />);
@@ -1047,7 +1095,7 @@ describe("the two readings of a report", () => {
   });
 
   it("reads its sections in the order its own index promises", async () => {
-    window.location.hash = "#/r/acme/api";
+    visit("/r/acme/api");
     stubReport();
 
     render(<App />);
@@ -1062,5 +1110,68 @@ describe("the two readings of a report", () => {
       .map((node) => `#${node.id}`)
       .filter((href) => CHART_SLOTS.some((slot) => slot.href === href));
     expect(order).toEqual(CHART_SLOTS.map((slot) => slot.href));
+  });
+});
+
+describe("the page a link names", () => {
+  function stubReport() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("/report") ? jsonResponse(reportBody()) : jsonResponse({ repositories: [] }),
+      ),
+    );
+  }
+
+  it("opens the reading the link asked for, over the one this browser remembers", async () => {
+    // The last visit was the plain reading; the link is a clinical one, and the link wins.
+    visit("/r/acme/api?reading=clinical");
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(await screen.findByRole("navigation", { name: "Report sections" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clinical" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("writes the reading into the URL when the switch is used", async () => {
+    visit("/r/acme/api");
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clinical" }));
+    // `replaceState`, not a push: toggling a view is not a page someone presses Back through.
+    expect(window.location.search).toBe("?reading=clinical");
+    expect(window.location.pathname).toBe("/r/acme/api");
+  });
+
+  it("opens the add dialog, filled in, from a link", async () => {
+    visit("/repositories?add=acme%2Fapi");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ repositories: [] })));
+
+    render(<App />);
+
+    const dialog = await screen.findByRole("dialog", { name: "Add a repository" });
+    const field = within(dialog).getByRole("textbox") as HTMLInputElement;
+    expect(field.value).toBe("acme/api");
+  });
+
+  it("filters the ledger from a link, and drops the filter from the URL when it is cleared", async () => {
+    visit("/r/acme/api?reading=clinical&sev=critical");
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    const critical = await screen.findByRole("button", { name: /^Critical/ });
+    expect(critical.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    // A filter equal to the default is absence, so the URL stays the one a reader can share.
+    expect(window.location.search).toBe("?reading=clinical");
   });
 });

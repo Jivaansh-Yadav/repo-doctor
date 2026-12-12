@@ -10,9 +10,28 @@ could not read the whole tree says so — in the dashboard, on the stored report
 - a scan now answers for itself. Every outcome becomes a toast in the bottom right and one short cue:
   `Scan finished`, `Scan finished with gaps`, `Scan failed`, `Still reading`, mapped from the four-way
   `ScanOutcome` in `apps/dashboard/src/scan-feedback.ts` so the Portfolio row and the report toolbar
-  cannot report the same scan differently. Sound is on by default, switchable from the rail foot,
-  persisted as `repo-doctor-sound`, silent while the tab is hidden, and unlocked on the first gesture
-  so a scan that finishes ninety seconds later is still allowed to make a sound
+  cannot report the same scan differently. Sound is always on, silently skipped while the tab is
+  hidden, and unlocked on the first gesture so a scan that finishes ninety seconds later is still
+  allowed to make a sound
+- the theme is one switch, not a label: a sun whose disc a mask circle bites into a crescent while its
+  rays turn away, in the rail foot and the mobile bar, replacing the button that read `Light`/`Dark`
+- the pointer light is one light everywhere: a KPI cell, a `Card`, a `Stat` and the plain reading's
+  verdict and fix cards all throw the same 90px (100px dark) circle at the same mix. The radius was
+  tied to the surface's area — a card got 170px because it is six times a KPI cell — and the same
+  gesture read as two different effects depending on which panel the cursor crossed
+- the plain reading takes the pointer light too: the verdict and every fix card answer the cursor with
+  their own severity's colour, so the card a reader is on looks like the panel they are reading
+- the address bar names what a page is showing, not just which page it is: `?reading=clinical`,
+  `?sev=critical`, `?q=password`, `?fix=SEC-002`, `?add=acme/api`. A filtered ledger, a clinical
+  reading or a half-typed add box is now a link, and a parameter equal to the default is left out so
+  the ordinary URL stays short
+- every dashboard URL is a path, not a fragment — `/portfolio`, `/repositories`, `/connect`, `/cli`,
+  `/r/owner/name` — so a report link survives a chat client, a shell and an OAuth redirect; an older
+  `#/…` link still lands on the page it named
+- the History chart answers the pointer: hovering either the score trend or the weekly bars names the
+  date, the score and the change since the previous full scan, and marks the pass under the cursor
+- the agent brief is two tables — findings and rules — so a reader can compare severity down a column
+  instead of parsing a paragraph of the same facts
 - the dashboard reads in three faces — Inter for prose, Space Grotesk for headings and figures,
   JetBrains Mono for anything a machine printed — and sits on a layered atmosphere: three light
   sources, an `feTurbulence` grain, and graph paper that fades out below the fold
@@ -22,6 +41,22 @@ could not read the whole tree says so — in the dashboard, on the stored report
 
 ### Bug Fixes
 
+- a report link now exists on every surface that mentions a repository. The check run's "Details"
+  button opens `/r/<owner>/<repo>` (a link that GitHub used to leave dead because the check published
+  no `details_url`), the pull-request comment and the critical-findings issue end with the same
+  address, `repo-doctor status` and `repo-doctor scan --remote` print it, and `repo-doctor whoami`
+  names where to install the App
+- a sign-in that ended badly said nothing. The OAuth callback redirected to `?connect=expired` or
+  `?connect=failed`, and no page read the flag, so the reader landed on the portfolio, not signed in,
+  with no reason given. Both now redirect to `/connect`, which shows what happened and links straight
+  back to the button; the parameter is removed from the address bar once shown so a reload does not
+  replay a failure that is over
+- the Exposure card counted five severities and listed three, so a repository with only low findings
+  read as clean. All five levels are listed, and an empty one keeps its unfilled track so the absence
+  is visible rather than missing
+- the Scored commits card stopped at twelve rows, which made a long history look short. It scrolls
+  through all of them, and the cards that cap a list now share one measurement instead of each
+  keeping its own height
 - the queue consumer stalled on large repositories because a scan spent its entire 50-subrequest
   allowance on dependency lookups before reading a file: every dependency looked new, so OSV and
   registry were asked once per package. One allowance per invocation is now split before work starts

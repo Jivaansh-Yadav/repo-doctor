@@ -125,17 +125,40 @@ that happened, which is the distinction that matters most when you are answering
 `passRate` and `worstScore` describe history; `score`, `latestScan` and `exposure` describe the
 repository now. Quote them that way round.
 
-### The four routes
+### The routes
+
+Every route is a real path, so it can be pasted, logged and opened in a new tab:
 
 | Route | For |
 |---|---|
-| `#/` | Portfolio: every watched repository, its assessment, the aggregate counts |
-| `#/repositories` | Directory: a dense table, sorted, filterable — for "which of these is worst?" |
-| `#/connect` | Sign in with GitHub, install the App, pick repositories, ask for a scan |
-| `#/cli` | The device-flow code the CLI shows during `repo-doctor login` |
-| `#/r/<owner>/<repo>` | One repository: score, findings ledger, prescriptions, files, commits, trend |
+| `/` or `/portfolio` | Portfolio: every watched repository, its assessment, the aggregate counts |
+| `/repositories` | Directory: a dense table, sorted, filterable — for "which of these is worst?" |
+| `/connect` | Sign in with GitHub, install the App, pick repositories, ask for a scan |
+| `/cli` | The device-flow code the CLI shows during `repo-doctor login` |
+| `/r/<owner>/<repo>` | One repository: score, findings ledger, prescriptions, files, commits, trend |
 
-To walk somebody through a repository: open `#/r/<owner>/<repo>`, read the score, then the
+A fragment after the path is a section of the page it belongs to: `/r/<owner>/<repo>#findings` opens
+the findings, `/r/<owner>/<repo>#treatment` the prescriptions. A `#/…` link from before the move to
+paths still works — the dashboard rewrites it on arrival — but quote the path form.
+
+A query parameter names what the page is *showing*, so a link can carry the view rather than a
+description of it:
+
+| Parameter | Example | What it does |
+|---|---|---|
+| `reading` | `?reading=clinical` | The report's reading: `plain` (the default) or `clinical` |
+| `fix` | `?fix=SEC-002` | Opens that prescription's "where it is" detail |
+| `sev` | `?sev=critical` | Filters the findings ledger to one severity, or `all` |
+| `q` | `?q=password` | The ledger's search box |
+| `add` | `?add=acme/api` | Opens `Add a repository`, filled in |
+| `connect` | `?connect=expired` | How a sign-in ended (`ok`, `expired`, `failed`). Shown once as a banner on `/connect`, then removed from the URL — do not quote it |
+
+A parameter equal to the page's default is left out, so `/r/acme/api` and
+`/r/acme/api?reading=plain` are the same page and the short one is the one to quote. Every key is
+optional and independent; `?reading=clinical&sev=high` is a clinical reading of a ledger filtered to
+serious findings.
+
+To walk somebody through a repository: open `/r/<owner>/<repo>`, read the score, then the
 prescriptions — they are ordered by exposure, not by file — then the ledger for the specific
 findings. Each ledger row links to the rule's documentation.
 
@@ -155,10 +178,16 @@ part of the tree could be read:
 ```text
 88  Jivaansh-Yadav/repo-doctor · 4 open
   No blocking findings.
+  Full report: https://repo-doctor.jivaanshyadav.workers.dev/r/Jivaansh-Yadav/repo-doctor
   Partial scan: Only 12 of the 79 files this pass would look at can be read: this deployment is
   limited by the Worker's subrequest budget, so rules that need a file's contents saw the rest of
   the tree as unread.
 ```
+
+Every result the service publishes carries the same address: the check run's **Details** button, the
+pull-request comment footer and the CLI all point at `/r/<owner>/<repo>`, built from `PUBLIC_ORIGIN`
+(or `DASHBOARD_ORIGIN`) on the Worker and from the API origin on the CLI. Quote that link rather than
+describing where to look.
 
 ---
 

@@ -32,16 +32,16 @@ describe("chart shorthand", () => {
   });
 
   it("gives the index one jump link per slot", () => {
-    render(<ChartIndex base="#/r/acme/app" />);
+    render(<ChartIndex base="/r/acme/app" />);
 
     const links = [...document.querySelectorAll<HTMLAnchorElement>(".chart-index-item")];
-    // The route stays in front of the fragment. Clicking a bare `#findings` used to replace the
-    // route with an unknown page, which is how the index sent readers back to the portfolio.
+    // The route is a real path and the section is a real fragment, so the link is an ordinary URL:
+    // the browser can open it in a new tab and land on the same place.
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "#/r/acme/app#diagnosis",
-      "#/r/acme/app#history",
-      "#/r/acme/app#findings",
-      "#/r/acme/app#treatment",
+      "/r/acme/app#diagnosis",
+      "/r/acme/app#history",
+      "/r/acme/app#findings",
+      "/r/acme/app#treatment",
     ]);
     expect(links.map((link) => link.textContent)).toEqual([
       "DxDiagnosis",
@@ -61,7 +61,7 @@ describe("chart shorthand", () => {
     section.id = "findings";
     document.body.append(section);
 
-    render(<ChartIndex base="#/r/acme/app" />);
+    render(<ChartIndex base="/r/acme/app" />);
     const link = [...document.querySelectorAll<HTMLAnchorElement>(".chart-index-item")][2];
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     link?.dispatchEvent(event);
@@ -71,7 +71,9 @@ describe("chart shorthand", () => {
     expect(scrolled).toHaveLength(1);
     expect(Number.isFinite(scrolled[0])).toBe(true);
     expect(event.defaultPrevented).toBe(true);
-    expect(window.location.hash).toBe("#/r/acme/app#findings");
+    // Recorded, not pushed: a section is a place on the page, not another page to go back to.
+    expect(window.location.pathname).toBe("/r/acme/app");
+    expect(window.location.hash).toBe("#findings");
 
     window.scrollTo = original;
     section.remove();

@@ -145,6 +145,14 @@ describe("whoami", () => {
     expect(out).toContain("laptop");
   });
 
+  it("names where to install the App when nothing is installed", async () => {
+    await writeToken();
+    stubFetch(() => ({ body: { login: "jivaansh", avatarUrl: "x", installations: [], token: null } }));
+    const { io } = await cli("whoami");
+    // "install it from the dashboard" was an instruction with no address attached.
+    expect(io.stdout.join("\n")).toContain("https://rd.test/connect");
+  });
+
   it("offers JSON for a script", async () => {
     await writeToken();
     stubFetch(() => ({ body: { login: "jivaansh", avatarUrl: "x", installations: [], token: null } }));
@@ -190,6 +198,8 @@ describe("status", () => {
     expect(out).toContain("healthy");
     expect(out).toContain("2 open");
     expect(out).toContain("unscanned");
+    // The estate has an address too: a terminal user should not have to guess the site name.
+    expect(out).toContain("https://rd.test/repositories");
   });
 
   it("sends the machine token, not a cookie", async () => {

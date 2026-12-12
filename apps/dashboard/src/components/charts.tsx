@@ -11,11 +11,12 @@
  * Nothing here reaches for a colour directly.
  */
 
+import { useState } from "react";
 import type React from "react";
-import type { SeverityCounts } from "../api.js";
+import type { Conclusion, Pass, SeverityCounts } from "../api.js";
 import type { DayCell, PanelStatus, PortfolioBand, WeekBucket } from "../model.js";
 import { SEVERITIES } from "../model.js";
-import { clamp, gradeColor, gradeOf, monthDay } from "../format.js";
+import { clamp, fullDate, gradeColor, gradeOf, monthDay, shortSha, signed } from "../format.js";
 
 /** A compact letter-grade chip tinted by the phosphor→red ramp. The score sets the colour so the
    grade reads the same whether it sits in a table cell, a ring, or a panel header. */
@@ -128,11 +129,94 @@ export interface TrendPoint {
   at: string;
   score: number;
   findings: number;
-  pass: string;
+  /** The severity split behind the score, so a hover says what the number is made of. */
+  counts: SeverityCounts;
+  conclusion: Conclusion;
+  /** The commit the pass scored, and the ref it ran on. */
+  sha: string;
+  ref: string;
+  pass: Pass;
   pullNumber: number | null;
 }
 
+const PASS_LABEL: Readonly<Record<Pass, string>> = {
+  scheduled: "Full scan",
+  manual: "Full scan",
+  local: "Local scan",
+  pr: "Pull request",
+  commit: "Commit pass",
+};
+
+/** "2 high · 1 medium", or the sentence for a pass that found nothing. */
+function split(counts: SeverityCounts): string {
+  const parts = SEVERITIES.filter((severity) => counts[severity] > 0).map(
+    (severity) => `${counts[severity]} ${severity}`,
+  );
+  return parts.length === 0 ? "Nothing found" : parts.join(" · ");
+}
+
+/** A pass that scores the whole branch, as opposed to one that scores a diff. */
+function isScan(point: TrendPoint): boolean {
+  return point.pass === "scheduled" || point.pass === "manual" || point.pass === "local";
+}
+
+/** The pass this one should be compared against: the previous full scan for a scan, the previous
+   pass of any kind for a diff pass, and nothing at all for the first review in the window. */
+function baselineFor(points: readonly TrendPoint[], index: number): TrendPoint | null {
+  const point = points[index];
+  if (!point) return null;
+  if (isScan(point)) {
+    for (let back = index - 1; back >= 0; back -= 1) {
+      const candidate = points[back];
+      if (candidate && isScan(candidate)) return candidate;
+    }
+    return null;
+  }
+  return points[index - 1] ?? null;
+}
+
+/** One step along a chart's marks, wrapping at both ends; the first key press starts at the near end. */
+function stepIndex(current: number | null, delta: number, size: number): number | null {
+  if (size === 0) return null;
+  if (current === null) return delta > 0 ? 0 : size - 1;
+  return (current + delta + size) % size;
+}
+
+/**
+ * The tooltip a chart opens on hover. It is positioned in percentages of the viewBox rather than in
+ * pixels: the chart is a full-width SVG with a fixed aspect ratio, so a percentage of the box is the
+ * same place as a coordinate in the drawing, at every size the card takes.
+ */
+function ChartTip({
+  x,
+  y,
+  width,
+  height,
+  children,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  children: React.ReactNode;
+}) {
+  // Near an edge the card hangs the other way, and near the top it drops below the point instead of
+  // above it, so the reading never leaves the chart's own space.
+  const edge = x < width * 0.16 ? "start" : x > width * 0.84 ? "end" : "middle";
+  const below = y < height * 0.34;
+  return (
+    <div
+      className={`chart-tip chart-tip--${edge}${below ? " chart-tip--below" : ""}`}
+      style={{ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }}
+      role="presentation"
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ScoreTrend({ points }: { points: TrendPoint[] }) {
+  const [active, setActive] = useState<number | null>(null);
   const width = 1040;
   const height = 230;
   const pad = { left: 34, right: 14, top: 16, bottom: 24 };
@@ -147,6 +231,7 @@ export function ScoreTrend({ points }: { points: TrendPoint[] }) {
 
   const x = (at: string) => pad.left + ((new Date(at).getTime() - minTime) / span) * (width - pad.left - pad.right);
   const y = (score: number) => pad.top + (1 - (score - floor) / (100 - floor)) * (height - pad.top - pad.bottom);
+  const step = (width - pad.left - pad.right) / Math.max(1, points.length - 1);
 
   const scans = points.filter((point) => point.pass === "scheduled" || point.pass === "manual" || point.pass === "local");
   const line = scans.map((point) => `${x(point.at).toFixed(1)},${y(point.score).toFixed(1)}`).join(" ");
@@ -159,51 +244,156 @@ export function ScoreTrend({ points }: { points: TrendPoint[] }) {
     .filter((point): point is TrendPoint => Boolean(point))
     .filter((point, index, all) => all.findIndex((candidate) => candidate.at === point.at) === index);
 
+  const hovered = active === null ? null : (points[active] ?? null);
+  const cursorX = hovered ? x(hovered.at) : 0;
+  const cursorY = hovered ? y(hovered.score) : 0;
+  const baseline = active === null ? null : baselineFor(points, active);
+  const scoreDelta = hovered && baseline ? hovered.score - baseline.score : null;
+  const findingDelta = hovered && baseline ? hovered.findings - baseline.findings : null;
+
+  /** The pass nearest the pointer, measured in the drawing's own coordinates so the same code works
+      at every width the card takes. The whole plot answers a pointer move, not just the columns the
+      points own: a reader who is a few pixels off should still get a reading. */
+  const indexAtPointer = (event: React.PointerEvent<SVGSVGElement>): number | null => {
+    if (points.length === 0) return null;
+    const box = event.currentTarget.getBoundingClientRect();
+    const plotWidth = (box.width * (width - pad.left - pad.right)) / width;
+    if (!(plotWidth > 0)) return null;
+    const plotLeft = box.left + (box.width * pad.left) / width;
+    const ratio = clamp((event.clientX - plotLeft) / plotWidth, 0, 1);
+    return Math.round(ratio * (points.length - 1));
+  };
+
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const index = indexAtPointer(event);
+    if (index !== null && index !== active) setActive(index);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((current) => stepIndex(current, 1, points.length));
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((current) => stepIndex(current, -1, points.length));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActive(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActive(points.length - 1);
+    } else if (event.key === "Escape") {
+      setActive(null);
+    }
+  };
+
   return (
-    <svg
-      className="chart"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={`Score trend across ${points.length} reviews, from ${scores[0]} to ${scores[scores.length - 1]}`}
+    <div
+      className="chart-frame"
+      role="group"
+      tabIndex={0}
+      aria-label={`Score trend across ${points.length} reviews, from ${scores[0]} to ${scores[scores.length - 1]}. Use the arrow keys to read each pass.`}
+      onKeyDown={onKeyDown}
+      onPointerLeave={() => setActive(null)}
+      onBlur={() => setActive(null)}
     >
-      {gridlines.map((value) => (
-        <g key={value}>
-          <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} />
-          <text className="axis" x={pad.left - 8} y={y(value) + 3} textAnchor="end">
-            {value}
-          </text>
-        </g>
-      ))}
-
-      <polygon className="area" points={area} />
-      <polyline className="line" points={line} />
-
-      {points
-        .filter((point) => !scans.includes(point))
-        .map((point, index) => (
-          <circle key={`diff-${index}-${point.at}`} className="dot-soft" cx={x(point.at)} cy={y(point.score)} r="2">
-            <title>
-              {`${point.pullNumber === null ? "Commit pass" : `PR #${point.pullNumber}`} · ${point.score}/100 · ${monthDay(point.at)}`}
-            </title>
-          </circle>
+      <svg className="chart" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerMove={onPointerMove}>
+        {/* The backdrop is the plot's own hover surface: it sits under every mark, so a move over
+            empty space — between two points, in the padding, over a gridline — still reads. */}
+        <rect className="chart-surface" x="0" y="0" width={width} height={height} />
+        {gridlines.map((value) => (
+          <g key={value}>
+            <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} />
+            <text className="axis" x={pad.left - 8} y={y(value) + 3} textAnchor="end">
+              {value}
+            </text>
+          </g>
         ))}
 
-      {scans.map((point, index) => (
-        <circle key={`scan-${index}-${point.at}`} className="dot-scan" cx={x(point.at)} cy={y(point.score)} r="3.4">
-          <title>{`Full scan · ${point.score}/100 · ${monthDay(point.at)}`}</title>
-        </circle>
-      ))}
+        <polygon className="area" points={area} />
+        <polyline className="line" points={line} />
 
-      {ticks.map((point) => (
-        <text key={`tick-${point.at}`} className="axis tick" x={x(point.at)} y={height - 6} textAnchor="middle">
-          {monthDay(point.at)}
-        </text>
-      ))}
-    </svg>
+        {points
+          .filter((point) => !scans.includes(point))
+          .map((point, index) => (
+            <circle key={`diff-${index}-${point.at}`} className="dot-soft" cx={x(point.at)} cy={y(point.score)} r="2" />
+          ))}
+
+        {scans.map((point, index) => (
+          <circle key={`scan-${index}-${point.at}`} className="dot-scan" cx={x(point.at)} cy={y(point.score)} r="3.4" />
+        ))}
+
+        {hovered ? (
+          <g className="chart-cursor">
+            <line className="chart-cross" x1={cursorX} x2={cursorX} y1={pad.top} y2={height - pad.bottom} />
+            <circle className="dot-active" cx={cursorX} cy={cursorY} r="5.2" />
+          </g>
+        ) : null}
+
+        {/* A column per point, on top of the backdrop: a pointer that lands near a dot takes that
+            dot's column, and the two-pixel circle itself is never the only target. */}
+        {points.map((point, index) => {
+          const centre = x(point.at);
+          const left = Math.max(pad.left, centre - step / 2);
+          const right = Math.min(width - pad.right, centre + step / 2);
+          return (
+            <rect
+              key={`hit-${index}-${point.at}`}
+              className="chart-hit"
+              x={left}
+              y={pad.top}
+              width={Math.max(4, right - left)}
+              height={height - pad.top - pad.bottom}
+              onPointerEnter={() => setActive(index)}
+            />
+          );
+        })}
+
+        {ticks.map((point) => (
+          <text key={`tick-${point.at}`} className="axis tick" x={x(point.at)} y={height - 6} textAnchor="middle">
+            {monthDay(point.at)}
+          </text>
+        ))}
+      </svg>
+
+      {hovered ? (
+        <ChartTip x={cursorX} y={cursorY} width={width} height={height}>
+          <span className="chart-tip-head">
+            <span className="chart-tip-kind">{PASS_LABEL[hovered.pass]}</span>
+            <span className="chart-tip-when">{fullDate(hovered.at)}</span>
+          </span>
+          <span className="chart-tip-score" style={{ color: gradeColor(hovered.score) }}>
+            {hovered.score}
+            <span>/100</span>
+          </span>
+          <span className="chart-tip-line">{split(hovered.counts)}</span>
+          <span className="chart-tip-line chart-tip-line--mono">
+            {hovered.pullNumber === null ? "Commit" : `PR #${hovered.pullNumber}`} · {shortSha(hovered.sha)} on{" "}
+            {hovered.ref}
+          </span>
+          {scoreDelta === null ? null : (
+            <span className={`chart-tip-delta${scoreDelta > 0 ? " is-up" : scoreDelta < 0 ? " is-down" : ""}`}>
+              {scoreDelta === 0 ? "No change" : `${signed(scoreDelta)} points`} since the previous{" "}
+              {isScan(hovered) ? "full scan" : "pass"}
+              {findingDelta === null || findingDelta === 0
+                ? ""
+                : ` · ${signed(findingDelta)} finding${Math.abs(findingDelta) === 1 ? "" : "s"}`}
+            </span>
+          )}
+        </ChartTip>
+      ) : null}
+
+      <span className="sr-only" aria-live="polite">
+        {hovered
+          ? `${PASS_LABEL[hovered.pass]}, ${fullDate(hovered.at)}, ${hovered.score} out of 100, ${split(hovered.counts)}`
+          : ""}
+      </span>
+    </div>
   );
 }
 
 export function WeeklyBars({ weeks }: { weeks: WeekBucket[] }) {
+  const [active, setActive] = useState<number | null>(null);
   const width = 760;
   const height = 96;
   const pad = { left: 34, right: 14, top: 8, bottom: 18 };
@@ -212,51 +402,131 @@ export function WeeklyBars({ weeks }: { weeks: WeekBucket[] }) {
   const barWidth = Math.max(4, slot * 0.58);
   const inner = height - pad.top - pad.bottom;
 
+  const hovered = active === null ? null : (weeks[active] ?? null);
+  const hoveredHeight = hovered ? (hovered.introduced / max) * inner : 0;
+
+  /** The week under the pointer, resolved in the drawing's coordinates so the strip answers a move
+      anywhere in it, not only inside a column. */
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (weeks.length === 0) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const plotWidth = (box.width * (width - pad.left - pad.right)) / width;
+    if (!(plotWidth > 0)) return;
+    const plotLeft = box.left + (box.width * pad.left) / width;
+    const ratio = clamp((event.clientX - plotLeft) / plotWidth, 0, 1);
+    const index = Math.min(weeks.length - 1, Math.floor(ratio * weeks.length));
+    if (index !== active) setActive(index);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((current) => stepIndex(current, 1, weeks.length));
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((current) => stepIndex(current, -1, weeks.length));
+    } else if (event.key === "Escape") {
+      setActive(null);
+    }
+  };
+
   return (
-    <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Findings introduced per week">
-      {weeks.map((week, index) => {
-        const barHeight = (week.introduced / max) * inner;
-        const x = pad.left + index * slot + (slot - barWidth) / 2;
-        let cursor = height - pad.bottom;
-        return (
-          <g key={week.start}>
-            {SEVERITIES.map((severity) => {
-              const count = week.findings[severity];
-              if (count === 0) return null;
-              const segment = (count / Math.max(1, week.introduced)) * barHeight;
-              cursor -= segment;
-              return (
-                <rect
-                  key={severity}
-                  className={`bar bar--${severity}`}
-                  x={x}
-                  y={cursor}
-                  width={barWidth}
-                  height={Math.max(1, segment)}
-                  rx="1.5"
-                >
-                  <title>{`${monthDay(week.start)} · ${count} ${severity}`}</title>
-                </rect>
-              );
-            })}
-            {week.introduced === 0 ? (
-              <rect className="bar bar--empty" x={x} y={height - pad.bottom - 2} width={barWidth} height="2" rx="1" />
-            ) : null}
-          </g>
-        );
-      })}
-      <line className="grid" x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} />
-      {weeks.length > 0 ? (
-        <>
-          <text className="axis" x={pad.left} y={height - 4}>
-            {monthDay(weeks[0]?.start ?? "")}
-          </text>
-          <text className="axis" x={width - pad.right} y={height - 4} textAnchor="end">
-            {monthDay(weeks[weeks.length - 1]?.start ?? "")}
-          </text>
-        </>
+    <div
+      className="chart-frame"
+      role="group"
+      tabIndex={0}
+      aria-label={`Findings introduced per week across ${weeks.length} weeks. Use the arrow keys to read each week.`}
+      onKeyDown={onKeyDown}
+      onPointerLeave={() => setActive(null)}
+      onBlur={() => setActive(null)}
+    >
+      <svg className="chart" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerMove={onPointerMove}>
+        <rect className="chart-surface" x="0" y="0" width={width} height={height} />
+        {weeks.map((week, index) => {
+          const barHeight = (week.introduced / max) * inner;
+          const x = pad.left + index * slot + (slot - barWidth) / 2;
+          let cursor = height - pad.bottom;
+          return (
+            <g key={week.start}>
+              {SEVERITIES.map((severity) => {
+                const count = week.findings[severity];
+                if (count === 0) return null;
+                const segment = (count / Math.max(1, week.introduced)) * barHeight;
+                cursor -= segment;
+                return (
+                  <rect
+                    key={severity}
+                    className={`bar bar--${severity}`}
+                    x={x}
+                    y={cursor}
+                    width={barWidth}
+                    height={Math.max(1, segment)}
+                    rx="1.5"
+                  />
+                );
+              })}
+              {week.introduced === 0 ? (
+                <rect className="bar bar--empty" x={x} y={height - pad.bottom - 2} width={barWidth} height="2" rx="1" />
+              ) : null}
+            </g>
+          );
+        })}
+        <line className="grid" x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} />
+        {weeks.length > 0 ? (
+          <>
+            <text className="axis" x={pad.left} y={height - 4}>
+              {monthDay(weeks[0]?.start ?? "")}
+            </text>
+            <text className="axis" x={width - pad.right} y={height - 4} textAnchor="end">
+              {monthDay(weeks[weeks.length - 1]?.start ?? "")}
+            </text>
+          </>
+        ) : null}
+
+        {/* One column per week rather than one target per segment: a two-pixel band is not a target,
+            and a week's story is the whole stack, not the band the pointer happened to land on. */}
+        {weeks.map((week, index) => (
+          <rect
+            key={`hit-${week.start}`}
+            className="chart-hit"
+            x={pad.left + index * slot}
+            y={pad.top}
+            width={slot}
+            height={inner}
+            onPointerEnter={() => setActive(index)}
+          />
+        ))}
+      </svg>
+
+      {hovered && active !== null ? (
+        <ChartTip
+          x={pad.left + active * slot + slot / 2}
+          y={height - pad.bottom - Math.max(6, hoveredHeight)}
+          width={width}
+          height={height}
+        >
+          <span className="chart-tip-head">
+            <span className="chart-tip-kind">Week</span>
+            <span className="chart-tip-when">
+              {monthDay(hovered.start)} – {monthDay(new Date(new Date(hovered.start).getTime() + 6 * 86_400_000).toISOString())}
+            </span>
+          </span>
+          <span className="chart-tip-score">
+            {hovered.introduced}
+            <span> findings</span>
+          </span>
+          <span className="chart-tip-line">{split(hovered.findings)}</span>
+          <span className="chart-tip-line chart-tip-line--mono">
+            {hovered.reviews} review{hovered.reviews === 1 ? "" : "s"}
+            {hovered.score === null ? "" : ` · mean ${hovered.score}/100`}
+          </span>
+        </ChartTip>
       ) : null}
-    </svg>
+
+      <span className="sr-only" aria-live="polite">
+        {hovered ? `Week of ${monthDay(hovered.start)}, ${hovered.introduced} findings, ${split(hovered.findings)}` : ""}
+      </span>
+    </div>
   );
 }
 
@@ -287,6 +557,44 @@ export function SeverityBar({ counts, compact = false }: { counts: SeverityCount
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * One bar per severity, always all five.
+ *
+ * The Exposure card used to draw a single stacked track and hide the levels with nothing in them, so
+ * a report with three highs was one bar and a line of text: the card shrank to a third of the column
+ * and said nothing about the four levels it was not showing. Every level keeps its row and its empty
+ * track — a bar with nothing in it is the reading "none of these", which is information, and a card
+ * that holds the same height from one report to the next stops the column jumping between scans.
+ */
+export function SeverityRows({ counts }: { counts: SeverityCounts }) {
+  const peak = Math.max(1, ...SEVERITIES.map((severity) => counts[severity]));
+  return (
+    <ul className="sev-rows">
+      {SEVERITIES.map((severity) => {
+        const count = counts[severity];
+        return (
+          <li key={severity} className={`sev-row${count === 0 ? " is-zero" : ""}`}>
+            <span className={`dot dot--${severity}`} aria-hidden="true" />
+            <span className="sev-row-name">{severity}</span>
+            <span className="sev-row-track">
+              {count === 0 ? null : (
+                <span
+                  className={`sev-row-fill sev-row-fill--${severity}`}
+                  style={{ width: `${Math.max(3, (count / peak) * 100)}%` }}
+                />
+              )}
+            </span>
+            <span className="sev-row-count">
+              {count}
+              <span className="sr-only"> {severity} findings</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

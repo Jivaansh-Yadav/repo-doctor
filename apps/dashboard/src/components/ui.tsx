@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Severity } from "../api.js";
 
 /**
@@ -226,4 +226,64 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 
 export function MicroLabel({ children }: { children: ReactNode }) {
   return <span className="micro">{children}</span>;
+}
+
+/** The angles of the sun's rays, evenly spaced. */
+const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+/**
+ * The theme switch: one mark that is a sun and a moon, and the click is the phase between them.
+ *
+ * It replaced a button labelled "Light"/"Dark", which made the reader parse a word to find out what
+ * a two-state control does and never said which state they were in. A sun means light, a moon means
+ * dark, and neither needs translating.
+ *
+ * The transformation is one shape, not a cross-fade between two icons: a disc that a mask circle
+ * bites into, and eight rays that shrink and turn away. Nothing is swapped at a midpoint, so there is
+ * no frame where both marks are half-drawn. `prefers-reduced-motion` collapses the transition to a
+ * colour change, because the state still has to be readable without the animation.
+ */
+export function ThemeSwitch({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => void }) {
+  const dark = theme === "dark";
+  // The bar and the rail foot can be on screen at the same time, so the mask cannot carry a fixed id:
+  // two masks with one id make the second button borrow the first one's geometry.
+  const maskId = `theme-switch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <button
+      type="button"
+      className="theme-switch"
+      onClick={onToggle}
+      aria-pressed={dark}
+      aria-label={dark ? "Switch to the light theme" : "Switch to the dark theme"}
+      title={dark ? "Light theme" : "Dark theme"}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <mask
+          id={maskId}
+          maskUnits="userSpaceOnUse"
+          maskContentUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width="24"
+          height="24"
+        >
+          <rect className="theme-switch-mask-plate" x="0" y="0" width="24" height="24" />
+          <circle className="theme-switch-cut" cx="12" cy="12" r="5.6" />
+        </mask>
+        <circle className="theme-switch-disc" cx="12" cy="12" r="5" mask={`url(#${maskId})`} />
+        <g className="theme-switch-rays">
+          {RAYS.map((angle) => (
+            <line
+              key={angle}
+              x1="12"
+              y1="3.1"
+              x2="12"
+              y2="4.6"
+              transform={`rotate(${angle} 12 12)`}
+            />
+          ))}
+        </g>
+      </svg>
+    </button>
+  );
 }

@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo } from "react";
 import type { Severity } from "../api.js";
 import type { LedgerFinding } from "../model.js";
 import { SEVERITIES, SEVERITY_LABEL } from "../model.js";
@@ -6,6 +6,7 @@ import { relativeTime, shortSha } from "../format.js";
 import { SeverityDot } from "./ui.js";
 import { CopyButton } from "./Copy.js";
 import { findingsTableMarkdown } from "../markdown.js";
+import { useQueryValue } from "../url-state.js";
 
 type Filter = Severity | "all";
 
@@ -18,8 +19,11 @@ type Filter = Severity | "all";
 const ROW_LIMIT = 200;
 
 export function Ledger({ findings }: { findings: LedgerFinding[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  /* Both the severity filter and the search box are in the URL, because a filtered ledger is the
+     thing one person hands another — "the critical ones" is a link, not a set of instructions. The
+     hook writes with `replaceState`, so a keystroke does not become a history entry. */
+  const [filter, setFilter] = useQueryValue("sev", "all" as Filter);
+  const [query, setQuery] = useQueryValue("q", "");
 
   /* The box paints at the speed of the keyboard; the table catches up in a transition React can
      interrupt. Without this, every keystroke waits for a filter and a commit of the full result. */

@@ -70,10 +70,16 @@ the tree could be read:
 ```
 88  acme/api · 4 open
   No blocking findings.
+  Full report: https://repo-doctor.jivaanshyadav.workers.dev/r/acme/api
   Partial scan: Only 12 of the 79 files this pass would look at can be read: this deployment is
   limited by the Worker's subrequest budget, so rules that need a file's contents saw the rest of
   the tree as unread.
 ```
+
+The link is built from the API origin this machine is signed in against, so a self-hosted deployment
+prints its own address, and `--format json` carries the same value as `reportUrl`. `status` prints the
+estate's address (`/repositories`) for the same reason: a score with no way to open its report makes
+a terminal user guess.
 
 The Worker scans the default branch within its subrequest budget — 1,500 files listed, 512 kB per
 file, and a note in the report for anything it skipped; on the free plan that budget is 32 requests,
@@ -93,7 +99,7 @@ the same `GET /api/me` document the browser reads, so a terminal and a tab can n
 score.
 
 ```bash
-npx repo-doctor-cli login     # prints a code, opens /#/cli, approve it once
+npx repo-doctor-cli login     # prints a code, opens /cli, approve it once
 npx repo-doctor-cli status    # the estate, newest score first
 npx repo-doctor-cli whoami    # the login behind those numbers
 npx repo-doctor-cli logout    # revoke, then delete

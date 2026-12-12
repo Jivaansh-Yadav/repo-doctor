@@ -17,9 +17,9 @@ export type ChartSlotSpec = {
   code: string;
   term: string;
   /**
-   * The section this slot points at, written as a fragment on its own. The report route prepends its
-   * own path when it builds the link (`#/r/owner/name#findings`), because a bare `#findings` would be
-   * read by the hash router as a route.
+   * The section this slot points at, written as a fragment on its own. The report prepends its own
+   * path when it builds the link (`/r/owner/name#findings`); the fragment is the part the browser
+   * scrolls to, so the route stays a path.
    */
   href: string;
   /** One line, on hover, so the shorthand never needs a glossary. */

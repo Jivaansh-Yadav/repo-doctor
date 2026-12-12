@@ -126,6 +126,21 @@ describe("renderHealthReport", () => {
     84,
   );
 
+  it("links the run log and the report as two different things", () => {
+    const report = renderHealthReport({
+      snapshot: strong,
+      findings: [finding()],
+      previous: null,
+      notes: [],
+      runUrl: "https://github.com/acme/api/actions/runs/9",
+      reportUrl: "https://rd.test/r/acme/api",
+    });
+    // The log says how the number was computed; the report says what to do about it. Labelling the
+    // dashboard link "Run log" sent a reader to a page that is not a log.
+    expect(report.body).toContain("[Run log](https://github.com/acme/api/actions/runs/9)");
+    expect(report.body).toContain("[Full report](https://rd.test/r/acme/api)");
+  });
+
   it("introduces the first scan without inventing a trend", () => {
     const report = renderHealthReport({
       snapshot: strong,

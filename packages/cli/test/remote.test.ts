@@ -106,6 +106,8 @@ describe("scan --remote", () => {
     expect(out).toContain("Asking https://rd.test to scan acme/api");
     expect(out).toContain("88");
     expect(out).toContain("4 open");
+    // The terminal's answer ends where the browser's does: one clickable address for the same report.
+    expect(out).toContain("https://rd.test/r/acme/api");
 
     const post = calls.find((call) => call.url.endsWith("/scan"));
     expect(post?.method).toBe("POST");

@@ -163,6 +163,12 @@ issue labelled `repo-doctor` titled `Critical finding on <branch>`. The issue is
 fingerprint, so the same finding is never listed twice and a closed issue is reopened only by a new
 fingerprint. Both are bounded: at most ten commit comments per push, one issue read and one write.
 
+Every check the App publishes carries `details_url` — the **Details** button on github.com opens
+`<origin>/r/<owner>/<repo>` — and the same address closes the pull-request comment and the critical
+issue, so a reader who starts on GitHub can always continue on the dashboard
+(`apps/worker/src/urls.ts`). The origin is `PUBLIC_ORIGIN` when the deployment sets one, else
+`DASHBOARD_ORIGIN`; with neither, no link is published at all.
+
 ## Scanning on demand
 
 The App is reactive by design: a pull request, a push, a command. That leaves one hole — install the

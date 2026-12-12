@@ -148,7 +148,7 @@ export async function publishHealthIssue(
     previous,
     notes: target.notes,
     source: "the repo-doctor app on every scan of this repository",
-    ...(target.reportUrl === undefined ? {} : { runUrl: target.reportUrl }),
+    ...(target.reportUrl === undefined ? {} : { reportUrl: target.reportUrl }),
   });
 
   if (existing === undefined) {

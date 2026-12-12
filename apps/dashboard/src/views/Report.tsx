@@ -5,8 +5,10 @@ import { PASS_LABEL, VERDICT_LABEL } from "../model.js";
 import { agentBrief, findingsMarkdown, reportMarkdown } from "../markdown.js";
 import { fullDate, relativeTime, shortSha, signed } from "../format.js";
 import { scrollToSection } from "../section.js";
+import { routePath } from "../route.js";
+import { useQueryValue } from "../url-state.js";
 import { Card, MicroLabel, Pill, SeverityDot } from "../components/ui.js";
-import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, WeeklyBars } from "../components/charts.js";
+import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, SeverityRows, WeeklyBars } from "../components/charts.js";
 import { CiPanel } from "../components/CiPanel.js";
 import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
@@ -35,11 +37,11 @@ function storedView(): View {
 }
 
 /**
- * Where this report lives, so the copied text carries a link back to it. The dashboard routes on the
- * hash, which `window.location.href` includes but a pasted string would lose.
+ * Where this report lives, so the copied text carries a link back to it. A route is a real path, so
+ * the origin plus the path is the whole address and a pasted copy still opens the report.
  */
 function shareUrl(fullName: string): string {
-  return `${window.location.origin}${window.location.pathname}#/r/${fullName}`;
+  return `${window.location.origin}${routePath({ name: "report", fullName, section: null })}`;
 }
 
 export function ReportView({
@@ -59,11 +61,14 @@ export function ReportView({
 }) {
   const report = useMemo(() => buildReport(raw), [raw]);
   const repoUrl = `https://github.com/${report.fullName}`;
-  const [view, setView] = useState<View>(storedView);
+  /* The reading is page state, so it lives in the URL: `/r/acme/api?reading=clinical` is what one
+     reader sends another, and the last-used reading is only the default for a link that says
+     nothing. Read once — the stored preference is a starting point, not a live source. */
+  const [view, setView] = useQueryValue("reading", useMemo(storedView, []));
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  /* A shared `#/r/owner/name#findings` link lands here, and only now is there a card to land on:
+  /* A shared `/r/owner/name#findings` link lands here, and only now is there a card to land on:
      the route renders a skeleton until the report arrives. Switching readings re-runs the jump,
      because the two readings do not share their section ids. */
   useEffect(() => {
@@ -79,7 +84,6 @@ export function ReportView({
       // Private mode: the switch still works for this page, it just will not be remembered.
     }
   }
-
   async function exportPdf() {
     setExporting(true);
     setExportError(null);
@@ -170,7 +174,7 @@ export function ReportView({
         </span>
       </nav>
 
-      {view === "clinical" ? <ChartIndex base={`#/r/${report.fullName}`} /> : null}
+      {view === "clinical" ? <ChartIndex base={`/r/${report.fullName}`} /> : null}
 
       {caveat === null ? null : (
         <p className="banner" role="status">
@@ -340,6 +344,9 @@ export function ReportView({
           <span className="muted">
             {report.series.scoreThen !== null ? `${report.series.scoreThen} → ${report.score} over twelve weeks` : ""}
           </span>
+          {report.series.points.length > 0 ? (
+            <span className="muted">Hover a point to read that pass.</span>
+          ) : null}
         </div>
         <ScoreTrend points={report.series.points} />
         <div className="intake">
@@ -385,7 +392,7 @@ export function ReportView({
           </Card>
 
           {report.files.length > 0 ? (
-            <Card title="Worst files">
+            <Card title="Worst files" scroll className="card--files">
               <ul className="file-list">
                 {report.files.slice(0, 5).map((file) => (
                   <li key={file.path}>
@@ -407,8 +414,8 @@ export function ReportView({
         </div>
 
         <div className="stack">
-          <Card title="Exposure">
-            <SeverityBar counts={report.counts} />
+          <Card title="Exposure" subtitle="Every level, including the ones this report did not find.">
+            <SeverityRows counts={report.counts} />
             <p className="muted small card-note">
               {report.openFindings} open findings weigh {report.exposure} points against the score.
             </p>
@@ -420,66 +427,70 @@ export function ReportView({
         </div>
       </div>
 
-      <Card id="commits" title="Scored commits" subtitle="Every pass stored for this repository, newest first.">
-        <div className="table-scroll">
-          <table className="table commits-table">
-            <thead>
-              <tr>
-                <th scope="col">Commit</th>
-                <th scope="col">Pass</th>
-                <th scope="col">Score</th>
-                <th scope="col">Findings</th>
-                <th scope="col">When</th>
+      <Card
+        id="commits"
+        title="Scored commits"
+        subtitle="Every pass stored for this repository, newest first. Ten at a time; scroll for the rest."
+        scroll
+        className="card--commits"
+      >
+        <table className="table commits-table">
+          <thead>
+            <tr>
+              <th scope="col">Commit</th>
+              <th scope="col">Pass</th>
+              <th scope="col">Score</th>
+              <th scope="col">Findings</th>
+              <th scope="col">When</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.commits.map((commit) => (
+              <tr key={`${commit.sha}-${commit.at}`}>
+                <td className="commit-sha">
+                  <span className="with-copy">
+                    <a className="mono sha" href={commit.url} target="_blank" rel="noreferrer">
+                      {shortSha(commit.sha)}
+                    </a>
+                    <CopyButton value={commit.sha} iconOnly title="Full commit SHA" />
+                  </span>
+                </td>
+                <td className="nowrap commit-pass">
+                  {commit.pullUrl === null ? null : (
+                    <a className="link" href={commit.pullUrl} target="_blank" rel="noreferrer">
+                      {PASS_LABEL[commit.pass]} (#{commit.pullNumber})
+                    </a>
+                  )}
+                  {commit.pullUrl === null && commit.pass === "commit" ? (
+                    <a className="link" href={commit.url} target="_blank" rel="noreferrer">
+                      {PASS_LABEL[commit.pass]}
+                    </a>
+                  ) : null}
+                  {commit.pullUrl === null && commit.pass !== "commit" ? PASS_LABEL[commit.pass] : null}
+                </td>
+                <td className="commit-score">
+                  <ScoreBar score={commit.score} />
+                  <span className="score-number">{commit.score}</span>
+                </td>
+                <td className="commit-findings">
+                  {commit.findings === 0 ? (
+                    <span className="muted">clean</span>
+                  ) : (
+                    <>
+                      <span className="tone-text-warn">{commit.findings}</span>
+                      {/* The header row carries this word on a wide screen; stacked, there is no
+                          header left to say what the number counts. */}
+                      <span className="stack-only"> {commit.findings === 1 ? "finding" : "findings"}</span>
+                    </>
+                  )}
+                </td>
+                <td className="nowrap commit-when" title={fullDate(commit.at)}>
+                  {relativeTime(commit.at)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {report.commits.slice(0, 12).map((commit) => (
-                <tr key={`${commit.sha}-${commit.at}`}>
-                  <td className="commit-sha">
-                    <span className="with-copy">
-                      <a className="mono sha" href={commit.url} target="_blank" rel="noreferrer">
-                        {shortSha(commit.sha)}
-                      </a>
-                      <CopyButton value={commit.sha} iconOnly title="Full commit SHA" />
-                    </span>
-                  </td>
-                  <td className="nowrap commit-pass">
-                    {commit.pullUrl === null ? null : (
-                      <a className="link" href={commit.pullUrl} target="_blank" rel="noreferrer">
-                        {PASS_LABEL[commit.pass]} (#{commit.pullNumber})
-                      </a>
-                    )}
-                    {commit.pullUrl === null && commit.pass === "commit" ? (
-                      <a className="link" href={commit.url} target="_blank" rel="noreferrer">
-                        {PASS_LABEL[commit.pass]}
-                      </a>
-                    ) : null}
-                    {commit.pullUrl === null && commit.pass !== "commit" ? PASS_LABEL[commit.pass] : null}
-                  </td>
-                  <td className="commit-score">
-                    <ScoreBar score={commit.score} />
-                    <span className="score-number">{commit.score}</span>
-                  </td>
-                  <td className="commit-findings">
-                    {commit.findings === 0 ? (
-                      <span className="muted">clean</span>
-                    ) : (
-                      <>
-                        <span className="tone-text-warn">{commit.findings}</span>
-                        {/* The header row carries this word on a wide screen; stacked, there is no
-                            header left to say what the number counts. */}
-                        <span className="stack-only"> {commit.findings === 1 ? "finding" : "findings"}</span>
-                      </>
-                    )}
-                  </td>
-                  <td className="nowrap commit-when" title={fullDate(commit.at)}>
-                    {relativeTime(commit.at)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </Card>
 
       <Card

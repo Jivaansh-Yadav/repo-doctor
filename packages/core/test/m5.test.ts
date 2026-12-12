@@ -451,6 +451,21 @@ describe("renderSummary", () => {
     expect(renderSummary({ ...input, commands: true })).toContain("/repodoctor");
   });
 
+  it("links the report, so a reviewer is not left at the end of a summary", () => {
+    const body = renderReviewBody({
+      score: 62,
+      conclusion: "failure",
+      findings: [mk({ severity: "critical", ruleId: "supabase/rls-missing" })],
+      notes: [],
+      reportUrl: "https://rd.test/r/acme/api",
+    });
+    expect(body).toContain('<a href="https://rd.test/r/acme/api">Open the full report</a>');
+    // A URL that is not http(s) must not become an attribute: the value comes from configuration.
+    expect(
+      renderReviewBody({ score: 62, conclusion: "failure", findings: [], notes: [], reportUrl: "javascript:alert(1)" }),
+    ).not.toContain("javascript");
+  });
+
   it("celebrates a clean pull request", () => {
     const summary = renderSummary({
       score: 100,

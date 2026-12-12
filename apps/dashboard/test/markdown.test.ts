@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding, ReportReview, RepositoryReport } from "../src/api.js";
-import { buildPortfolio, buildReport } from "../src/model.js";
+import { buildPortfolio, buildReport, PRIORITY_LABEL } from "../src/model.js";
 import { MOCK_REPOSITORIES, MOCK_NOW, mockReport } from "../src/mock.js";
 import { agentBrief, findingsMarkdown, findingsTableMarkdown, inlineCode, portfolioMarkdown, reportMarkdown } from "../src/markdown.js";
 
@@ -53,12 +53,12 @@ function model(reviews: ReportReview[] = [review()]) {
  */
 describe("reportMarkdown", () => {
   it("opens with the house heading and names the repository and the link", () => {
-    const text = reportMarkdown(model(), { url: "https://example.invalid/#/r/acme/api" });
+    const text = reportMarkdown(model(), { url: "https://example.invalid/r/acme/api" });
     const lines = text.split("\n");
 
     expect(lines[0]).toBe(`## repo-doctor — 72/100 · ${model().grade} · Action needed`);
     expect(text).toContain("**acme/api**");
-    expect(text).toContain("https://example.invalid/#/r/acme/api");
+    expect(text).toContain("https://example.invalid/r/acme/api");
   });
 
   it("carries a severity table whose counts add up to the open findings", () => {
@@ -126,16 +126,31 @@ describe("findingsMarkdown", () => {
 });
 
 describe("agentBrief", () => {
-  it("tells an agent what to do, one rule at a time", () => {
-    const text = agentBrief(model(), { url: "https://example.invalid/#/r/acme/api" });
+  it("tables the findings and the rules instead of listing them", () => {
+    const text = agentBrief(model(), { url: "https://example.invalid/r/acme/api" });
     const parsed = model();
     const item = parsed.prescriptions[0]!;
 
     expect(text.startsWith("You are fixing findings from a repo-doctor scan of acme/api.")).toBe(true);
-    expect(text).toContain(`## 1. ${item.rule} — ${item.ruleTitle}`);
-    expect(text).toContain(`Where: ${item.files[0]!.path}:${item.files[0]!.line}`);
-    expect(text).toContain("Do:");
-    expect(text).toContain("Report: https://example.invalid/#/r/acme/api");
+
+    // One row per finding, so an agent gets a location rather than a paragraph to parse.
+    expect(text).toContain("| Severity | Rule | Where | Finding |");
+    for (const finding of parsed.ledger) {
+      expect(text).toContain(`${inlineCode(finding.rule)} |`);
+      expect(text).toContain(`\`${finding.path}:${finding.line}\``);
+    }
+
+    // One row per rule: how bad, when, and what the rule's own docs say to do about it.
+    expect(text).toContain("| # | Severity | Rule | Priority | Findings | Fix |");
+    expect(text).toContain(`${inlineCode(item.rule)} — ${item.ruleTitle}`);
+    expect(text).toContain(PRIORITY_LABEL[item.priority]);
+    expect(text).toContain(item.fix);
+
+    // The old prose shape is gone: no numbered sections, no "Where:"/"Do:" labels.
+    expect(text).not.toContain(`## 1. ${item.rule}`);
+    expect(text).not.toContain("Do:");
+
+    expect(text).toContain("Report: https://example.invalid/r/acme/api");
   });
 
   it("does not send an agent to work on a clean repository", () => {

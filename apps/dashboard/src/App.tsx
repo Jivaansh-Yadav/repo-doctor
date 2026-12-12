@@ -1,10 +1,15 @@
 /**
- * The shell: the rail, the hash route, and the one fetch that fills both.
+ * The shell: the rail, the route, and the one fetch that fills both.
  *
- * There is no router dependency. A route is a hash - `#/` portfolio, `#/r/owner/name` report,
- * `#/repositories` directory, `#/connect`, `#/cli` - read by `parseRoute` and written by `routeHash`.
- * That is what makes a report a URL somebody can paste, and why the back button works without a
- * history model of our own.
+ * There is no router dependency. A route is a path - `/portfolio`, `/r/owner/name`,
+ * `/repositories`, `/connect`, `/cli` - read by `matchRoute` and written by `routePath`, both in
+ * `route.ts`. The Worker serves the dashboard for any path behind its API (`not_found_handling` is
+ * `single-page-application`), so these are real URLs: pasteable, readable in a log, and a fragment
+ * after the path is a section of the report rather than a second route.
+ *
+ * Navigation is one delegated click listener plus `popstate`, which is what keeps a plain `<a href>`
+ * working - middle-click, cmd-click and "open in new tab" all go to the browser, and the browser
+ * arrives at the same page because the URL is real.
  *
  * Three things are deliberately outside React's normal data flow:
  *
@@ -15,7 +20,7 @@
  * - `demo` marks the bundled dataset shown when the API cannot be reached. The banner says so,
  *   because a demo that looks like data is worse than an error state.
  *
- * Account, theme, sound and toasts each live in their own small module with their own subscription -
+ * Account, theme and toasts each live in their own small module with their own subscription -
  * none of them belong in this component's state.
  */
 
@@ -29,12 +34,23 @@ import {
   type RepositoryListItem,
   type RepositoryReport,
 } from "./api.js";
+import {
+  legacyPath,
+  matchRoute,
+  NO_QUERY,
+  parseQuery,
+  queryString,
+  routeHref,
+  routePath,
+  type Query,
+  type Route,
+} from "./route.js";
 import { APP_VERSION } from "./version";
 import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { Mark } from "./components/Mark.js";
-import { ErrorState, PinButton, Skeleton, Spinner } from "./components/ui.js";
+import { ErrorState, PinButton, Skeleton, Spinner, ThemeSwitch } from "./components/ui.js";
 import { useTheme } from "./theme.js";
 import {
   fetchLatest,
@@ -49,7 +65,7 @@ import { DirectoryView } from "./views/Directory.js";
 import { CliApprovalView, ConnectView } from "./views/Connect.js";
 import { Toaster } from "./components/Toaster.js";
 import { announceScanResult, announceScanStart } from "./scan-feedback.js";
-import { primeSounds, soundEnabled, subscribeSound, toggleSound } from "./sound.js";
+import { primeSounds } from "./sound.js";
 import { installPointerGlow } from "./glow.js";
 
 /** The rail is a shortcut, not an index: it shows what was scanned recently, newest first. The
@@ -80,43 +96,19 @@ function recentlyScanned(items: readonly RepositoryListItem[], pinned: readonly 
     .slice(0, RAIL_RECENT);
 }
 
-type Route =
-  | { name: "portfolio" }
-  | { name: "directory" }
-  | { name: "connect" }
-  | { name: "cli" }
-  /** `section` is the part of the report to land on: `#/r/owner/name#findings`. */
-  | { name: "report"; fullName: string; section: string | null };
-
 const ADDED_KEY = "repo-doctor.added";
 const PINNED_KEY = "repo-doctor.pinned";
 
-function parseRoute(hash: string): Route {
-  // Everything after the second `#` is a section of the page the first one routes to. Splitting here
-  // keeps `#/r/owner/name#findings` a report route instead of an unknown one.
-  const [rawPath = "", rawSection = ""] = hash.replace(/^#\/?/, "").split("#");
-  const clean = rawPath.replace(/\/$/, "");
-  const section = rawSection === "" ? null : rawSection;
-  if (clean === "" || clean === "portfolio") return { name: "portfolio" };
-  if (clean === "repositories" || clean === "directory") return { name: "directory" };
-  if (clean === "connect") return { name: "connect" };
-  if (clean === "cli") return { name: "cli" };
-  const match = /^r\/([^/]+)\/([^/]+)$/.exec(clean);
-  if (match?.[1] && match[2])
-    return {
-      name: "report",
-      fullName: `${decodeURIComponent(match[1])}/${decodeURIComponent(match[2])}`,
-      section,
-    };
-  return { name: "portfolio" };
-}
-
-function routeHash(route: Route): string {
-  if (route.name === "directory") return "#/repositories";
-  if (route.name === "connect") return "#/connect";
-  if (route.name === "cli") return "#/cli";
-  if (route.name === "report") return `#/r/${route.fullName}`;
-  return "#/";
+/** The route the address bar names, reading a hash route from an older link as the path it became. */
+function readRoute(): Route {
+  const url = legacyPath(window.location.href) ?? window.location.href;
+  const location = new URL(url, window.location.origin);
+  return (
+    matchRoute(location.pathname, location.hash, location.search) ?? {
+      name: "portfolio",
+      query: parseQuery(location.search),
+    }
+  );
 }
 
 function loadAdded(): string[] {
@@ -173,12 +165,22 @@ export default function App() {
   const [demo, setDemo] = useState(false);
   const [added, setAdded] = useState<string[]>(() => loadAdded());
   const [pinned, setPinned] = useState<string[]>(() => loadPinned());
-  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [route, setRoute] = useState<Route>(() => readRoute());
   const [navOpen, setNavOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
   const account = useAccount();
   const cache = useRef(new Map<string, RepositoryReport>());
+  /** What the URL says the page is showing — a reading, a filter, an open dialog. */
+  const query = route.query ?? NO_QUERY;
+  /**
+   * The sign-in outcome is read at first render and then kept in state: an effect clears the
+   * parameter from the address bar (a result is not part of the page a link should share), so
+   * reading it from `query` alone would flash the banner for one frame and lose the message.
+   */
+  const [connectNote, setConnectNote] = useState<"expired" | "failed" | null>(() => {
+    const outcome = parseQuery(window.location.search).connect;
+    return outcome === "expired" || outcome === "failed" ? outcome : null;
+  });
 
   const boot = useCallback(async () => {
     setTracked(null);
@@ -196,19 +198,43 @@ export default function App() {
     void boot();
   }, [boot]);
 
+  /* One delegated listener for every link in the app. An anchor inside the dashboard already carries
+     the right path, so this only has to stop the browser from reloading the document: a modified
+     click, a middle click, an external href and a path this router does not own are all left alone. */
   useEffect(() => {
-    const onHash = () => setRoute(parseRoute(window.location.hash));
-    window.addEventListener("hashchange", onHash);
-    if (window.location.hash === "") window.history.replaceState(null, "", "#/");
-    return () => window.removeEventListener("hashchange", onHash);
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      const anchor = target instanceof Element ? target.closest("a") : null;
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target !== "" && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download") || anchor.getAttribute("rel") === "external") return;
+
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      const next = matchRoute(url.pathname, url.hash, url.search);
+      // A path this router does not own belongs to the server; swallowing it into the portfolio
+      // would make every wrong link look like a working one.
+      if (next === null) return;
+
+      event.preventDefault();
+      window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      setRoute(next);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, []);
 
+  /* The back button, and the URL a reader edits by hand. */
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDialogOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onPop = () => setRoute(readRoute());
+    window.addEventListener("popstate", onPop);
+    // A hash route from before this router is rewritten once, on arrival, so the address bar stops
+    // showing two schemes for the same page.
+    const legacy = legacyPath(window.location.href);
+    if (legacy !== null) window.history.replaceState(null, "", legacy);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   /**
@@ -280,29 +306,72 @@ export default function App() {
   );
 
   const navigate = useCallback((next: Route) => {
-    window.location.hash = routeHash(next);
+    // `pushState` rather than `location.assign`: the page is not reloaded, and the history entry is
+    // what makes the back button return to the previous page. The href is the address `readRoute`
+    // would read back, query and section included, so nothing about the page is only in memory.
+    window.history.pushState(null, "", routeHref(next));
     setRoute(next);
-    setDialogOpen(false);
   }, []);
+
+  /* Everything a panel toggles — an open dialog, a filtered ledger — is written to the address bar
+     as well as to state, because the URL is what gets pasted. Read back from the live location
+     rather than from `route.query`, which the panels that own their own key have already moved. */
+  const patchQuery = useCallback(
+    (patch: Partial<Query>) => {
+      setRoute((current) => {
+        const query: Query = { ...parseQuery(window.location.search), ...patch };
+        // A spread of a union keeps the variant; the cast is only here because TypeScript widens
+        // `name` while spreading it.
+        return { ...current, query } as Route;
+      });
+    },
+    [],
+  );
+
+  /* Escape closes the dialog. Declared after `patchQuery` because a dependency array is evaluated
+     during render, and a `const` read before its own line is a throw, not a warning. */
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") patchQuery({ add: null });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [patchQuery]);
+
+  /* A sign-in result belongs to the redirect that carried it: the banner keeps the message, the URL
+     forgets it, so reloading the page does not replay a failure that is already over. Declared after
+     `patchQuery` because its dependency array is read during render. */
+  useEffect(() => {
+    if (parseQuery(window.location.search).connect !== null) patchQuery({ connect: null });
+  }, [patchQuery]);
+
+  /* The dialog is a query parameter, not a boolean: `?add=acme/api` opens it with the field filled,
+     and closing it puts the previous URL back rather than pushing an entry the back button reopens. */
+  useEffect(() => {
+    // The chart index records the section it jumped to with `replaceState`, which the route state
+    // never sees; on the same page its fragment is kept rather than dropped.
+    const samePage = window.location.pathname === routePath(route);
+    const fragment =
+      route.name === "report" && route.section === null && samePage ? window.location.hash : "";
+    const query = queryString(route.query ?? NO_QUERY, new URLSearchParams(window.location.search));
+    const href = `${routePath(route)}${query}${fragment}`;
+    const live = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (href === live) return;
+    window.history.replaceState(null, "", href);
+  }, [route]);
 
   const open = useCallback(
     (fullName: string) => navigate({ name: "report", fullName, section: null }),
     [navigate],
   );
 
-  /* Sound is a preference with one consumer: the scan outcome. It lives here because the toggle that
-     owns it is in the rail foot, and priming has to happen on the first gesture anywhere in the app —
-     a scan finishes long after the click that started it, and by then the browser has decided whether
-     this page may make noise. */
-  const [sound, setSound] = useState(soundEnabled);
-
-  useEffect(() => subscribeSound(() => setSound(soundEnabled)), []);
-
   /* One listener for the whole app, installed once, because the surfaces it lights are rendered by
      four different views and re-render on every scan. Attaching the tracking to each card would put
      a handler on every card that the pointer never visits. */
   useEffect(() => installPointerGlow(), []);
 
+  /* Priming has to happen on the first gesture anywhere in the app — a scan finishes long after the
+     click that started it, and by then the browser has decided whether this page may make noise. */
   useEffect(() => {
     const prime = () => primeSounds();
     window.addEventListener("pointerdown", prime, { once: true });
@@ -413,7 +482,7 @@ export default function App() {
               />
             </svg>
           </button>
-          <a className="brand" href="#/" aria-label="repo-doctor portfolio">
+          <a className="brand" href="/" aria-label="repo-doctor portfolio">
             <span className="brand-mark" aria-hidden="true">
               <Mark />
             </span>
@@ -422,20 +491,13 @@ export default function App() {
               <em>analytics</em>
             </span>
           </a>
-          <button
-            type="button"
-            className="theme-toggle"
-            onClick={toggleTheme}
-            aria-label="Switch theme"
-          >
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
+          <ThemeSwitch theme={theme} onToggle={toggleTheme} />
         </header>
 
         <div className="rail-scrim" role="presentation" onClick={() => setNavOpen(false)} />
 
         <aside className="rail" id="sections">
-          <a className="brand" href="#/" aria-label="repo-doctor portfolio">
+          <a className="brand" href="/" aria-label="repo-doctor portfolio">
             <span className="brand-mark" aria-hidden="true">
               <Mark />
             </span>
@@ -446,17 +508,17 @@ export default function App() {
           </a>
 
           <nav className="rail-nav" aria-label="Sections">
-            <a href="#/" className={route.name === "portfolio" ? "is-active" : undefined}>
+            <a href="/" className={route.name === "portfolio" ? "is-active" : undefined}>
               Portfolio
             </a>
             <a
-              href="#/repositories"
+              href="/repositories"
               className={route.name === "directory" ? "is-active" : undefined}
             >
               Repositories
             </a>
             <a
-              href="#/connect"
+              href="/connect"
               className={route.name === "connect" || route.name === "cli" ? "is-active" : undefined}
             >
               Connect
@@ -526,7 +588,7 @@ export default function App() {
                 })}
               </ul>
             )}
-            <button type="button" className="rail-add" onClick={() => setDialogOpen(true)}>
+            <button type="button" className="rail-add" onClick={() => patchQuery({ add: "" })}>
               <span aria-hidden="true">+</span> Add repository
             </button>
           </div>
@@ -535,64 +597,45 @@ export default function App() {
             {account.state.status === "connected" ? (
               <a
                 className="rail-user"
-                href="#/connect"
+                href="/connect"
                 title={`Signed in as ${account.state.me.user.login}`}
               >
                 <img src={account.state.me.user.avatarUrl} alt="" width={20} height={20} />
                 <span>{account.state.me.user.login}</span>
               </a>
             ) : (
-              <a className="rail-signin" href="#/connect">
+              <a className="rail-signin" href="/connect">
                 Connect GitHub
               </a>
             )}
-            <div className="rail-foot-row">
-              <span
-                className={`badge ${tracked === null ? "badge--idle" : demo ? "badge--warn" : "badge--good"}`}
-              >
-                {tracked === null ? "Reading" : demo ? "Sample data" : "Live"}
-              </span>
-              <span className="rail-foot-end">
-                <span className="muted small">v{APP_VERSION}</span>
-                <button
-                  type="button"
-                  className="theme-toggle sound-toggle"
-                  onClick={toggleSound}
-                  aria-pressed={sound}
-                  aria-label={sound ? "Mute scan sounds" : "Unmute scan sounds"}
-                  title={sound ? "Scan sounds are on" : "Scan sounds are off"}
-                >
-                  {sound ? (
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M3 6.2h2.1L8.4 3.6v8.8L5.1 9.8H3z" />
-                      <path d="M10.6 5.9a3.2 3.2 0 0 1 0 4.2" />
-                      <path d="M12.4 4.2a5.6 5.6 0 0 1 0 7.6" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M3 6.2h2.1L8.4 3.6v8.8L5.1 9.8H3z" />
-                      <path d="M11 6.4l3.4 3.4M14.4 6.4L11 9.8" />
-                    </svg>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="theme-toggle"
-                  onClick={toggleTheme}
-                  aria-label="Switch theme"
-                >
-                  {theme === "dark" ? "Light" : "Dark"}
-                </button>
-              </span>
-            </div>
+            <ThemeSwitch theme={theme} onToggle={toggleTheme} />
+            <span className="rail-version">v{APP_VERSION}</span>
           </div>
         </aside>
 
         <main className="main">
+          {connectNote !== null ? (
+            <p className={`banner${connectNote === "failed" ? " banner--critical" : ""}`}>
+              <strong>
+                {connectNote === "expired"
+                  ? "That sign-in link had expired"
+                  : "GitHub sign-in did not finish"}
+              </strong>
+              —{" "}
+              {connectNote === "expired"
+                ? "a sign-in link is good for ten minutes. Nothing is broken; start it again."
+                : "the request was cancelled or GitHub could not be reached."}{" "}
+              <a href="/connect">Try again</a>
+              <button type="button" className="link" onClick={() => setConnectNote(null)}>
+                Dismiss
+              </button>
+            </p>
+          ) : null}
+
           {demo ? (
             <p className="banner">
               <strong>Sample data</strong> — the API could not be reached, so this is the bundled
-              demo estate. <a href="#/connect">Connect GitHub</a> to read your own repositories.
+              demo estate. <a href="/connect">Connect GitHub</a> to read your own repositories.
             </p>
           ) : null}
 
@@ -606,7 +649,7 @@ export default function App() {
               repos={repos}
               loadReport={loadReport}
               onOpen={open}
-              onAdd={() => setDialogOpen(true)}
+              onAdd={() => patchQuery({ add: "" })}
               onConnect={() => navigate({ name: "connect" })}
               onScan={
                 account.state.status === "connected"
@@ -672,8 +715,8 @@ export default function App() {
           )}
         </main>
 
-        {dialogOpen ? (
-          <div className="modal-backdrop" role="presentation" onClick={() => setDialogOpen(false)}>
+        {query.add !== null ? (
+          <div className="modal-backdrop" role="presentation" onClick={() => patchQuery({ add: null })}>
             <div
               className="modal"
               role="dialog"
@@ -688,14 +731,16 @@ export default function App() {
                   : "Only repositories the App can see have reports. Private ones are hidden from the public API."}
               </p>
               <AddRepositoryForm
+                key={query.add}
                 onAdd={addRepository}
+                initial={query.add}
                 label="Add and open"
                 hint="owner/name or GitHub URL"
               />
               <button
                 type="button"
                 className="link modal-close"
-                onClick={() => setDialogOpen(false)}
+                onClick={() => patchQuery({ add: null })}
               >
                 Close
               </button>

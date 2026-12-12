@@ -155,7 +155,16 @@ describe("auth config", () => {
     const { app, env } = harness({ oauth: true });
     const response = await app.request("/api/auth/callback?code=abc&state=forged", {}, env);
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("https://rd.test/?connect=expired");
+    expect(response.headers.get("location")).toBe("https://rd.test/connect?connect=expired");
+  });
+
+  it("sends a failed exchange back to the page that can retry it", async () => {
+    const { app, env } = harness({ oauth: true, userStatus: 401 });
+    const start = await app.request("/api/auth/login", {}, env);
+    const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
+    const callback = await app.request(`/api/auth/callback?code=code&state=${state}`, {}, env);
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toBe("https://rd.test/connect?connect=failed");
   });
 
   it("signs a browser in through the OAuth exchange", async () => {
@@ -306,7 +315,7 @@ describe("CLI device flow", () => {
       verificationUri: string;
       interval: number;
     };
-    expect(device.verificationUri).toBe("https://rd.test/#/cli");
+    expect(device.verificationUri).toBe("https://rd.test/cli");
     expect(device.interval).toBeGreaterThan(0);
 
     // Nothing is redeemable before a human approves it.

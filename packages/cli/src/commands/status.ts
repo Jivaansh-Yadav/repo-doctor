@@ -99,7 +99,7 @@ export async function whoamiCommand(ctx: RunContext, argv: readonly string[]): P
     io.out(`  token    ${me.token.label}, created ${new Date(me.token.createdAt).toISOString().slice(0, 10)}`);
   }
   if (me.installations.length === 0) {
-    io.out("  app      no installations yet — install it from the dashboard");
+    io.out(`  app      no installations yet — install it from ${apiBase(io)}/connect`);
   }
   for (const installation of me.installations) {
     io.out(`  app      installed on ${installation.account} (${installation.type.toLowerCase()})`);
@@ -138,6 +138,7 @@ export async function statusCommand(ctx: RunContext, argv: readonly string[]): P
 
   if (body.installations.length === 0) {
     io.out(`${body.login} has no installations. Install the GitHub App, then run this again.`);
+    io.out(`Full reports: ${apiBase(io)}/repositories`);
     return EXIT.ok;
   }
 
@@ -161,5 +162,6 @@ export async function statusCommand(ctx: RunContext, argv: readonly string[]): P
   io.out(
     "A repository with no score has not been scanned yet: run `repo-doctor scan --remote <owner/repo>` to scan it here, or open a pull request.",
   );
+  io.out(`Full reports: ${apiBase(io)}/repositories`);
   return EXIT.ok;
 }

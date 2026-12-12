@@ -341,6 +341,7 @@ async function reportCriticals(
 
   if (!collected.config.config.passes.commit.criticalIssue) return notes;
 
+  const report = deps.reportUrl?.(job.owner, job.repo);
   const title = `Critical finding on ${job.branch}`;
   try {
     const open = await listIssuesByLabel(deps.client, {
@@ -356,7 +357,12 @@ async function reportCriticals(
     const fresh = criticals.filter((finding) => !known.includes(finding));
 
     if (existing === undefined) {
-      const body = renderCriticalIssue({ branch: job.branch, ref: job.after, findings: criticals });
+      const body = renderCriticalIssue({
+        branch: job.branch,
+        ref: job.after,
+        findings: criticals,
+        ...(report === undefined ? {} : { reportUrl: report }),
+      });
       await createIssue(deps.client, {
         owner: job.owner,
         repo: job.repo,
@@ -371,6 +377,7 @@ async function reportCriticals(
         branch: job.branch,
         ref: job.after,
         findings: [...criticals.filter((finding) => existing.body.includes(finding.id)), ...fresh],
+        ...(report === undefined ? {} : { reportUrl: report }),
       });
       await updateIssue(deps.client, {
         owner: job.owner,
@@ -392,6 +399,7 @@ async function publishPerCommitChecks(
   collected: Collected,
 ): Promise<string[]> {
   const notes: string[] = [];
+  const report = deps.reportUrl?.(job.owner, job.repo);
   for (const commit of job.commits) {
     const own = collected.findings.filter((finding) => finding.introducedIn === commit.id);
     try {
@@ -415,6 +423,7 @@ async function publishPerCommitChecks(
           commands: false,
         }),
         annotations: toAnnotations(own),
+        ...(report === undefined ? {} : { detailsUrl: report }),
       });
     } catch (error) {
       notes.push(
@@ -479,6 +488,8 @@ export async function reviewPush(deps: ReviewDeps, job: PushJob): Promise<Commit
     }
 
     const gate = failOnFor(collected.config.config, "commit");
+    // The check's Details button opens the site's report for this repository.
+    const report = deps.reportUrl?.(job.owner, job.repo);
     const summary = renderSummary({
       score: collected.score,
       findings: collected.findings,
@@ -502,6 +513,7 @@ export async function reviewPush(deps: ReviewDeps, job: PushJob): Promise<Commit
       title: checkTitle(collected.conclusion, collected.findings.length, job.branch),
       summary,
       annotations: toAnnotations(collected.findings),
+      ...(report === undefined ? {} : { detailsUrl: report }),
     });
 
     if (collected.config.config.passes.commit.perCommitChecks) {

@@ -20,6 +20,7 @@ import { reviewPush } from "./commit-pass.js";
 import { scanRepository, type ScanOutcome } from "./repo-scan.js";
 import { explainFinding, reviewPullRequest, type ReviewDeps } from "./review.js";
 import { createStore, type Store } from "./store.js";
+import { reportUrlFor } from "./urls.js";
 
 export function buildDeps(env: Env, client: GhClient, store: Store): ReviewDeps {
   // One allowance for the whole invocation, split before any rule runs: see src/budget.ts.
@@ -53,6 +54,8 @@ export function buildDeps(env: Env, client: GhClient, store: Store): ReviewDeps 
     osv,
     registry,
     ...(env.ANALYTICS ? { analytics: env.ANALYTICS } : {}),
+    // One place decides where a report lives, so the comment, the check run and the issue agree.
+    reportUrl: (owner: string, repo: string) => reportUrlFor(env, owner, repo),
   };
 }
 
@@ -83,16 +86,6 @@ async function reviewScan(
     },
     ...(reportUrl === undefined ? {} : { reportUrl }),
   });
-}
-
-/**
- * Where a reader can see the report behind the issue. The dashboard routes on the hash, and the same
- * link answers for the sample estate, so there is one shape to remember.
- */
-function reportUrlFor(env: Env, owner: string, repo: string): string | undefined {
-  const origin = env.PUBLIC_ORIGIN ?? env.DASHBOARD_ORIGIN;
-  if (origin === undefined) return undefined;
-  return `${origin.replace(/\/$/, "")}/#/r/${owner}/${repo}`;
 }
 
 export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Promise<void> {

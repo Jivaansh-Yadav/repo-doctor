@@ -252,6 +252,28 @@ function completedChecks(calls: Array<{ route: string; params: Record<string, un
 }
 
 describe("commit pass", () => {
+  it("gives the check and the critical issue the same report address", async () => {
+    const { client, calls } = fakeClient(baseHandlers());
+    const withLink: ReviewDeps = {
+      ...deps(client),
+      reportUrl: (owner, repo) => `https://rd.test/r/${owner}/${repo}`,
+    };
+
+    await reviewPush(withLink, job());
+
+    const published = completedChecks(calls);
+    expect(published[0]?.params.details_url).toBe("https://rd.test/r/acme/api");
+    const issue = calls.find((call) => call.route === "POST /repos/{owner}/{repo}/issues");
+    expect(JSON.stringify(issue?.params.body)).toContain("https://rd.test/r/acme/api");
+  });
+
+  it("publishes no link when the deployment names no origin", async () => {
+    const { client, calls } = fakeClient(baseHandlers());
+    await reviewPush(deps(client), job());
+    // An absent origin is honest; a check whose Details button goes nowhere is not.
+    expect(completedChecks(calls)[0]?.params.details_url).toBeUndefined();
+  });
+
   it("fails the commit check and names the commit that added the secret", async () => {
     const { client, calls } = fakeClient(baseHandlers());
     const outcome = await reviewPush(deps(client), job());

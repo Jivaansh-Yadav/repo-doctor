@@ -26,6 +26,15 @@ export function apiBase(io: Io): string {
   return (configured === "" ? DEFAULT_API : configured).replace(/\/+$/, "");
 }
 
+/**
+ * The dashboard page for one repository's report. The site and the API share an origin, so the base
+ * the CLI already talks to is also the place a printed link must point at — a link to localhost or to
+ * a hard-coded production host would be wrong for anyone self-hosting.
+ */
+export function reportUrlFor(base: string, owner: string, repo: string): string {
+  return `${base.replace(/\/+$/, "")}/r/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+}
+
 export function credentialsPath(io: Io): string {
   const configured = io.env.REPO_DOCTOR_CONFIG ?? "";
   if (configured !== "") return configured;

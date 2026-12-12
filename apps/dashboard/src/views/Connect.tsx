@@ -182,7 +182,7 @@ function SignInCard({ account, me }: { account: Account; me: Me | null }) {
         <>
           {oauth ? (
             <>
-              <a className="button connect-primary" href={signInUrl("/#/connect")}>
+              <a className="button connect-primary" href={signInUrl("/connect")}>
                 Sign in with GitHub
               </a>
               <p className="muted small">
@@ -452,11 +452,11 @@ export function CliApprovalView({ account }: { account: Account }) {
           </p>
           <div className="connect-actions">
             {state.config?.oauth === true ? (
-              <a className="button" href={signInUrl("/#/cli")}>
+              <a className="button" href={signInUrl("/cli")}>
                 Sign in with GitHub
               </a>
             ) : (
-              <a className="button" href="#/connect">
+              <a className="button" href="/connect">
                 Connect an account
               </a>
             )}

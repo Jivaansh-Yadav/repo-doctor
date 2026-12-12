@@ -118,6 +118,12 @@ export interface HealthInput {
   notes: readonly string[];
   /** Link to the run that produced this report, so a reader can see the log behind a number. */
   runUrl?: string;
+  /**
+   * Link to the dashboard's report for the repository. Separate from `runUrl`: the run log explains
+   * how the number was produced, the report is where the findings are readable, filterable and
+   * linked to the line that needs the fix.
+   */
+  reportUrl?: string;
   /** The branch the scan read. Only shown when it is not the default branch. */
   branch?: string;
   /**
@@ -245,8 +251,10 @@ export function renderHealthReport(input: HealthInput): HealthReport {
   lines.push("---");
   const where = input.branch === undefined ? "" : ` on ${code(input.branch, 80)}`;
   const run = input.runUrl === undefined ? "" : ` · [Run log](${input.runUrl})`;
+  const report =
+    input.reportUrl === undefined ? "" : ` · [Full report](${input.reportUrl})`;
   lines.push(
-    `<sub>Scanned ${code(snapshot.headSha.slice(0, 7) || "HEAD")}${where} at ${snapshot.at}${run}. ` +
+    `<sub>Scanned ${code(snapshot.headSha.slice(0, 7) || "HEAD")}${where} at ${snapshot.at}${run}${report}. ` +
       `This issue is updated by ${input.source ?? "the scheduled repo-doctor scan"}; edits are overwritten.</sub>`,
     "",
     `${HEALTH_MARKER} ${JSON.stringify(snapshot)} -->`,

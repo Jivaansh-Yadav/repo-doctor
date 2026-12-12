@@ -219,7 +219,7 @@ the only sign that something is wrong is that every page is. `SESSION_SECRET` is
 a session; change it and everyone is signed out.
 
 The dashboard is then at `https://<worker>/` — same origin as the API it reads, so there is no second
-host and no CORS pair to keep in sync. `/#/connect` signs you in with the App's own OAuth client
+host and no CORS pair to keep in sync. `/connect` signs you in with the App's own OAuth client
 (`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, callback `https://<worker>/api/auth/callback`), lists
 every repository the installation can read, and hands the same account to the CLI through a device
 code. There is no second account system, and no GitHub token at rest: the code is exchanged for a

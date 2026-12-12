@@ -271,6 +271,22 @@ export function describeFinding(finding: Finding): string {
   return `${SEVERITY_LABEL[finding.severity]} · ${finding.title} (${finding.file}:${finding.line})`;
 }
 
+/**
+ * A URL safe to put in an HTML attribute inside Markdown. `reportUrl` is built from configuration, so
+ * a wrong origin must fail closed rather than escape the quotes it lands between.
+ */
+function safeUrl(value: string | undefined): string | undefined {
+  if (value === undefined || value === "") return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+  return url.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
 export interface ReviewBodyInput {
   score: number;
   conclusion: Conclusion;
@@ -286,6 +302,11 @@ export interface ReviewBodyInput {
    * wording would be a lie there.
    */
   scope?: "diff" | "repo";
+  /**
+   * Where the dashboard has the whole report for this repository. A review body is a summary by
+   * design; without a link it is a dead end, and the reader has to guess that a site exists.
+   */
+  reportUrl?: string;
 }
 
 /**
@@ -331,12 +352,20 @@ export function renderReviewBody(input: ReviewBodyInput): string {
     );
   }
 
-  lines.push(
-    "",
+  const footer =
     input.commands === false
       ? "<sub>repo-doctor reviews the lines this pull request adds. Open the `repo-doctor` check for the full report and fixes.</sub>"
-      : "<sub>repo-doctor reviews added lines only. `/repodoctor rerun`, `/repodoctor explain <id>` and `/repodoctor ignore <id>` are available to maintainers.</sub>",
-  );
+      : "<sub>repo-doctor reviews added lines only. `/repodoctor rerun`, `/repodoctor explain <id>` and `/repodoctor ignore <id>` are available to maintainers.</sub>";
+  lines.push("", footer);
+  // The body is a summary by design, so it has to say where the rest lives. A bare origin would be
+  // dropped by some renderers, hence the explicit link.
+  const report = safeUrl(input.reportUrl);
+  if (report !== undefined) {
+    lines.push(
+      "",
+      `<sub><a href="${report}">Open the full report</a> — score history, every finding and the fix for each one.</sub>`,
+    );
+  }
   return lines.join("\n");
 }
 
@@ -377,7 +406,10 @@ export function renderCriticalIssue(input: {
   branch: string;
   ref: string;
   findings: readonly Finding[];
+  /** The report this issue summarizes. Omitted when the deployment names no origin. */
+  reportUrl?: string;
 }): string {
+  const report = safeUrl(input.reportUrl);
   const rows = input.findings.map((finding) => {
     const commit = finding.introducedIn === undefined ? "" : code(finding.introducedIn.slice(0, 7), 12);
     return `| ${SEVERITY_LABEL[finding.severity]} | ${code(finding.ruleId, 80)} | ${code(
@@ -397,6 +429,12 @@ export function renderCriticalIssue(input: {
     "| :-- | :-- | :-- | :-- | :-- | :-- |",
     ...rows,
     "",
+    ...(report === undefined
+      ? []
+      : [
+          `<sub><a href="${report}">Open the full report</a> for the score, every finding and the fix for each one.</sub>`,
+          "",
+        ]),
     "<sub>This issue is updated rather than duplicated: a fingerprint that is already listed here is " +
       "never reported again. Closing it is respected until a new critical finding arrives.</sub>",
   ].join("\n");

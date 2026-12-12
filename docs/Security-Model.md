@@ -43,7 +43,7 @@ page cannot read it, and it is not sent cross-site. The cookie value is the id *
 keyed by `SESSION_SECRET` and compared in constant time, so a forged id is rejected before KV is read.
 
 **CLI tokens.** `repo-doctor login` runs a device flow: the CLI gets a short code, the person approves
-it in the dashboard at `#/cli`, and only then is a token minted. The token is `rd_` plus 24 random
+it in the dashboard at `/cli`, and only then is a token minted. The token is `rd_` plus 24 random
 bytes, and KV stores **only the SHA-256 digest** under `auth:token:<digest>` (180-day TTL) — the token
 itself is shown once and never written down anywhere. `repo-doctor logout` deletes the digest, which
 revokes it server-side.

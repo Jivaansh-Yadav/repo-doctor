@@ -13,14 +13,17 @@ import { Card, MicroLabel, Pill } from "../components/ui.js";
 
 export function AddRepositoryForm({
   onAdd,
+  initial = "",
   label = "Add repository",
   hint = "owner/name, or paste the GitHub URL.",
 }: {
   onAdd: (fullName: string) => Promise<string | null>;
+  /** What the field starts with. `/repositories?add=acme/api` opens the dialog already filled. */
+  initial?: string;
   label?: string;
   hint?: string;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
