@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@octokit/auth-app": "^7.1.4",
-    "@repo-doctor/core": "workspace:*",
+    "@repo-doctor/core": "*",
     "octokit": "^4.1.2",
     "zod": "^4.6.7"
   }

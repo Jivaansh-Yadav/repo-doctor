@@ -5,16 +5,19 @@
   "type": "module",
   "description": "Deterministic security review for AI-assisted repositories: leaked secrets, unsafe Supabase/SQL, vulnerable dependencies, test tampering and risky code, on every push and pull request.",
   "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=20.0.0"
   },
-  "packageManager": "pnpm@9.15.9",
   "scripts": {
     "lint": "eslint .",
     "links": "node scripts/links.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r --parallel typecheck",
+    "typecheck": "npm run typecheck --workspace=apps/dashboard",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -24,12 +27,10 @@
     "gauntlet": "tsx bench/gauntlet/cli.ts",
     "quiet": "tsx bench/quiet/run.ts",
     "smoke": "node scripts/smoke.mjs",
-    "build": "pnpm --filter @repo-doctor/worker build && pnpm --filter @repo-doctor/action build && pnpm --filter repo-doctor-cli build",
-"deploy:worker": "pnpm --filter @repo-doctor/worker exec wrangler deploy --var ENVIRONMENT:production",
-    "check": "pnpm lint && pnpm links && pnpm typecheck && pnpm test && pnpm rules:check && pnpm rules:pointers && pnpm bench && pnpm gauntlet && pnpm build",
-    "dev": "pnpm --filter @repo-doctor/dashboard dev",
-    "dev:worker": "pnpm --filter @repo-doctor/worker dev",
-    "start": "pnpm --filter @repo-doctor/dashboard preview",
+    "build": "npm run build --workspace=apps/dashboard",
+    "check": "npm run lint && npm run links && npm run typecheck && npm run test && npm run rules:check && npm run rules:pointers && npm run bench && npm run gauntlet && npm run build",
+    "dev": "npm run dev --workspace=apps/dashboard",
+    "start": "npm run preview --workspace=apps/dashboard",
     "wiki": "node scripts/wiki.mjs",
     "tag:major": "node scripts/tag-major.mjs",
     "rules:docs": "tsx scripts/rules.ts",

@@ -30,9 +30,9 @@
     "prepack": "node ./scripts/bundle.mjs"
   },
   "devDependencies": {
-    "@repo-doctor/core": "workspace:*",
-    "@repo-doctor/node": "workspace:*",
-    "@repo-doctor/rules": "workspace:*",
+    "@repo-doctor/core": "*",
+    "@repo-doctor/node": "*",
+    "@repo-doctor/rules": "*",
     "@types/node": "^22.10.2",
     "esbuild": "^0.28.2",
     "typescript": "^5.7.2"
