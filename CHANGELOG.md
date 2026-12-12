@@ -77,6 +77,25 @@ could not read the whole tree says so — in the dashboard, on the stored report
 - the deployment guide explains the plan limit, the budget split and how to tell a stalled scan from a
   slow one; the security model documents sessions, device codes and CLI tokens
 
+## [0.7.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.6.0...v0.7.0) (2026-12-12)
+
+
+### Features
+
+* **dashboard:** a light that follows the pointer across cards and metrics ([daf5d2f](https://github.com/Jivaansh-Yadav/repo-doctor/commit/daf5d2fe8a16a3f55a0e8490a2d5df5c5e596cca))
+* **dashboard:** end the plain reading with a door to the clinical one ([6857a70](https://github.com/Jivaansh-Yadav/repo-doctor/commit/6857a707cafda8c399e33978f9acab83ba86d2f4))
+* **dashboard:** pin a repository to the top of the rail ([27b98b4](https://github.com/Jivaansh-Yadav/repo-doctor/commit/27b98b496378526a74c34a239ab205aee4c0008b))
+
+
+### Fixes
+
+* **dashboard:** export the PDF with a Dx section and a Treatment, not a Prescription ([fd6315d](https://github.com/Jivaansh-Yadav/repo-doctor/commit/fd6315d0af23a157fc07699437b1ecf237fd7374))
+* **dashboard:** keep the selected severity chip legible in dark ([894429e](https://github.com/Jivaansh-Yadav/repo-doctor/commit/894429e3f33f69e19252fc90c9ad263544b7a7ec))
+* **dashboard:** let a bounded list hand the wheel back to the page ([983ffec](https://github.com/Jivaansh-Yadav/repo-doctor/commit/983ffec8dddee27b9ea844ab93e446e05bd4c129))
+* **dashboard:** stop the copy menu running off the left edge ([a1bfb6e](https://github.com/Jivaansh-Yadav/repo-doctor/commit/a1bfb6e1c7825565cdaaf5ffa8beb6dba6ccf179))
+* **dashboard:** turn the pointer glow down to a hint ([e9d8f28](https://github.com/Jivaansh-Yadav/repo-doctor/commit/e9d8f28e9e97613195f6939dc66570d35f03c4ea))
+* keep the account's spelling of a repository name everywhere ([11f9e26](https://github.com/Jivaansh-Yadav/repo-doctor/commit/11f9e26bbc5cb0ca1068a724da59383458f9eb2b))
+
 ## [0.6.0](https://github.com/Jivaansh-Yadav/repo-doctor/compare/v0.5.0...v0.6.0) (2026-12-09)
 
 
