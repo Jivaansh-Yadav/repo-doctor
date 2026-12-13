@@ -434,3 +434,44 @@ describe("user codes", () => {
     expect(normaliseUserCode("BCDF")).toBeNull();
   });
 });
+
+describe("private repo owner access & public search", () => {
+  it("restricts private repository access to the signed-in owner and keeps private repos out of public search", async () => {
+    const { app, env, store } = harness();
+    await store.upsertRepository({
+      id: 101,
+      owner: "Jivaansh-Yadav",
+      name: "repo-doctor",
+      fullName: "Jivaansh-Yadav/repo-doctor",
+      installationId: 11,
+      isPrivate: false,
+      isPublic: true,
+    });
+    await store.upsertRepository({
+      id: 102,
+      owner: "other-org",
+      name: "private-vault",
+      fullName: "other-org/private-vault",
+      installationId: 11,
+      isPrivate: true,
+      isPublic: false,
+    });
+
+    // Public search returns only matching public repos and never leaks private repos
+    const searchRes = await app.request("/api/public/repos/search?q=vault", {}, env);
+    expect(searchRes.status).toBe(200);
+    const searchBody = (await searchRes.json()) as { repositories: Array<{ fullName: string }> };
+    expect(searchBody.repositories).toHaveLength(0);
+
+    const publicRes = await app.request("/api/public/repos/search?q=doctor", {}, env);
+    expect(publicRes.status).toBe(200);
+    const publicBody = (await publicRes.json()) as { repositories: Array<{ fullName: string }> };
+    expect(publicBody.repositories.map((r) => r.fullName)).toEqual(["Jivaansh-Yadav/repo-doctor"]);
+
+    // Signed-in user jivaansh (installation account Jivaansh-Yadav) cannot inspect other-org's private repo
+    const cookie = await signIn(app, env);
+    const denied = await app.request("/api/me/repos/other-org/private-vault/report", { headers: { cookie } }, env);
+    expect(denied.status).toBe(404);
+  });
+});
+

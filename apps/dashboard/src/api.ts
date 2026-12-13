@@ -36,6 +36,8 @@ export interface RepositoryLatest {
   counts: SeverityCounts;
   findings: number;
   createdAt: string;
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
 }
 
 export interface RepositoryListItem {
@@ -61,6 +63,8 @@ export interface ReportReview {
   counts: SeverityCounts;
   createdAt: string;
   findings: Finding[];
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
 }
 
 export interface RepositoryReport {
@@ -95,6 +99,18 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export async function fetchRepositories(signal?: AbortSignal): Promise<RepositoryListItem[]> {
   const data = await getJson<{ repositories?: RepositoryListItem[] }>("/api/public/repos", signal);
+  return data.repositories ?? [];
+}
+
+export async function searchRepositories(
+  query: string,
+  signal?: AbortSignal,
+): Promise<RepositoryListItem[]> {
+  const qs = query.trim() === "" ? "" : `?q=${encodeURIComponent(query.trim())}`;
+  const data = await getJson<{ repositories?: RepositoryListItem[] }>(
+    `/api/public/repos/search${qs}`,
+    signal,
+  );
   return data.repositories ?? [];
 }
 

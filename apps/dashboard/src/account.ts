@@ -21,11 +21,13 @@ export interface RepoRow {
   conclusion: "success" | "failure" | "neutral" | null;
   pass: string | null;
   scannedAt: string | null;
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
   /**
    * Why the last scan produced nothing, or why it covered only part of the tree. Present on
    * `/latest`, which is what the scan button polls; the estate listing does not carry it.
    */
-  scanStatus?: { state: "failed" | "partial"; message: string; at: string } | null;
+  scanStatus?: { state: "failed" | "partial"; message: string; at: string; runUrl?: string } | null;
 }
 
 export interface Installation {
@@ -191,7 +193,7 @@ export async function scanAndWait(
     return { state: "scored", message: null };
   }
 
-  const attempts = options.attempts ?? 20;
+  const attempts = options.attempts ?? 40;
   const intervalMs = options.intervalMs ?? 3000;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));

@@ -6,6 +6,7 @@
 import type { Severity } from "@repo-doctor/core";
 import type { Env } from "./env.js";
 import { createKvStore } from "./kv-store.js";
+import { createNeonStore } from "./neon-store.js";
 import { createSupabaseStore } from "./supabase-store.js";
 
 export type Conclusion = "success" | "failure" | "neutral";
@@ -42,6 +43,8 @@ export interface StoredReview {
   counts: Record<Severity, number>;
   findings: StoredFinding[];
   createdAt: string;
+  /** GitHub Actions run URL storing this scan's execution logs and artifacts, when run in Actions. */
+  runUrl?: string;
 }
 
 export interface RepositoryRecord {
@@ -184,6 +187,9 @@ let fallback: Store | null = null;
  * `wrangler dev` and tests, where a namespace binding is not there to write to.
  */
 export function createStore(env: Env): Store {
+  if (env.DATABASE_URL) {
+    return createNeonStore({ connectionString: env.DATABASE_URL });
+  }
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY) {
     return createSupabaseStore({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_KEY });
   }

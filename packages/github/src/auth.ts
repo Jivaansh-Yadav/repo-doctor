@@ -118,6 +118,19 @@ export async function getInstallationOctokit(
   return client;
 }
 
+/** Mint a short-lived App JWT Octokit client for app-level endpoints (e.g. listing installations). */
+export async function getAppOctokit(setup: AppSetup): Promise<Octokit> {
+  const auth = createAppAuth({
+    appId: setup.appId,
+    privateKey: normalizePrivateKey(setup.privateKey),
+  });
+  const authentication = await auth({ type: "app" });
+  if (!("token" in authentication) || !authentication.token) {
+    throw new Error("GitHub App JWT authentication returned no token");
+  }
+  return createOctokitClientFrom(authentication.token);
+}
+
 /** Test helper: forget cached tokens. */
 export function clearInstallationCache(): void {
   cache.clear();

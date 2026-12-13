@@ -28,6 +28,8 @@ export interface ScanStatus {
   at: string;
   /** Queue attempts so far; 0 for a partial scan, which succeeded on its first try. */
   attempts: number;
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
 }
 
 export function scanStatusKey(repositoryId: number): string {
@@ -40,12 +42,14 @@ async function write(
   state: ScanStatus["state"],
   message: string,
   attempts: number,
+  runUrl?: string,
 ): Promise<void> {
   const record: ScanStatus = {
     state,
     message: message.slice(0, MAX_MESSAGE),
     at: new Date().toISOString(),
     attempts,
+    ...(runUrl === undefined ? {} : { runUrl }),
   };
   await env.DEDUPE.put(scanStatusKey(repositoryId), JSON.stringify(record), {
     expirationTtl: TTL_SECONDS,
@@ -57,16 +61,18 @@ export async function recordScanFailure(
   repositoryId: number,
   message: string,
   attempts: number,
+  runUrl?: string,
 ): Promise<void> {
-  await write(env, repositoryId, "failed", message, attempts);
+  await write(env, repositoryId, "failed", message, attempts, runUrl);
 }
 
 export async function recordPartialScan(
   env: Env,
   repositoryId: number,
   message: string,
+  runUrl?: string,
 ): Promise<void> {
-  await write(env, repositoryId, "partial", message, 0);
+  await write(env, repositoryId, "partial", message, 0, runUrl);
 }
 
 /** Best-effort: a failure to delete must never fail the scan that just succeeded. */
@@ -86,6 +92,7 @@ export async function readScanStatus(env: Env, repositoryId: number): Promise<Sc
       message: parsed.message,
       at: parsed.at,
       attempts: typeof parsed.attempts === "number" ? parsed.attempts : 0,
+      ...(typeof parsed.runUrl === "string" ? { runUrl: parsed.runUrl } : {}),
     };
   } catch {
     return null;

@@ -28,6 +28,8 @@ interface ReviewRow {
   conclusion: string;
   counts: Record<string, number> | null;
   findings: unknown;
+  /** Added by migration 0004. GitHub Actions run URL for scans executed in Actions. */
+  run_url?: string | null;
   created_at: string;
 }
 
@@ -86,6 +88,7 @@ function toReview(row: ReviewRow): StoredReview {
     conclusion: row.conclusion === "failure" || row.conclusion === "success" ? row.conclusion : "neutral",
     counts: countsOf(row),
     findings: findingsOf(row),
+    ...(typeof row.run_url === "string" && row.run_url.length > 0 ? { runUrl: row.run_url } : {}),
     createdAt: row.created_at,
   };
 }
@@ -148,6 +151,7 @@ export function createSupabaseStore(config: SupabaseConfig): Store {
           conclusion: review.conclusion,
           counts: review.counts,
           findings: review.findings,
+          ...(review.runUrl === undefined ? {} : { run_url: review.runUrl }),
           created_at: review.createdAt,
         }),
       });

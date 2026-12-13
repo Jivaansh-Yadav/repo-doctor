@@ -15,6 +15,7 @@ import { isSafeName, listRepositories, reportFor, summarizeRepository, REPORT_LI
 import { registerAuthRoutes, type AuthDeps } from "./auth-routes.js";
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
+import { registerIngestRoutes } from "./ingest.js";
 import { errorMessage, log } from "./log.js";
 import { forgetListing } from "./listing.js";
 import { handleQueue } from "./queue.js";
@@ -62,6 +63,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
 
   registerAuthRoutes(app, { getStore, ...(overrides.auth ?? {}) });
+  registerIngestRoutes(app, { getStore });
 
   app.post("/webhook", async (c) => {
     // Refuse a huge body before it is buffered: this endpoint is public and unauthenticated until
@@ -188,7 +190,9 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   app.get("/api/public/repos", async (c) => {
     cors(c, c.env);
     const store = getStore(c.env);
-    const repositories = await store.listPublicRepositories();
+    const repositories = (await store.listPublicRepositories()).filter(
+      (repo) => repo.isPublic && !repo.isPrivate,
+    );
     // One query per repository, bounded by LIST_LIMIT. Ten repositories is ten cheap indexed reads;
     // the alternative is a second round trip per row from the browser, which is worse.
     const [latest, scans] = await Promise.all([
@@ -211,6 +215,54 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     return c.json({ repositories: listRepositories(repositories, latest, scans) });
   });
 
+  app.get("/api/public/repos/search", async (c) => {
+    cors(c, c.env);
+    const rawQuery = (c.req.query("q") ?? "").trim().toLowerCase();
+    const store = getStore(c.env);
+    const publicRepos = (await store.listPublicRepositories()).filter(
+      (repo) => repo.isPublic && !repo.isPrivate,
+    );
+    const matched =
+      rawQuery === ""
+        ? publicRepos
+        : publicRepos.filter(
+            (repo) =>
+              repo.fullName.toLowerCase().includes(rawQuery) ||
+              repo.name.toLowerCase().includes(rawQuery) ||
+              repo.owner.toLowerCase().includes(rawQuery),
+          );
+    matched.sort((a, b) => {
+      if (rawQuery !== "") {
+        const aExact = a.fullName.toLowerCase() === rawQuery || a.name.toLowerCase() === rawQuery ? 0 : 1;
+        const bExact = b.fullName.toLowerCase() === rawQuery || b.name.toLowerCase() === rawQuery ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        const aPrefix = a.name.toLowerCase().startsWith(rawQuery) || a.fullName.toLowerCase().startsWith(rawQuery) ? 0 : 1;
+        const bPrefix = b.name.toLowerCase().startsWith(rawQuery) || b.fullName.toLowerCase().startsWith(rawQuery) ? 0 : 1;
+        if (aPrefix !== bPrefix) return aPrefix - bPrefix;
+      }
+      return a.fullName.localeCompare(b.fullName);
+    });
+    const limited = matched.slice(0, 50);
+    const [latest, scans] = await Promise.all([
+      new Map(
+        await Promise.all(
+          limited.map(
+            async (repository) => [repository.id, await store.getLatestReview(repository.id)] as const,
+          ),
+        ),
+      ),
+      new Map(
+        await Promise.all(
+          limited.map(
+            async (repository) => [repository.id, await store.getLatestScan(repository.id)] as const,
+          ),
+        ),
+      ),
+    ]);
+    c.header("cache-control", "public, max-age=30");
+    return c.json({ query: rawQuery, repositories: listRepositories(limited, latest, scans) });
+  });
+
   app.get("/api/public/repos/:owner/:repo", async (c) => {
     cors(c, c.env);
     const owner = c.req.param("owner");
@@ -220,7 +272,9 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const store = getStore(c.env);
     const repository = await store.findRepository(`${owner}/${name}`);
     // Unknown and private repositories are indistinguishable from the outside.
-    if (repository === null || !repository.isPublic) return c.json({ error: "not found" }, 404);
+    if (repository === null || !repository.isPublic || repository.isPrivate) {
+      return c.json({ error: "not found" }, 404);
+    }
 
     const reviews = await store.listReviews(repository.id, 30);
     c.header("cache-control", "public, max-age=60");
@@ -237,7 +291,9 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const store = getStore(c.env);
     const repository = await store.findRepository(`${owner}/${name}`);
     // Unknown and private repositories are indistinguishable from the outside.
-    if (repository === null || !repository.isPublic) return c.json({ error: "not found" }, 404);
+    if (repository === null || !repository.isPublic || repository.isPrivate) {
+      return c.json({ error: "not found" }, 404);
+    }
 
     const reviews = await store.listReviews(repository.id, REPORT_LIMIT);
     c.header("cache-control", "public, max-age=60");

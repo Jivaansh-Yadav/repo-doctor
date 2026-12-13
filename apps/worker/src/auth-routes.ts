@@ -67,6 +67,8 @@ export interface RepositoryView extends InstallationRepo {
   conclusion: "success" | "failure" | "neutral" | null;
   pass: string | null;
   scannedAt: string | null;
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
 }
 
 /**
@@ -78,7 +80,7 @@ export interface RepositoryLatestView extends RepositoryView {
    * Why the last scan produced nothing (`failed`), or why its score covers only part of the tree
    * (`partial`). Null when the last scan was clean — the dashboard shows it, the CLI prints it.
    */
-  scanStatus: { state: "failed" | "partial"; message: string; at: string } | null;
+  scanStatus: { state: "failed" | "partial"; message: string; at: string; runUrl?: string } | null;
 }
 
 export interface InstallationView {
@@ -221,7 +223,26 @@ function viewOf(listed: InstallationRepo, review: StoredReview | null): Reposito
     conclusion: review?.conclusion ?? null,
     pass: review?.pass ?? null,
     scannedAt: review?.createdAt ?? null,
+    ...(review?.runUrl === undefined ? {} : { runUrl: review.runUrl }),
   };
+}
+
+/**
+ * Private repository reviews and analytics are visible only to a signed-in GitHub user who owns
+ * that repository (matching the caller's GitHub login or one of their GitHub-verified installation
+ * owner accounts). Public repositories are readable regardless of owner.
+ */
+export function canAccessPrivateRepository(
+  identity: Pick<GithubIdentity, "login" | "installations">,
+  repoOwner: string,
+  isPrivate: boolean,
+  installationAccount?: string,
+): boolean {
+  if (!isPrivate) return true;
+  const ownerLower = repoOwner.toLowerCase();
+  if (identity.login.toLowerCase() === ownerLower) return true;
+  if (installationAccount && installationAccount.toLowerCase() === ownerLower) return true;
+  return identity.installations.some((inst) => inst.account.toLowerCase() === ownerLower);
 }
 
 export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps = {}): void {
@@ -298,8 +319,12 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
           });
         }
 
+        const authorizedRepos = repositories.filter((listed) =>
+          canAccessPrivateRepository(identity, listed.owner, listed.isPrivate, installation.account),
+        );
+
         const rows = await Promise.all(
-          repositories.map(async (listed) => {
+          authorizedRepos.map(async (listed) => {
             const record = await store.findRepository(listed.fullName).catch(() => null);
             // The listing is the authority on visibility. A record written by an older pass said
             // "neither public nor private", which kept public repositories out of the directory; a
@@ -497,7 +522,12 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         continue;
       }
       const match = listed.find((entry) => entry.fullName.toLowerCase() === fullName);
-      if (match !== undefined) return { installationId: installation.id, listed: match };
+      if (match !== undefined) {
+        if (!canAccessPrivateRepository(identity, match.owner, match.isPrivate, installation.account)) {
+          return null;
+        }
+        return { installationId: installation.id, listed: match };
+      }
     }
     return null;
   }
@@ -634,7 +664,14 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     const body: RepositoryLatestView = {
       ...viewOf(scope.listed, review),
       scanStatus:
-        status === null ? null : { state: status.state, message: status.message, at: status.at },
+        status === null
+          ? null
+          : {
+              state: status.state,
+              message: status.message,
+              at: status.at,
+              ...(status.runUrl === undefined ? {} : { runUrl: status.runUrl }),
+            },
     };
 
     c.header("cache-control", "private, no-store");

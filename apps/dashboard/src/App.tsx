@@ -50,6 +50,7 @@ import { MOCK_REPOSITORIES, mockListItem, mockReport } from "./mock.js";
 import { assessmentOf } from "./model.js";
 import { AddRepositoryForm } from "./components/AddRepository.js";
 import { Mark } from "./components/Mark.js";
+import { RepoSearch } from "./components/RepoSearch.js";
 import { ErrorState, PinButton, Skeleton, Spinner, ThemeSwitch } from "./components/ui.js";
 import { useTheme } from "./theme.js";
 import {
@@ -73,21 +74,17 @@ import { installPointerGlow } from "./glow.js";
 const RAIL_RECENT = 6;
 
 /**
- * Pinning is what the recency order cannot do.
+ * Recently scanned rail list.
  *
- * A six-row list sorted by scan time is a good answer to "what did I just look at" and a bad answer
- * to "where is the repository I am working on": scan anything else and the one you care about slides
- * out of the rail. A pinned repository is held above the list and does not count against its order —
- * it is still in the list, it just stopped being the newest thing in it.
- *
- * Order inside each group is unchanged, so the rail still reads newest-first; the only difference is
- * that pinned rows come first. Pinning more than six is allowed and simply fills the rail with them,
- * which is a decision a reader made on purpose.
+ * Public repositories are intentionally excluded from "Recently scanned" — they stay discoverable
+ * through the Search bar above — so the rail remains focused on private repositories owned by the
+ * signed-in GitHub account. Pinned private repositories stay ahead of recency order.
  */
 function recentlyScanned(items: readonly RepositoryListItem[], pinned: readonly string[]) {
   const pinnedNames = new Set(pinned.map((fullName) => fullName.toLowerCase()));
   const rank = (fullName: string) => (pinnedNames.has(fullName.toLowerCase()) ? 0 : 1);
   return items
+    .filter((item) => item.isPrivate)
     .flatMap((item) => {
       const latest = assessmentOf(item);
       return latest === null ? [] : [{ item, latest }];
@@ -535,18 +532,20 @@ export default function App() {
             </a>
           </nav>
 
+          <RepoSearch repos={repos} demo={demo} onOpen={open} />
+
           <div className="rail-section">
             <div className="rail-head">
               <span>Recently scanned</span>
               <span className="rail-count">{recent.length}</span>
             </div>
             {tracked === null ? (
-              <Skeleton rows={5} />
+              <Skeleton rows={4} />
             ) : recent.length === 0 ? (
               <p className="muted small rail-empty">
-                {repos.length === 0
-                  ? "Nothing yet."
-                  : "Nothing scanned yet — open a repository to run the first pass."}
+                {account.state.status === "connected"
+                  ? "No private repositories scanned yet. Use Search above for public repo analytics."
+                  : "Public repositories aren't listed here — use Search above, or connect GitHub for private repos."}
               </p>
             ) : (
               <ul className="rail-repos">
@@ -806,10 +805,13 @@ function ReportRoute({
       })
       .catch((error: unknown) => {
         if (!alive) return;
+        const status = error instanceof ApiError ? error.status : 0;
         const message =
-          error instanceof ApiError && error.status === 404
-            ? "No reviews are stored for this repository yet. The App reads it only once it is installed here, and the first scan has to run."
-            : "The report could not be loaded.";
+          status === 401 || status === 403
+            ? "Private repository analytics are only visible to the repository owner signed in with GitHub."
+            : status === 404
+              ? "No public reviews are stored for this repository. If it is private, sign in with the repository owner's GitHub account."
+              : "The report could not be loaded.";
         setState({ status: "error", message });
       });
     return () => {

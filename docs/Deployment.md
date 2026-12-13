@@ -4,36 +4,33 @@ Three pieces of infrastructure, each optional in a different way:
 
 | Piece               | Needed for                                      | Without it                                                                           |
 | ------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Supabase (Postgres) | durable history, cross-installation queries      | reviews and ignores are kept in the `DATA` KV namespace instead, which the dashboard reads |
-| Cloudflare Worker   | the GitHub App and the dashboard                | use the Action, `repo-doctor scan` locally, or the MCP server                        |
+| Neon Postgres       | durable history, cross-installation queries      | falls back to Supabase (if configured), then `DATA` KV, then memory                  |
+| Cloudflare Worker   | the GitHub App and the dashboard                | use the local Express server (`npm run dev`), the Action, CLI, or MCP server         |
 | Cloudflare Pages    | nothing — an alternative host for the dashboard | serve the dashboard from the Worker, which is one deploy less                        |
 
-Storage order is Supabase, then KV, then memory (`createStore` in `src/store.ts`): a deployment with
-no database still has a dashboard and working `/repodoctor ignore`, because the `DATA` namespace keeps
-the same metadata. Postgres is the right choice when you want SQL over it, or history that outlives
-the namespace's size.
+Storage order is **Neon Postgres (`DATABASE_URL`)**, then Supabase (`SUPABASE_URL` + `SUPABASE_SERVICE_KEY`), then `DATA` KV, then memory (`createStore` in `apps/worker/src/store.ts`). Both the Cloudflare Worker (`nodejs_compat`) and the local `server.ts` connect directly via the standard `pg` (`node-postgres`) driver with parameterized queries and no Neon npm packages.
 
 The deploy workflow is written so that a repository **without** these credentials still has a green
 `Deploy` job: every credential-dependent step is skipped, while install, typecheck and the dashboard
 build still run. That is what a clone of this repository sees.
 
-## 1. Database (Supabase)
+## 1. Database (Neon Postgres)
+
+Schema migrations live in `db/migrations/0001_neon_schema.sql` (`repositories`, `reviews`, and `ignores` tables).
+Put your pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED` in `.env.local` (gitignored), then run:
 
 ```bash
-supabase link --project-ref <ref>
-supabase db push            # applies supabase/migrations/*.sql
+npm run neon:migrate         # applies db/migrations/*.sql over the direct (unpooled) connection
+npm run neon:seed            # migrates live scanned repository records into Neon tables
 ```
 
-Two migrations:
+For Cloudflare Workers deployment, store the pooled `DATABASE_URL` as a Worker secret:
 
-| Migration               | Contents                                                                                                                                                   |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0001_init.sql`         | `repositories`, `reviews`, `ignores`; RLS on all three; `revoke all … from anon, authenticated`; indexes on `full_name`, `installation_id`, review recency |
-| `0002_public_repos.sql` | the public-visibility flag the dashboard reads                                                                                                             |
+```bash
+npx wrangler secret put DATABASE_URL
+```
 
-The access model is deliberately paranoid: RLS is on, **no policy grants anything** to `anon` or
-`authenticated`, and the grants are revoked as well. The worker uses the service key, which bypasses
-RLS. A mistake in a future policy still cannot expose rows through the public anon key.
+Legacy Supabase migrations remain in `supabase/migrations/` (`0001_init.sql` through `0004_scan_run_url.sql`) if you run Supabase instead of Neon.
 
 ## 2. Worker (Cloudflare)
 
@@ -82,6 +79,8 @@ pnpm exec wrangler secret put GITHUB_WEBHOOK_SECRET
 pnpm exec wrangler secret put SESSION_SECRET         # signs the dashboard cookie; no sign-in without it
 pnpm exec wrangler secret put GITHUB_CLIENT_ID       # App user authorisation; enables sign-in
 pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
+pnpm exec wrangler secret put ACTIONS_DISPATCH_TOKEN # fine-grained PAT (Actions: write on repo-doctor)
+pnpm exec wrangler secret put INGEST_SECRET          # shared bearer secret with scan-runner.yml
 pnpm exec wrangler secret put LLM_API_KEY            # optional
 pnpm exec wrangler secret put SUPABASE_URL           # optional
 pnpm exec wrangler secret put SUPABASE_SERVICE_KEY   # optional
@@ -104,7 +103,8 @@ should get a green delivery and `{ "ok": true }`.
 | `LLM_API_KEY`           | secret | no       | AI analyzer is skipped, no note, no cost   |
 | `LLM_MODEL`             | var    | no       | `gpt-4o-mini`                              |
 | `LLM_BASE_URL`          | var    | no       | `https://api.openai.com/v1`                |
-| `SUPABASE_URL`          | secret | no       | in-memory store; dashboard unavailable     |
+| `DATABASE_URL`          | secret | no       | falls back to Supabase, `DATA` KV, or memory |
+| `SUPABASE_URL`          | secret | no       | legacy fallback when `DATABASE_URL` is unset |
 | `SUPABASE_SERVICE_KEY`  | secret | no       | same                                       |
 | `SESSION_SECRET`        | secret | no       | no sign-in: `/api/me` answers 501, dashboard is read-only |
 | `GITHUB_CLIENT_ID`      | secret | no       | no OAuth sign-in, so no dashboard for anyone |
@@ -113,56 +113,52 @@ should get a green delivery and `{ "ok": true }`.
 | `DASHBOARD_ORIGIN`      | var    | no       | CORS allows `http://localhost:3000`        |
 | `PUBLIC_ORIGIN`         | var    | no       | redirects fall back to the request's origin |
 | `GITHUB_APP_SLUG`       | var    | no       | no "Install" link in the dashboard          |
-| `SCAN_SUBREQUEST_BUDGET`| var    | no       | `32`, the free-plan size; see below         |
+| `SCAN_SUBREQUEST_BUDGET`| var    | no       | `32`, for PR/commit passes on Workers Free |
+| `ACTIONS_DISPATCH_TOKEN`| secret | yes*     | on-demand scans cannot dispatch `scan-runner.yml` (*required for hosted scans) |
+| `INGEST_SECRET`         | secret | yes*     | `POST /api/ingest/scan` returns 501 (*must match Actions secret `INGEST_SECRET`) |
+| `SCAN_RUNNER_REPO`      | var    | no       | `Jivaansh-Yadav/repo-doctor`               |
+| `SCAN_RUNNER_WORKFLOW`  | var    | no       | `scan-runner.yml`                          |
+| `SCAN_RUNNER_REF`       | var    | no       | `main`                                     |
 | `OSV_ENDPOINT`          | var    | no       | `https://api.osv.dev/v1/query`             |
 | `NPM_ENDPOINT`          | var    | no       | `https://registry.npmjs.org`               |
 
 Rotating a secret takes effect on the next request; no redeploy is needed. Rotating the GitHub App
 private key is `wrangler secret put GITHUB_PRIVATE_KEY` and nothing else.
 
-### The plan, the subrequest limit, and what a scan does about it
+### Whole-repository scanning in GitHub Actions (`scan-runner.yml`)
 
-A Worker may make **50 subrequests per invocation on the free plan**, 1,000 on Workers Paid. A
-subrequest is any `fetch` — a GitHub call, an OSV query, a registry lookup. One on-demand scan does
-all three, and its allowance is not per-rule, so a scan can spend the whole thing twice over.
+Whole-repository code scanning runs in GitHub Actions inside the `repo-doctor` repository
+(`.github/workflows/scan-runner.yml`) rather than inside the Cloudflare Worker:
 
-What happens then is worth knowing, because it does not look like a bug in the scan:
+1. **On-demand scans** (from the dashboard or `repo-doctor scan --remote`) enqueue a `scan` job in
+   the Worker, which triggers `workflow_dispatch` on `scan-runner.yml` with the target repository.
+2. **Fleet scans** run automatically on a daily schedule (`0 6 * * *`) — or via manual dispatch
+   with blank `owner`/`repo` — discovering every active repository across all GitHub App
+   installations and scanning them in a parallel matrix.
+3. **Logs and artifacts** live natively in GitHub Actions of `repo-doctor`: every run keeps its
+   step stdout, a Markdown job summary (`$GITHUB_STEP_SUMMARY`), and a 90-day structured JSON log
+   artifact (`scan-log.json` + `summary.md`, metadata only — never raw source code).
+4. **Ingest back to the Worker**: once a scan finishes, `scripts/run-repo-scan.ts` updates the
+   target repository's Repo Health Report issue and posts metadata plus the Actions `runUrl` to
+   `POST /api/ingest/scan`, authenticated with `INGEST_SECRET`. The dashboard and CLI surface a
+   direct **Scan log ↗** link to that GitHub Actions run.
 
-1. the invocation throws `Too many subrequests`;
-2. the queue counts a failed delivery and retries it — two more times, on the same message;
-3. after `max_retries` the message is gone, and the consumer pauses itself after repeated failures,
-   so later scans sit in the queue and the dashboard shows nothing at all.
+Configure these **repository secrets** and **variables** on `repo-doctor`:
 
-`src/budget.ts` prevents step 1 by dividing the allowance before the pass starts: `SCAN_SUBREQUEST_BUDGET`
-(default **32** on the free plan, raise to `600` on Workers Paid) is split between file reads,
-external lookups, and a reserve for the pass's own requests. A lookup that runs out throws, the rule
-records "dependency check unavailable" in the pass notes, and the score still covers the rest.
+| Name                 | Kind   | Purpose                                                                     |
+| -------------------- | ------ | --------------------------------------------------------------------------- |
+| `GITHUB_APP_ID`      | secret | Mints installation tokens for cloning target repos and updating health issues |
+| `GITHUB_PRIVATE_KEY` | secret | GitHub App private key (`.pem`)                                             |
+| `INGEST_SECRET`      | secret | Shared bearer secret matching the Worker's `INGEST_SECRET`                  |
+| `LLM_API_KEY`        | secret | Optional model key for `AIR-001`                                            |
+| `SCAN_INGEST_URL`    | var    | Base URL of your deployed Worker (e.g. `https://repo-doctor.<subd>.workers.dev`) |
+| `DASHBOARD_ORIGIN`   | var    | Optional dashboard origin for links in health issues (defaults to `SCAN_INGEST_URL`) |
 
-You can see the split in the pass log line:
+And on the Cloudflare Worker, set:
+- `ACTIONS_DISPATCH_TOKEN` — a fine-grained GitHub token scoped to `repo-doctor` with **Actions: Read and write**
+- `INGEST_SECRET` — the exact same random secret configured in GitHub Actions
 
-```
-{"message":"manual scan stored","repo":"…","score":100,"files":678,"notes":7,
- "headMs":496,"viewMs":257,"passMs":2956,"readCount":0,"readMs":0,"totalMs":3709}
-```
-
-`readCount` is the file reads; the rest of the budget went to lookups. A measured scan of a 678-file
-repository costs about 31 subrequests, so the default leaves the margin that keeps a scan from
-becoming a stalled queue.
-
-Two consequences to plan for:
-
-* **Large repositories are scanned in part on the free plan.** The pass says so — in its notes, in
-  `scanStatus` on `/api/me/repos/:owner/:repo/latest`, and in the dashboard as *partial scan* — and
-  the CLI prints the same sentence. A partial scan is a real score over part of the tree, not a
-  failure; it is also not a clean bill of health. Workers Paid: `SCAN_SUBREQUEST_BUDGET = "600"`.
-* **A scan that does fail is recorded, not retried forever.** `handleQueue` writes
-  `scanstatus:<repoId>` to `DEDUPE` with the reason and acks the message once it has failed twice, so
-  the consumer keeps delivering and the dashboard can explain the empty score.
-
-If scans look stuck, this is the order to check: `wrangler tail` (does a `queue batch` line appear?),
-`wrangler queues info repo-doctor-review` (`backlog_count`), then the Worker's own invocation history —
-`workersInvocationsAdaptive` filtered to `eventType: "queue"` shows `success` / `internalError` and the
-subrequest count per invocation.
+PR and commit passes still run in the Worker queue consumer under `SCAN_SUBREQUEST_BUDGET` (default `32` on Workers Free, `600` on Workers Paid).
 
 ## 3. Dashboard (served by the Worker)
 

@@ -136,7 +136,7 @@ describe("dashboard", () => {
 
     render(<App />);
     await screen.findByText("acme/api", { selector: "h1" });
-    const trend = document.querySelector("svg[aria-label^='Score trend']");
+    const trend = document.querySelector("[aria-label^='Score trend']");
     expect(trend?.querySelectorAll("text.tick")).toHaveLength(1);
   });
 
@@ -202,19 +202,66 @@ describe("dashboard", () => {
     expect(screen.getByText(/2 repositories, 1 healthy/)).toBeTruthy();
   });
 
-  it("keeps the rail to the repositories scanned most recently", async () => {
-    // The rail is a shortcut, not an index: forty watched repositories make it a second navigation
-    // that never ends, so it shows the latest six scans, newest first, and nothing unscanned.
+  it("excludes public repositories from Recently scanned while keeping them searchable", async () => {
     const scanned = (score: number, hoursAgo: number) =>
       latest({ score, createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
 
     const repositories = [
-      { owner: "acme", name: "never", fullName: "acme/never", isPrivate: false, latest: null, latestScan: null },
+      {
+        owner: "acme",
+        name: "public-lib",
+        fullName: "acme/public-lib",
+        isPrivate: false,
+        latest: scanned(95, 1),
+        latestScan: scanned(95, 1),
+      },
+      {
+        owner: "acme",
+        name: "private-core",
+        fullName: "acme/private-core",
+        isPrivate: true,
+        latest: scanned(88, 2),
+        latestScan: scanned(88, 2),
+      },
+    ];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/report")) return jsonResponse(reportBody());
+        if (String(url).includes("/api/public/repos/search")) {
+          return jsonResponse({ query: "public", repositories: [repositories[0]] });
+        }
+        return jsonResponse({ repositories });
+      }),
+    );
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Portfolio" });
+    await waitFor(() => expect(document.querySelectorAll(".rail-repos li")).toHaveLength(1));
+    expect(railNames().join(" ")).toContain("private-core");
+    expect(railNames().join(" ")).not.toContain("public-lib");
+
+    const searchInput = screen.getByRole("combobox", { name: "Search repository analytics" });
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "public-lib" } });
+    const listbox = await screen.findByRole("listbox", { name: "Matching repositories" });
+    const option = within(listbox).getByRole("option");
+    expect(option.textContent).toContain("acme/public-lib");
+  });
+
+  it("keeps the rail to the private repositories scanned most recently", async () => {
+    // The rail is a shortcut for owned private repos, showing the latest six scans newest first.
+    const scanned = (score: number, hoursAgo: number) =>
+      latest({ score, createdAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
+
+    const repositories = [
+      { owner: "acme", name: "never", fullName: "acme/never", isPrivate: true, latest: null, latestScan: null },
       ...Array.from({ length: 8 }, (_, index) => ({
         owner: "acme",
         name: `r${index}`,
         fullName: `acme/r${index}`,
-        isPrivate: false,
+        isPrivate: true,
         latest: scanned(90 - index, index + 1),
         latestScan: scanned(90 - index, index + 1),
       })),
@@ -251,7 +298,7 @@ describe("dashboard", () => {
       owner: "acme",
       name: "r" + index,
       fullName: "acme/r" + index,
-      isPrivate: false,
+      isPrivate: true,
       latest: scanned(90 - index, index + 1),
       latestScan: scanned(90 - index, index + 1),
     }));
@@ -1173,5 +1220,24 @@ describe("the page a link names", () => {
     fireEvent.click(screen.getByRole("button", { name: /^All/ }));
     // A filter equal to the default is absence, so the URL stays the one a reader can share.
     expect(window.location.search).toBe("?reading=clinical");
+  });
+
+  it("renders Main Analytics composite summation and Commit/PR/Branchwise explorer tabs", async () => {
+    visit("/r/acme/api");
+    stubReport();
+
+    render(<App />);
+    await screen.findByText("acme/api", { selector: "h1" });
+
+    expect(screen.getByRole("heading", { name: /Composite score summation/i })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Commit analytics/i })).toBeTruthy();
+    const prTab = screen.getByRole("tab", { name: /PR analytics/i });
+    const branchTab = screen.getByRole("tab", { name: /Branchwise analytics/i });
+
+    fireEvent.click(prTab);
+    expect(screen.getByText(/No pull request analytics yet/i)).toBeTruthy();
+
+    fireEvent.click(branchTab);
+    expect(screen.getByText("Branchwise score")).toBeTruthy();
   });
 });

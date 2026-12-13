@@ -13,7 +13,7 @@ const bundle = join(here, "..", "dist", "index.cjs");
 
 if (!existsSync(bundle)) {
   process.stderr.write(
-    "repo-doctor: dist/index.cjs is missing. Run `pnpm --filter repo-doctor-cli build` (or `npm run build` in a published install).\n",
+    "repo-doctor: dist/index.cjs is missing. Run `npm run build --workspace=packages/cli` (or `npm run build` in packages/cli).\n",
   );
   process.exit(3);
 }

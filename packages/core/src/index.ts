@@ -30,3 +30,4 @@ export * from "./junit.js";
 export * from "./ai-prompt.js";
 export * from "./ai-verify.js";
 export * from "./llm.js";
+export * from "./analytics.js";

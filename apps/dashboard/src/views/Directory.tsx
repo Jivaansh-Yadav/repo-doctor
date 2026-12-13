@@ -1,9 +1,13 @@
+import { useMemo, useState } from "react";
 import { assessmentOf, riskOf } from "../model.js";
 import type { RepositoryListItem } from "../api.js";
 import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill, PinButton } from "../components/ui.js";
 import { GradeBadge, ScoreBar } from "../components/charts.js";
 import { AddRepositoryForm, GitHubImport } from "../components/AddRepository.js";
+
+type VisibilityFilter = "all" | "public" | "private";
+type DirectorySort = "name" | "risk" | "score-asc" | "score-desc" | "findings-desc" | "recent";
 
 export function DirectoryView({
   repos,
@@ -28,6 +32,40 @@ export function DirectoryView({
   const addedSet = new Set(added.map((name) => name.toLowerCase()));
   const pinnedSet = new Set(pinned.map((name) => name.toLowerCase()));
 
+  const [query, setQuery] = useState("");
+  const [visibility, setVisibility] = useState<VisibilityFilter>("all");
+  const [sortOrder, setSortOrder] = useState<DirectorySort>("name");
+
+  const visibleRepos = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const filtered = repos.filter((item) => {
+      if (visibility === "public" && item.isPrivate) return false;
+      if (visibility === "private" && !item.isPrivate) return false;
+      if (needle === "") return true;
+      return item.fullName.toLowerCase().includes(needle);
+    });
+
+    return [...filtered].sort((a, b) => {
+      const al = assessmentOf(a);
+      const bl = assessmentOf(b);
+      switch (sortOrder) {
+        case "risk":
+          return riskOf(b) - riskOf(a) || a.fullName.localeCompare(b.fullName);
+        case "score-asc":
+          return (al?.score ?? 101) - (bl?.score ?? 101) || a.fullName.localeCompare(b.fullName);
+        case "score-desc":
+          return (bl?.score ?? -1) - (al?.score ?? -1) || a.fullName.localeCompare(b.fullName);
+        case "findings-desc":
+          return (bl?.findings ?? -1) - (al?.findings ?? -1) || a.fullName.localeCompare(b.fullName);
+        case "recent":
+          return (bl?.createdAt ?? "").localeCompare(al?.createdAt ?? "") || a.fullName.localeCompare(b.fullName);
+        case "name":
+        default:
+          return a.fullName.localeCompare(b.fullName);
+      }
+    });
+  }, [repos, query, visibility, sortOrder]);
+
   return (
     <div className="directory">
       <header className="page-head">
@@ -51,7 +89,58 @@ export function DirectoryView({
           hint="Add one by name below, or import the repositories your GitHub token can see."
         />
       ) : (
-        <Card title="Watched" subtitle="Every repository this dashboard can open, in alphabetical order." padded={false} scroll>
+        <Card
+          title="Watched"
+          subtitle="Search, filter, and sort every repository you can inspect."
+          action={
+            <span className="muted small">
+              {visibleRepos.length} of {repos.length} shown
+            </span>
+          }
+          padded={false}
+          scroll
+        >
+          <div className="toolbar-controls toolbar-controls--inset">
+            <div className="toolbar-group" role="group" aria-label="Filter by visibility">
+              {(["all", "public", "private"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`seg-btn${visibility === option ? " is-active" : ""}`}
+                  aria-pressed={visibility === option}
+                  onClick={() => setVisibility(option)}
+                >
+                  {option === "all" ? "All" : option === "public" ? "Public" : "Private"}
+                </button>
+              ))}
+            </div>
+            <div className="toolbar-end">
+              <label className="toolbar-search">
+                <span className="sr-only">Search repositories</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search owner/repo…"
+                />
+              </label>
+              <label className="toolbar-select">
+                <span className="sr-only">Sort repositories</span>
+                <select
+                  value={sortOrder}
+                  onChange={(event) => setSortOrder(event.target.value as DirectorySort)}
+                  aria-label="Sort directory"
+                >
+                  <option value="name">Sort: Name A–Z</option>
+                  <option value="risk">Sort: Highest risk</option>
+                  <option value="score-asc">Sort: Score (lowest first)</option>
+                  <option value="score-desc">Sort: Score (highest first)</option>
+                  <option value="findings-desc">Sort: Most findings</option>
+                  <option value="recent">Sort: Recently scanned</option>
+                </select>
+              </label>
+            </div>
+          </div>
           <div className="table-scroll">
             <table className="table directory-table">
               <thead>
@@ -64,9 +153,14 @@ export function DirectoryView({
                 </tr>
               </thead>
               <tbody>
-                {[...repos]
-                  .sort((a, b) => a.fullName.localeCompare(b.fullName))
-                  .map((item) => {
+                {visibleRepos.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="muted small table-empty-cell">
+                      No repositories match that search.
+                    </td>
+                  </tr>
+                ) : null}
+                {visibleRepos.map((item) => {
                     const latest = assessmentOf(item);
                     return (
                       <tr key={item.fullName}>

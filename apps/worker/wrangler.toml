@@ -67,14 +67,22 @@ LLM_MODEL = "gpt-4o-mini"
 # consumer stops. 32 is the free-plan size; large repositories are scanned in part, always noted in
 # the pass. Workers Paid: raise to 600 for a full tree.
 SCAN_SUBREQUEST_BUDGET = "32"
+# Whole-repository scans are dispatched to repo-doctor's GitHub Actions workflow so every repo is
+# scanned with full Node/filesystem access and its logs are stored directly in GitHub Actions.
+SCAN_RUNNER_REPO = "Jivaansh-Yadav/repo-doctor"
+SCAN_RUNNER_WORKFLOW = "scan-runner.yml"
+SCAN_RUNNER_REF = "main"
 
 # Secrets, never committed:
 #   wrangler secret put GITHUB_APP_ID
 #   wrangler secret put GITHUB_PRIVATE_KEY
 #   wrangler secret put GITHUB_WEBHOOK_SECRET
+#   wrangler secret put ACTIONS_DISPATCH_TOKEN (token with actions:write on SCAN_RUNNER_REPO)
+#   wrangler secret put INGEST_SECRET         (shared secret for POST /api/ingest/scan from Actions)
 #   wrangler secret put SESSION_SECRET        (signs the dashboard cookie; required for sign-in)
 #   wrangler secret put GITHUB_CLIENT_ID      (App user authorisation; optional, enables OAuth)
 #   wrangler secret put GITHUB_CLIENT_SECRET
 #   wrangler secret put LLM_API_KEY          (optional: enables the AI review)
-#   wrangler secret put SUPABASE_URL         (optional: enables the dashboard)
+#   wrangler secret put DATABASE_URL         (Neon Postgres pooled connection string; preferred store)
+#   wrangler secret put SUPABASE_URL         (optional legacy fallback)
 #   wrangler secret put SUPABASE_SERVICE_KEY

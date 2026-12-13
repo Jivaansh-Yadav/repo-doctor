@@ -1,9 +1,18 @@
 {
   "name": "repo-doctor-cli",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "license": "MIT",
   "description": "Deterministic security review for AI-assisted repositories: check a diff before you commit, scan a repository, and scaffold the config an agent needs.",
+  "homepage": "https://github.com/Jivaansh-Yadav/repo-doctor#readme",
+  "bugs": {
+    "url": "https://github.com/Jivaansh-Yadav/repo-doctor/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jivaansh-Yadav/repo-doctor.git",
+    "directory": "packages/cli"
+  },
   "keywords": [
     "security",
     "secrets",

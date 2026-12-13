@@ -21,6 +21,7 @@ import type {
 } from "./api.js";
 import { ACTIVE_CATEGORIES, RULE_BY_ID, categoryBlurb } from "./catalog.js";
 import { ageInDays, clamp, gradeOf, toneOf } from "./format.js";
+import { computeRepositoryAnalytics, type RepositoryAnalytics } from "./analytics.js";
 
 export const SEVERITIES: readonly Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -360,6 +361,8 @@ export interface Report {
   nextAction: string | null;
   /** Days since the newest review, at the time the report was generated. */
   freshnessDays: number;
+  /** Composite main-branch + commit + PR + branchwise mathematical analytics. */
+  analytics: RepositoryAnalytics;
 }
 
 function firstSeenIndex(reviews: readonly ReportReview[]): Map<string, { at: string; review: ReportReview }> {
@@ -595,6 +598,7 @@ export function buildReport(report: RepositoryReport, now: number = Date.now()):
     diagnosis: [],
     nextAction: null,
     freshnessDays,
+    analytics: computeRepositoryAnalytics(newestFirst),
   };
 
   reportModel.panels = buildPanels(newestFirst, ledger, series);

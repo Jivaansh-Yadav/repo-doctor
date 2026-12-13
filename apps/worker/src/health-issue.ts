@@ -39,6 +39,8 @@ export interface HealthIssueTarget {
   notes: readonly string[];
   /** Where a reader can see the full report. The issue links to it instead of repeating it. */
   reportUrl?: string;
+  /** GitHub Actions run URL carrying the scan log, when the scan ran in Actions. */
+  runUrl?: string;
   /** From `passes.scheduled.openIssue`: the same switch that governs the Action's report. */
   openIssue: boolean;
   /**
@@ -149,6 +151,7 @@ export async function publishHealthIssue(
     notes: target.notes,
     source: "the repo-doctor app on every scan of this repository",
     ...(target.reportUrl === undefined ? {} : { reportUrl: target.reportUrl }),
+    ...(target.runUrl === undefined ? {} : { runUrl: target.runUrl }),
   });
 
   if (existing === undefined) {

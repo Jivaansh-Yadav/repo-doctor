@@ -17,7 +17,7 @@ import { ApiFailure, apiBase, apiJson, readCredentials, reportUrlFor } from "../
 
 const run = promisify(execFile);
 
-const POLL_ATTEMPTS = 20;
+const POLL_ATTEMPTS = 40;
 const POLL_MS = 3000;
 
 const GREEN = "\u001b[32m";
@@ -38,6 +38,7 @@ interface Listed {
   findings: number | null;
   conclusion: string | null;
   scannedAt: string | null;
+  runUrl?: string;
 }
 
 /** The repository this checkout came from, so `--remote` alone works inside a clone. */
@@ -59,7 +60,7 @@ export async function remoteFromGit(cwd: string): Promise<string | null> {
 interface Latest extends Listed {
   pass: string | null;
   /** Why the last scan produced nothing, or why it covered only part of the tree. */
-  scanStatus: { state: "failed" | "partial"; message: string; at: string } | null;
+  scanStatus: { state: "failed" | "partial"; message: string; at: string; runUrl?: string } | null;
 }
 
 /** One repository, through the endpoint the dashboard polls: two keys, and the scan's own record. */
@@ -193,6 +194,7 @@ export async function remoteScan(
 
   if (failure !== null) {
     io.err(`repo-doctor: the scan of ${fullName} failed: ${failure}`);
+    if (stored?.scanStatus?.runUrl) io.err(`  Scan log: ${stored.scanStatus.runUrl}`);
     io.err("  The dashboard shows the same message, and the scan can be retried.");
     return EXIT.degraded;
   }
@@ -213,5 +215,6 @@ export async function remoteScan(
     io.out(`  Partial scan: ${stored?.scanStatus?.message ?? "part of the tree was not read."}`);
   }
   io.out(`  Full report: ${reportUrlFor(apiBase(io), owner, repo)}`);
+  if (stored?.runUrl) io.out(`  Scan log: ${stored.runUrl}`);
   return EXIT.ok;
 }

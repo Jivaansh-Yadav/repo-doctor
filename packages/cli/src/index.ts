@@ -9,6 +9,7 @@
 
 import { DETERMINISTIC_RULES, MODEL_RULES, RULES } from "@repo-doctor/rules";
 import { UsageError } from "./args.js";
+import { analyticsCommand } from "./commands/analytics.js";
 import { baselineCommand } from "./commands/baseline.js";
 import { checkCommand } from "./commands/check.js";
 import { explainCommand } from "./commands/explain.js";
@@ -19,6 +20,7 @@ import { logoutCommand } from "./commands/logout.js";
 import { mcpCommand } from "./commands/mcp.js";
 import { rulesCommand } from "./commands/rules.js";
 import { scanCommand } from "./commands/scan.js";
+import { searchCommand } from "./commands/search.js";
 import { statusCommand, whoamiCommand } from "./commands/status.js";
 import { EXIT, processIo, type Io, type RunContext } from "./io.js";
 import { VERSION } from "./version.js";
@@ -41,6 +43,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   logout: { summary: "Revoke this machine's token and delete it locally.", run: logoutCommand },
   whoami: { summary: "Show the account this machine is connected as.", run: whoamiCommand },
   status: { summary: "List the repositories the GitHub App watches, with their latest score.", run: statusCommand },
+  search: { summary: "Search public repository analytics by owner or name.", run: searchCommand },
+  analytics: { summary: "Show composite main-branch, commit, PR, and branchwise analytics.", run: analyticsCommand },
 };
 
 function helpText(): string {
@@ -75,6 +79,8 @@ function helpText(): string {
     "  repo-doctor scan --remote                      # the same scan, run and stored by the service",
     "  repo-doctor init --preset strict --baseline    # set a repository up",
     "  repo-doctor mcp                                # expose the check to an agent over MCP",
+    "  repo-doctor search doctor                      # search public repository analytics",
+    "  repo-doctor analytics owner/repo               # composite main, commit, PR & branch math",
     "  repo-doctor login && repo-doctor status        # connect this machine, then list scores",
   ].join("\n");
 }

@@ -9,6 +9,9 @@ import { InlineMarkdown } from "../components/RichText.js";
 import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
 import { EngineStrip } from "../components/Engine.js";
 
+type RegisterBand = "all" | "healthy" | "watch" | "at-risk";
+type RegisterSort = "risk" | "score-asc" | "score-desc" | "findings-desc" | "recent" | "name";
+
 export function PortfolioView({
   repos,
   loadReport,
@@ -30,6 +33,41 @@ export function PortfolioView({
   /** Why a scan of one repository produced nothing, so the row can say it instead of going quiet. */
   const [scanErrors, setScanErrors] = useState<Record<string, string | null>>({});
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
+  const [registerQuery, setRegisterQuery] = useState("");
+  const [registerBand, setRegisterBand] = useState<RegisterBand>("all");
+  const [registerSort, setRegisterSort] = useState<RegisterSort>("risk");
+
+  const sortedWatchlist = useMemo(() => {
+    const needle = registerQuery.trim().toLowerCase();
+    const filtered = portfolio.watchlist.filter((item) => {
+      if (needle !== "" && !item.fullName.toLowerCase().includes(needle)) return false;
+      const latest = assessmentOf(item);
+      if (registerBand === "healthy") return latest !== null && latest.score >= 90;
+      if (registerBand === "watch") return latest !== null && latest.score >= 75 && latest.score < 90;
+      if (registerBand === "at-risk") return latest !== null && latest.score < 75;
+      return true;
+    });
+
+    if (registerSort === "risk") return filtered;
+
+    return [...filtered].sort((a, b) => {
+      const al = assessmentOf(a);
+      const bl = assessmentOf(b);
+      switch (registerSort) {
+        case "score-asc":
+          return (al?.score ?? 101) - (bl?.score ?? 101) || a.fullName.localeCompare(b.fullName);
+        case "score-desc":
+          return (bl?.score ?? -1) - (al?.score ?? -1) || a.fullName.localeCompare(b.fullName);
+        case "findings-desc":
+          return (bl?.findings ?? -1) - (al?.findings ?? -1) || (al?.score ?? 101) - (bl?.score ?? 101);
+        case "recent":
+          return (bl?.createdAt ?? "").localeCompare(al?.createdAt ?? "") || a.fullName.localeCompare(b.fullName);
+        case "name":
+        default:
+          return a.fullName.localeCompare(b.fullName);
+      }
+    });
+  }, [portfolio.watchlist, registerQuery, registerBand, registerSort]);
 
   const targets = useMemo(
     () =>
@@ -170,11 +208,63 @@ export function PortfolioView({
         <div className="col-register stack">
           <Card
             title="Risk register"
-            subtitle="Sorted by what would hurt first: criticals, then high findings, then the score."
-            action={<span className="muted small">{portfolio.total} watched</span>}
+            subtitle="Filter and sort every repository by risk, score, open findings, or scan recency."
+            action={
+              <span className="muted small">
+                {sortedWatchlist.length} of {portfolio.total} shown
+              </span>
+            }
             padded={false}
             scroll
           >
+            <div className="toolbar-controls toolbar-controls--inset">
+              <div className="toolbar-group" role="group" aria-label="Filter by health band">
+                {(
+                  [
+                    ["all", "All"],
+                    ["at-risk", "At risk"],
+                    ["watch", "Watch"],
+                    ["healthy", "Healthy"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`seg-btn${registerBand === key ? " is-active" : ""}`}
+                    aria-pressed={registerBand === key}
+                    onClick={() => setRegisterBand(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="toolbar-end">
+                <label className="toolbar-search">
+                  <span className="sr-only">Filter risk register</span>
+                  <input
+                    type="search"
+                    value={registerQuery}
+                    onChange={(event) => setRegisterQuery(event.target.value)}
+                    placeholder="Filter repositories…"
+                  />
+                </label>
+                <label className="toolbar-select">
+                  <span className="sr-only">Sort risk register</span>
+                  <select
+                    value={registerSort}
+                    onChange={(event) => setRegisterSort(event.target.value as RegisterSort)}
+                    aria-label="Sort repositories"
+                  >
+                    <option value="risk">Sort: Risk (highest first)</option>
+                    <option value="score-asc">Sort: Score (lowest first)</option>
+                    <option value="score-desc">Sort: Score (highest first)</option>
+                    <option value="findings-desc">Sort: Most findings</option>
+                    <option value="recent">Sort: Recently scanned</option>
+                    <option value="name">Sort: Name A–Z</option>
+                  </select>
+                </label>
+              </div>
+            </div>
             <div className="table-scroll">
               <table className="table register">
                 <thead>
@@ -187,7 +277,14 @@ export function PortfolioView({
                   </tr>
                 </thead>
                 <tbody>
-                  {portfolio.watchlist.map((item) => {
+                  {sortedWatchlist.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="muted small table-empty-cell">
+                        No repositories match this filter.
+                      </td>
+                    </tr>
+                  ) : null}
+                  {sortedWatchlist.map((item) => {
                     const latest = assessmentOf(item);
                     return (
                       <tr

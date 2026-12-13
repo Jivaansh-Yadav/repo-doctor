@@ -1,0 +1,179 @@
+name: Repo Doctor Scan Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      owner:
+        description: Target repository owner (leave blank to scan every installed repository)
+        required: false
+        type: string
+        default: ""
+      repo:
+        description: Target repository name (leave blank to scan every installed repository)
+        required: false
+        type: string
+        default: ""
+      repository_id:
+        description: Target repository numeric ID (optional; resolved from GitHub if blank)
+        required: false
+        type: string
+        default: "0"
+      installation_id:
+        description: GitHub App installation ID for the target repository
+        required: false
+        type: string
+        default: ""
+      pass:
+        description: Scan pass type
+        required: false
+        type: choice
+        default: manual
+        options:
+          - manual
+          - scheduled
+      requested_by:
+        description: GitHub login that triggered the scan
+        required: false
+        type: string
+        default: ""
+  schedule:
+    # Daily full scan of every installed repository; logs and artifacts stay in GitHub Actions.
+    - cron: "0 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Discover installed repositories
+    if: github.event_name == 'schedule' || inputs.owner == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      targets: ${{ steps.list.outputs.targets }}
+      count: ${{ steps.list.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable && pnpm install --frozen-lockfile
+          else
+            npm ci --no-audit --no-fund
+          fi
+
+      - name: Discover repositories across installations
+        id: list
+        run: npx tsx scripts/run-repo-scan.ts --discover
+        env:
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_PRIVATE_KEY: ${{ secrets.GITHUB_PRIVATE_KEY }}
+
+  scan-one:
+    name: Scan ${{ inputs.owner }}/${{ inputs.repo }}
+    if: github.event_name == 'workflow_dispatch' && inputs.owner != '' && inputs.repo != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable && pnpm install --frozen-lockfile
+          else
+            npm ci --no-audit --no-fund
+          fi
+
+      - name: Run full repository scan
+        id: scan
+        run: npx tsx scripts/run-repo-scan.ts
+        env:
+          SCAN_OWNER: ${{ inputs.owner }}
+          SCAN_REPO: ${{ inputs.repo }}
+          SCAN_REPOSITORY_ID: ${{ inputs.repository_id }}
+          SCAN_INSTALLATION_ID: ${{ inputs.installation_id }}
+          SCAN_PASS: ${{ inputs.pass }}
+          SCAN_REQUESTED_BY: ${{ inputs.requested_by }}
+          SCAN_INGEST_URL: ${{ vars.SCAN_INGEST_URL }}
+          DASHBOARD_ORIGIN: ${{ vars.DASHBOARD_ORIGIN }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_PRIVATE_KEY: ${{ secrets.GITHUB_PRIVATE_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          SCAN_LOG_DIR: ${{ runner.temp }}/repo-doctor-scan
+
+      - name: Store scan log artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.scan.outputs.artifact_name || 'scan-log' }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/repo-doctor-scan
+          if-no-files-found: warn
+          retention-days: 90
+
+  scan-fleet:
+    name: Scan ${{ matrix.target.owner }}/${{ matrix.target.repo }}
+    needs: discover
+    if: needs.discover.outputs.count != '0' && needs.discover.outputs.count != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        target: ${{ fromJSON(needs.discover.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable && pnpm install --frozen-lockfile
+          else
+            npm ci --no-audit --no-fund
+          fi
+
+      - name: Run full repository scan
+        id: scan
+        run: npx tsx scripts/run-repo-scan.ts
+        env:
+          SCAN_OWNER: ${{ matrix.target.owner }}
+          SCAN_REPO: ${{ matrix.target.repo }}
+          SCAN_REPOSITORY_ID: ${{ matrix.target.repository_id }}
+          SCAN_INSTALLATION_ID: ${{ matrix.target.installation_id }}
+          SCAN_PASS: scheduled
+          SCAN_REQUESTED_BY: schedule
+          SCAN_INGEST_URL: ${{ vars.SCAN_INGEST_URL }}
+          DASHBOARD_ORIGIN: ${{ vars.DASHBOARD_ORIGIN }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+          GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+          GITHUB_PRIVATE_KEY: ${{ secrets.GITHUB_PRIVATE_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          SCAN_LOG_DIR: ${{ runner.temp }}/repo-doctor-scan
+
+      - name: Store scan log artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.scan.outputs.artifact_name || 'scan-log' }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/repo-doctor-scan
+          if-no-files-found: warn
+          retention-days: 90

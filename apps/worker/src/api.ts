@@ -40,6 +40,8 @@ export interface RepositoryLatest {
   counts: Record<Severity, number>;
   findings: number;
   createdAt: string;
+  /** GitHub Actions run URL where this scan's logs are stored, when run in Actions. */
+  runUrl?: string;
 }
 
 export interface RepositorySummary {
@@ -82,6 +84,8 @@ export interface ReportReview {
   counts: Record<Severity, number>;
   createdAt: string;
   findings: StoredReview["findings"];
+  /** GitHub Actions run URL where this scan's logs are stored, when run in Actions. */
+  runUrl?: string;
 }
 
 export interface RepositoryReport {
@@ -97,7 +101,7 @@ export const LIST_LIMIT = 100;
 const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
 export function isSafeName(value: string): boolean {
-  return NAME_PATTERN.test(value);
+  return NAME_PATTERN.test(value) && value !== "." && value !== "..";
 }
 
 function latestOf(review: StoredReview | null): RepositoryLatest | null {
@@ -112,6 +116,7 @@ function latestOf(review: StoredReview | null): RepositoryLatest | null {
     counts: review.counts,
     findings: review.findings.length,
     createdAt: review.createdAt,
+    ...(review.runUrl === undefined ? {} : { runUrl: review.runUrl }),
   };
 }
 
@@ -203,6 +208,7 @@ export function reportFor(
       counts: review.counts,
       createdAt: review.createdAt,
       findings: review.findings,
+      ...(review.runUrl === undefined ? {} : { runUrl: review.runUrl }),
     })),
     generatedAt,
   };

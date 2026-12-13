@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/coverage/**",
       "**/*.d.ts",
       "packages/action/dist/**",
+      ".agents/**",
+      ".cursor/**",
       // The gauntlet's tasks are deliberately wrong code: a lint script that prints, an unused
       // argument, a shortcut commit. Linting them would mean linting the thing they demonstrate.
       "bench/gauntlet/tasks/**",

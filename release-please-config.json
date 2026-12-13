@@ -14,13 +14,15 @@
   ],
   "packages": {
     ".": {
-      "extra-files": ["apps/worker/src/index.ts",
+      "extra-files": [
+        "apps/worker/src/index.ts",
+        "packages/cli/src/version.ts",
         {
           "type": "json",
           "path": "packages/cli/package.json",
           "jsonpath": "$.version"
         }
-       ]
+      ]
     }
   }
 }

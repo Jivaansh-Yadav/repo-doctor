@@ -4,23 +4,29 @@ import { createLlmClient, createOsvClient, createRegistryClient } from "@repo-do
 import {
   createOctokitClient,
   getInstallationOctokit,
-  getInstallationToken,
   withRetry,
   type GhClient,
 } from "@repo-doctor/github";
-import { fetchTreeArchive } from "./archive.js";
-import { MAX_FILE_BYTES } from "./repo-view.js";
+import { dispatchScanWorkflow, type DispatchedScan, type DispatchScanOptions } from "./actions-dispatch.js";
 import { handleCommand } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
-import type { QueueJob } from "./jobs.js";
+import type { QueueJob, ScanJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
 import { meteredOsv, meteredRegistry, scanBudgetFrom } from "./budget.js";
-import { clearScanStatus, recordPartialScan, recordScanFailure } from "./scan-status.js";
+import { recordScanFailure } from "./scan-status.js";
 import { reviewPush } from "./commit-pass.js";
-import { scanRepository, type ScanOutcome } from "./repo-scan.js";
 import { explainFinding, reviewPullRequest, type ReviewDeps } from "./review.js";
 import { createStore, type Store } from "./store.js";
 import { reportUrlFor } from "./urls.js";
+
+export interface QueueOptions {
+  /** Override Actions dispatch in tests. */
+  dispatchScan?: (
+    env: Env,
+    job: ScanJob,
+    options?: DispatchScanOptions,
+  ) => Promise<DispatchedScan>;
+}
 
 export function buildDeps(env: Env, client: GhClient, store: Store): ReviewDeps {
   // One allowance for the whole invocation, split before any rule runs: see src/budget.ts.
@@ -59,37 +65,13 @@ export function buildDeps(env: Env, client: GhClient, store: Store): ReviewDeps 
   };
 }
 
-/** A scan asked for from the dashboard: score the default branch, store it as a `manual` pass. */
-async function reviewScan(
-  deps: ReviewDeps,
-  job: QueueJob & { kind: "scan" },
+export async function handleQueue(
+  batch: MessageBatch<QueueJob>,
   env: Env,
-): Promise<ScanOutcome> {
-  const reportUrl = reportUrlFor(env, job.owner, job.repo);
-  return scanRepository(deps, {
-    owner: job.owner,
-    repo: job.repo,
-    installationId: job.installationId,
-    repositoryId: job.repositoryId,
-    readBudget: scanBudgetFrom(env.SCAN_SUBREQUEST_BUDGET).reads,
-    // The whole commit arrives as one request, so the read budget stops deciding how much of the
-    // repository a score is about. An archive that cannot be fetched falls back to per-file reads.
-    archive: async ({ owner, repo, sha }) => {
-      const token = await getInstallationToken(readAppSetup(env), job.installationId);
-      return fetchTreeArchive({
-        owner,
-        repo,
-        sha,
-        token,
-        maxFileBytes: MAX_FILE_BYTES,
-      });
-    },
-    ...(reportUrl === undefined ? {} : { reportUrl }),
-  });
-}
-
-export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Promise<void> {
+  options: QueueOptions = {},
+): Promise<void> {
   const store = createStore(env);
+  const dispatchScan = options.dispatchScan ?? dispatchScanWorkflow;
   // One line per delivery: on a hosted Worker this is the difference between "the scan is slow" and
   // "the consumer never ran", and the dashboard cannot tell them apart.
   log("info", "queue batch", {
@@ -101,18 +83,26 @@ export async function handleQueue(batch: MessageBatch<QueueJob>, env: Env): Prom
   for (const message of batch.messages) {
     const job = message.body;
     try {
+      if (job.kind === "scan") {
+        // Whole-repository scans run in GitHub Actions of `repo-doctor` so there is no Cloudflare
+        // subrequest cap and full scan logs + artifacts stay natively in GitHub Actions.
+        const dispatched = await dispatchScan(env, job);
+        log("info", "scan dispatched to github actions", {
+          repo: `${job.owner}/${job.repo}`,
+          runner: dispatched.runnerRepo,
+          workflow: dispatched.workflow,
+          ref: dispatched.ref,
+          by: job.requestedBy,
+        });
+        message.ack();
+        continue;
+      }
+
       const octokit = await getInstallationOctokit(readAppSetup(env), job.installationId);
       const client = withRetry(createOctokitClient(octokit));
       const deps = buildDeps(env, client, store);
 
-      if (job.kind === "scan") {
-        const outcome = await reviewScan(deps, job, env);
-        if (outcome.partial === null) {
-          await clearScanStatus(env, job.repositoryId);
-        } else {
-          await recordPartialScan(env, job.repositoryId, outcome.partial.message);
-        }
-      } else if (job.kind === "push") {
+      if (job.kind === "push") {
         await reviewPush(deps, job);
       } else if (job.command) {
         await handleCommand(

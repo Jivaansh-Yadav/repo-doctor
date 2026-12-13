@@ -35,8 +35,23 @@ export interface Env {
   LLM_BASE_URL?: string;
   OSV_ENDPOINT?: string;
   NPM_ENDPOINT?: string;
+  /** Neon Postgres pooled connection string (preferred primary store over Supabase and KV). */
+  DATABASE_URL?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_KEY?: string;
+  /**
+   * GitHub token with `actions: write` on `SCAN_RUNNER_REPO` used to dispatch whole-repo scans
+   * to repo-doctor's GitHub Actions workflow instead of running them inside the Worker.
+   */
+  ACTIONS_DISPATCH_TOKEN?: string;
+  /** Repository hosting the scan runner workflow, e.g. `Jivaansh-Yadav/repo-doctor`. */
+  SCAN_RUNNER_REPO?: string;
+  /** Workflow filename or id inside `SCAN_RUNNER_REPO`. Defaults to `scan-runner.yml`. */
+  SCAN_RUNNER_WORKFLOW?: string;
+  /** Branch or tag of `SCAN_RUNNER_REPO` to dispatch. Defaults to `main`. */
+  SCAN_RUNNER_REF?: string;
+  /** Shared bearer secret authenticating `POST /api/ingest/scan` callbacks from GitHub Actions. */
+  INGEST_SECRET?: string;
   /** Optional Analytics Engine dataset; see wrangler.toml. */
   ANALYTICS?: AnalyticsSink;
   /** The dashboard build, served from this Worker when `[assets]` is configured. */

@@ -6,6 +6,13 @@ GITHUB_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nREPLACE_ME\n-----END PRIVATE KE
 GITHUB_WEBHOOK_SECRET="replace-me-with-a-random-string"
 LLM_MODEL="gpt-4o-mini"
 LLM_API_KEY=""
+# Neon Postgres pooled connection string (primary database)
+DATABASE_URL=""
 SUPABASE_URL="https://example.supabase.co"
 SUPABASE_SERVICE_KEY=""
 DASHBOARD_ORIGIN="http://localhost:3000"
+ACTIONS_DISPATCH_TOKEN=""
+INGEST_SECRET=""
+SCAN_RUNNER_REPO="Jivaansh-Yadav/repo-doctor"
+SCAN_RUNNER_WORKFLOW="scan-runner.yml"
+SCAN_RUNNER_REF="main"

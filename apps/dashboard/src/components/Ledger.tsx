@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import type { Severity } from "../api.js";
 import type { LedgerFinding } from "../model.js";
 import { SEVERITIES, SEVERITY_LABEL } from "../model.js";
@@ -9,6 +9,15 @@ import { findingsTableMarkdown } from "../markdown.js";
 import { useQueryValue } from "../url-state.js";
 
 type Filter = Severity | "all";
+type LedgerSort = "severity" | "rule" | "path" | "oldest" | "newest";
+
+const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+  info: 4,
+};
 
 /**
  * How many rows the table will commit at once. A whole-repository scan can carry thousands of
@@ -24,6 +33,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
      hook writes with `replaceState`, so a keystroke does not become a history entry. */
   const [filter, setFilter] = useQueryValue("sev", "all" as Filter);
   const [query, setQuery] = useQueryValue("q", "");
+  const [sortBy, setSortBy] = useState<LedgerSort>("severity");
 
   /* The box paints at the speed of the keyboard; the table catches up in a transition React can
      interrupt. Without this, every keystroke waits for a filter and a commit of the full result. */
@@ -39,7 +49,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
 
   const visible = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase();
-    return findings.filter((finding) => {
+    const filtered = findings.filter((finding) => {
       if (filter !== "all" && finding.severity !== filter) return false;
       if (needle === "") return true;
       return (
@@ -48,7 +58,28 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
         finding.path.toLowerCase().includes(needle)
       );
     });
-  }, [findings, filter, deferredQuery]);
+
+    return [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case "rule":
+          return a.rule.localeCompare(b.rule) || a.path.localeCompare(b.path) || a.line - b.line;
+        case "path":
+          return a.path.localeCompare(b.path) || a.line - b.line;
+        case "oldest":
+          return a.firstSeen.localeCompare(b.firstSeen);
+        case "newest":
+          return b.firstSeen.localeCompare(a.firstSeen);
+        case "severity":
+        default:
+          return (
+            SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+            a.rule.localeCompare(b.rule) ||
+            a.path.localeCompare(b.path) ||
+            a.line - b.line
+          );
+      }
+    });
+  }, [findings, filter, deferredQuery, sortBy]);
 
   const shown = visible.length > ROW_LIMIT ? visible.slice(0, ROW_LIMIT) : visible;
 
@@ -83,6 +114,20 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
           })}
         </div>
         <div className="ledger-tools-end">
+          <label className="toolbar-select">
+            <span className="sr-only">Sort findings</span>
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value as LedgerSort)}
+              aria-label="Sort findings"
+            >
+              <option value="severity">Sort: Severity</option>
+              <option value="rule">Sort: Rule ID</option>
+              <option value="path">Sort: File path</option>
+              <option value="oldest">Sort: Oldest first</option>
+              <option value="newest">Sort: Newest first</option>
+            </select>
+          </label>
           <label className="search">
             <span className="sr-only">Search findings</span>
             <input

@@ -17,6 +17,8 @@ import { CopyButton, CopyMenu } from "../components/Copy.js";
 import { PlainReport } from "../components/PlainReport.js";
 import { ChartIndex, ChartMark, ChartTitle } from "../components/Chart.js";
 import { EngineStrip } from "../components/Engine.js";
+import { MainAnalytics } from "../components/MainAnalytics.js";
+import { AnalyticsExplorer, type AnalyticsTab } from "../components/AnalyticsExplorer.js";
 
 /**
  * Two readings of one scan. `plain` is the default because the person who needs this page most is the
@@ -44,6 +46,12 @@ function shareUrl(fullName: string): string {
   return `${window.location.origin}${routePath({ name: "report", fullName, section: null })}`;
 }
 
+const SAFE_RUN_URL = /^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/actions\/runs\/\d+$/;
+
+function safeRunUrl(url?: string): string | null {
+  return typeof url === "string" && SAFE_RUN_URL.test(url) ? url : null;
+}
+
 export function ReportView({
   raw,
   demo,
@@ -65,8 +73,20 @@ export function ReportView({
      reader sends another, and the last-used reading is only the default for a link that says
      nothing. Read once — the stored preference is a starting point, not a live source. */
   const [view, setView] = useQueryValue("reading", useMemo(storedView, []));
+  const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("commits");
+  const [branchFilter, setBranchFilter] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  function openAnalyticsTab(tab: AnalyticsTab, nextBranch?: string) {
+    setAnalyticsTab(tab);
+    if (nextBranch !== undefined) {
+      setBranchFilter(nextBranch);
+    } else if (tab !== "commits") {
+      setBranchFilter("");
+    }
+    requestAnimationFrame(() => scrollToSection("analytics-explorer"));
+  }
 
   /* A shared `/r/owner/name#findings` link lands here, and only now is there a card to land on:
      the route renders a skeleton until the report arrives. Switching readings re-runs the jump,
@@ -215,6 +235,11 @@ export function ReportView({
                 <a href={report.scan ? `https://github.com/${report.fullName}/commit/${report.scan.commitSha}` : repoUrl} target="_blank" rel="noreferrer">
                   Open commit <span aria-hidden="true">↗</span>
                 </a>
+                {safeRunUrl(report.scan.runUrl) !== null ? (
+                  <a href={safeRunUrl(report.scan.runUrl)!} target="_blank" rel="noreferrer">
+                    Scan log <span aria-hidden="true">↗</span>
+                  </a>
+                ) : null}
               </>
             ) : (
               <span>No full scan stored yet.</span>
@@ -242,6 +267,21 @@ export function ReportView({
               ? `Re-scanning ${shortSha(report.scan.commitSha)} reproduces these findings and this score.`
               : "The same commit produces the same findings and the same score."
         }
+      />
+
+      <MainAnalytics
+        analytics={report.analytics}
+        activeTab={analyticsTab}
+        onSelectTab={openAnalyticsTab}
+      />
+
+      <AnalyticsExplorer
+        fullName={report.fullName}
+        analytics={report.analytics}
+        activeTab={analyticsTab}
+        onTabChange={setAnalyticsTab}
+        branchFilter={branchFilter}
+        onBranchFilterChange={setBranchFilter}
       />
 
       {view === "plain" ? (

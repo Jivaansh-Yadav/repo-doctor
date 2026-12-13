@@ -20,3 +20,4 @@ repo-doctor.sarif
 
 # written by `pnpm test:ci` for the test-results check
 reports/
+.neon
