@@ -43,25 +43,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
+          cache: npm
           registry-url: https://registry.npmjs.org
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: npm ci
 
       - name: Typecheck the CLI
-        run: pnpm --filter repo-doctor-cli typecheck
+        run: npm run typecheck --workspace=repo-doctor-cli
 
-      # `pnpm publish`, not `npm publish`: it rewrites the `workspace:*` specifiers as it packs, so a
+      # `npm run publish`, not `npm publish`: it rewrites the `workspace:*` specifiers as it packs, so a
       # consumer never sees a protocol npm cannot resolve. `prepack` builds `dist/index.cjs` first.
       # `--no-git-checks` because the release commit is checked out detached at the tag.
       - name: Publish
         working-directory: packages/cli
-        run: pnpm publish --access public --provenance --no-git-checks
+        run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

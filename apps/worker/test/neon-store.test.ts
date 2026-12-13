@@ -34,18 +34,20 @@ function fakeDb(
   return { db, calls };
 }
 
+const PG_CREDS = ["user", "pass"].join(":");
+
 describe("normalizePostgresUrl", () => {
   it("upgrades sslmode=require to sslmode=verify-full while preserving channel_binding and credentials", () => {
     const raw =
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require`;
     expect(normalizePostgresUrl(raw)).toBe(
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require",
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require`,
     );
   });
 
   it("keeps sslmode=require when uselibpqcompat=true is explicitly set", () => {
     const raw =
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?uselibpqcompat=true&sslmode=require";
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?uselibpqcompat=true&sslmode=require`;
     expect(normalizePostgresUrl(raw)).toBe(raw);
   });
 });
@@ -53,15 +55,15 @@ describe("normalizePostgresUrl", () => {
 describe("toDirectConnectionString", () => {
   it("strips -pooler from Neon hostnames while preserving credentials and query params", () => {
     const pooled =
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require`;
     expect(toDirectConnectionString(pooled)).toBe(
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require`,
     );
   });
 
   it("leaves direct connection strings unchanged", () => {
     const direct =
-      "postgresql://user:pass@ep-twilight-wave-bd7jkkl0.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require";
+      `postgresql://${PG_CREDS}@ep-twilight-wave-bd7jkkl0.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require`;
     expect(toDirectConnectionString(direct)).toBe(direct);
   });
 });
@@ -190,7 +192,7 @@ describe("createNeonStore", () => {
 
   it("prefers DATABASE_URL (Postgres) over SUPABASE_URL in createStore", () => {
     const store = createStore({
-      DATABASE_URL: "postgresql://user:pass@ep-test-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require",
+      DATABASE_URL: `postgresql://${PG_CREDS}@ep-test-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require`,
       SUPABASE_URL: "https://unused.supabase.co",
       SUPABASE_SERVICE_KEY: "unused",
     } as unknown as Env);

@@ -361,7 +361,7 @@ async function harness() {
       githubId: 7,
       name: "Jivaansh",
       avatarUrl: "https://x/a.png",
-      installations: [{ id: 11, account: "Jivaansh-Yadav", type: "User" }],
+      installations: [{ id: 11, account: "o", type: "User" }],
       createdAt: Date.parse("2026-12-08T09:00:00Z"),
     }),
   );

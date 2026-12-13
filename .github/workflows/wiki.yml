@@ -26,17 +26,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
+          cache: npm
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: npm ci
 
-      # `pnpm wiki --push` runs a plain `git push`, so the credential has to live in git's own
+      # `npm run wiki -- --push` runs a plain `git push`, so the credential has to live in git's own
       # configuration rather than in the command line, where it would be visible in the process list.
       - name: Store the credential
         if: env.WIKI_TOKEN != ''
@@ -47,7 +46,7 @@ jobs:
 
       - name: Render and push
         if: env.WIKI_TOKEN != ''
-        run: pnpm wiki --push
+        run: npm run wiki -- --push
 
       - name: Explain the skip
         if: env.WIKI_TOKEN == ''

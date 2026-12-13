@@ -26,46 +26,45 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
+          cache: npm
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: npm ci
 
       - name: Lint
-        run: pnpm lint
+        run: npm run lint
 
       # The rule catalogue is generated from the registry, and the dashboard reads the same JSON.
       # A rule merged without regenerating it leaves two pages describing different scanners.
       - name: Rule docs and dashboard catalogue are current
-        run: pnpm rules:check
+        run: npm run rules:check
 
       # Generated output proves the pages were built from the registry; this proves the pointers
       # inside them resolve — index links to anchors, aliases to slugs, prose ids to rules.
       - name: Rule pointers resolve
-        run: pnpm rules:pointers
+        run: npm run rules:pointers
 
       # Documentation is a product surface here: a link to a rule page that no longer exists is a
       # reader who never finds the rule.
       - name: Documentation links resolve
-        run: pnpm links
+        run: npm run links
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: npm run typecheck
 
       - name: Test
-        run: pnpm test:ci
+        run: npm run test:ci
 
       # `if: always()`: when a test fails the step above fails the job, and this is the step that
       # says which test, on which line. A summary that only appears on green runs is a summary
       # nobody reads.
       - name: Test results
         if: always()
-        run: pnpm test:results reports/junit.xml --summary --annotate --check
+        run: npm run test:results -- reports/junit.xml --summary --annotate --check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -79,10 +78,10 @@ jobs:
           retention-days: 7
 
       - name: Benchmark (fails below recall threshold or on any clean-case finding)
-        run: pnpm bench
+        run: npm run bench
 
       - name: Build worker, dashboard and action bundles
-        run: pnpm build
+        run: npm run build
         env:
           # Wrangler phones home on a dry run; a stuck POST must not hang the build.
           WRANGLER_SEND_METRICS: "false"

@@ -152,7 +152,7 @@ describe("score trend hover", () => {
     // A `MouseEvent` named `pointermove`: jsdom has no `PointerEvent`, and the handler only reads
     // the coordinates, which a mouse event carries.
     const moveTo = (clientX: number) =>
-      svg.dispatchEvent(new MouseEvent("pointermove", { clientX, bubbles: true, cancelable: true }));
+      fireEvent(svg, new MouseEvent("pointermove", { clientX, bubbles: true, cancelable: true }));
 
     // Far right of the plot, well past the last dot: the reader still gets that pass.
     moveTo(1020);
