@@ -369,6 +369,7 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     c.header("cache-control", "public, max-age=300");
     return c.json({
       oauth: oauthConfigured(c.env),
+      ...(c.env.AUTH === undefined ? { enabled: false } : {}),
       appSlug: appSlug(c.env),
       installUrl: installUrl(c.env),
     });
@@ -397,11 +398,19 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
 
     const code = c.req.query("code") ?? "";
     const state = c.req.query("state") ?? "";
-    const stored = state === "" ? null : await auth.get(`auth:state:${state}`);
-    // A state this Worker did not issue is stale or forged; both end the same way. The failure lands
-    // on `/connect` — the page that offers the button — because a reader sent to the portfolio has
-    // no idea why they are not signed in.
-    if (stored === null) return c.redirect(`${originOf(c)}/connect?connect=expired`, 302);
+    const stateCookie = parseCookie(c.req.header("cookie"), "rd_state");
+    const stored =
+      state === "" || stateCookie === null || stateCookie !== state
+        ? null
+        : await auth.get(`auth:state:${state}`);
+    const clearStateCookie = "rd_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+    // A state this Worker did not issue, or one that does not match the browser's state cookie, is
+    // stale or forged; both end the same way. The failure lands on `/connect` — the page that offers
+    // the button — because a reader sent to the portfolio has no idea why they are not signed in.
+    if (stored === null) {
+      c.header("set-cookie", clearStateCookie, { append: true });
+      return c.redirect(`${originOf(c)}/connect?connect=expired`, 302);
+    }
     await auth.delete(`auth:state:${state}`);
 
     try {
@@ -414,12 +423,13 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       const identity = await fetchIdentity(userToken, deps.fetch ?? fetch);
       const sessionId = await createSession(auth, identity, now());
       const signed = await signSessionId(c.env.SESSION_SECRET ?? "", sessionId);
-      return c.body(null, 302, {
-        location: `${originOf(c)}${stored}${stored.includes("?") ? "&" : "?"}connect=ok`,
-        "set-cookie": sessionCookie(signed, SESSION_TTL_SECONDS),
-      });
+      c.header("location", `${originOf(c)}${stored}${stored.includes("?") ? "&" : "?"}connect=ok`);
+      c.header("set-cookie", sessionCookie(signed, SESSION_TTL_SECONDS), { append: true });
+      c.header("set-cookie", clearStateCookie, { append: true });
+      return c.body(null, 302);
     } catch (error) {
       log("warn", "oauth callback failed", { error: errorMessage(error) });
+      c.header("set-cookie", clearStateCookie, { append: true });
       return c.redirect(`${originOf(c)}/connect?connect=failed`, 302);
     }
   });
@@ -694,6 +704,9 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
 
     const owner = c.req.param("owner");
     const repo = c.req.param("repo");
+    if (!isSafeName(owner) || !isSafeName(repo)) {
+      return c.json({ error: "not found" }, 404);
+    }
     const identity = identityFrom(caller.kind === "session" ? caller.session : caller.token);
 
     const minute = Math.floor(now() / 60_000);
@@ -706,18 +719,20 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
       return c.json({ error: `the App is not installed on ${owner}/${repo}` }, 404);
     }
     const installationId = scope.installationId;
+    const canonicalOwner = scope.listed.owner;
+    const canonicalRepo = scope.listed.name;
 
     // The installation token is the authority on the repository id and its default branch.
     const store = storeFor(c.env);
     let meta: { id: number; private: boolean; defaultBranch: string };
     try {
-      meta = await lookupRepo(c.env, installationId, owner, repo);
+      meta = await lookupRepo(c.env, installationId, canonicalOwner, canonicalRepo);
     } catch (error) {
       log("warn", "scan target lookup failed", {
-        repo: `${owner}/${repo}`,
+        repo: `${canonicalOwner}/${canonicalRepo}`,
         error: errorMessage(error),
       });
-      return c.json({ error: `could not read ${owner}/${repo}` }, 502);
+      return c.json({ error: `could not read ${canonicalOwner}/${canonicalRepo}` }, 502);
     }
 
     // Stored with the installation's own spelling, not the URL's: a scan posted to
@@ -725,8 +740,8 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
     // every view and every PDF that reads this record.
     await store.upsertRepository({
       id: meta.id,
-      owner: scope.listed.owner,
-      name: scope.listed.name,
+      owner: canonicalOwner,
+      name: canonicalRepo,
       fullName: scope.listed.fullName,
       installationId,
       isPrivate: meta.private,
@@ -744,17 +759,17 @@ export function registerAuthRoutes(app: Hono<{ Bindings: Env }>, deps: AuthDeps 
         kind: "scan",
         installationId,
         repositoryId: meta.id,
-        owner,
-        repo,
+        owner: canonicalOwner,
+        repo: canonicalRepo,
         requestedBy: identity.login,
       });
     } catch (error) {
-      log("error", "scan enqueue failed", { repo: `${owner}/${repo}`, error: errorMessage(error) });
+      log("error", "scan enqueue failed", { repo: `${canonicalOwner}/${canonicalRepo}`, error: errorMessage(error) });
       return c.json({ error: "could not queue the scan" }, 503);
     }
 
     log("info", "scan queued", {
-      repo: `${owner}/${repo}`,
+      repo: `${canonicalOwner}/${canonicalRepo}`,
       by: identity.login,
       installation: installationId,
     });

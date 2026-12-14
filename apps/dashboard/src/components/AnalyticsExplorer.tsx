@@ -26,9 +26,10 @@ function safeRunUrl(url?: string): string | null {
   return typeof url === "string" && SAFE_RUN_URL.test(url) ? url : null;
 }
 
-function formatSlope(slope: number): string {
-  if (slope === 0) return "0.00";
-  return `${slope > 0 ? "+" : ""}${slope.toFixed(2)}`;
+function directionText(slope: number): string {
+  if (slope > 0.05) return `Improving (+${slope.toFixed(2)} pts/run)`;
+  if (slope < -0.05) return `Slipping (${slope.toFixed(2)} pts/run)`;
+  return "Steady";
 }
 
 function conclusionText(conclusion: string): { label: string; tone: "good" | "warn" | "bad" | "neutral" } {
@@ -38,6 +39,13 @@ function conclusionText(conclusion: string): { label: string; tone: "good" | "wa
   return { label: "neutral", tone: "neutral" };
 }
 
+export interface AnalyticsDeepLink {
+  label: string;
+  sha?: string;
+  branch?: string;
+  pullNumber?: number;
+}
+
 export function AnalyticsExplorer({
   fullName,
   analytics,
@@ -45,6 +53,7 @@ export function AnalyticsExplorer({
   onTabChange,
   branchFilter,
   onBranchFilterChange,
+  onInspectFindings,
 }: {
   fullName: string;
   analytics: RepositoryAnalytics;
@@ -52,6 +61,7 @@ export function AnalyticsExplorer({
   onTabChange: (tab: AnalyticsTab) => void;
   branchFilter: string;
   onBranchFilterChange: (branch: string) => void;
+  onInspectFindings?: (target: AnalyticsDeepLink) => void;
 }) {
   // Commit tab state
   const [commitFilter, setCommitFilter] = useState<CommitFilter>("all");
@@ -183,7 +193,7 @@ export function AnalyticsExplorer({
         <div>
           <MicroLabel>Drill-down analytics</MicroLabel>
           <p className="muted small">
-            Inspect sorted commit passes, pull request scores, and branch-by-branch mathematical health.
+            Inspect sorted commit checks, pull request scores, and branch-by-branch health.
           </p>
         </div>
 
@@ -232,9 +242,9 @@ export function AnalyticsExplorer({
         <div role="tabpanel" id="panel-commits" aria-labelledby="tab-commits" className="explorer-panel">
           <dl className="explorer-metrics">
             <div className="explorer-metric">
-              <dt>Weighted score (λ=0.85)</dt>
+              <dt>Recent commit score</dt>
               <dd className="mono">{analytics.commits.score} / 100</dd>
-              <span>μ {analytics.commits.mean} · x̃ {analytics.commits.median} · σ {analytics.commits.stdDev}</span>
+              <span>Avg {analytics.commits.mean} · Typical {analytics.commits.median} · ±{analytics.commits.stdDev}</span>
             </div>
             <div className="explorer-metric">
               <dt>Clean commit rate</dt>
@@ -242,14 +252,14 @@ export function AnalyticsExplorer({
               <span>{analytics.commits.cleanCount}/{analytics.commits.count} zero-finding commits</span>
             </div>
             <div className="explorer-metric">
-              <dt>Cumulative sum (Σ sᵢ)</dt>
+              <dt>Total points earned</dt>
               <dd className="mono">{analytics.commits.scoreSum.toLocaleString()}</dd>
-              <span>{analytics.commits.totalFindings} findings · {analytics.commits.exposureSum} exposure</span>
+              <span>{analytics.commits.totalFindings} findings · {analytics.commits.exposureSum} risk pts</span>
             </div>
             <div className="explorer-metric">
-              <dt>Commit slope (β₁)</dt>
-              <dd className="mono">{formatSlope(analytics.commits.trendSlope)} pts/commit</dd>
-              <span>range {analytics.commits.min}–{analytics.commits.max}</span>
+              <dt>Recent direction</dt>
+              <dd className="mono">{directionText(analytics.commits.trendSlope)}</dd>
+              <span>Score range {analytics.commits.min}–{analytics.commits.max}</span>
             </div>
           </dl>
 
@@ -363,6 +373,21 @@ export function AnalyticsExplorer({
                           <td>
                             {row.findings === 0 ? (
                               <span className="muted">clean</span>
+                            ) : onInspectFindings ? (
+                              <button
+                                type="button"
+                                className="link-inline tone-text-warn"
+                                onClick={() =>
+                                  onInspectFindings({
+                                    label: `commit ${shortSha(row.sha)}`,
+                                    sha: row.sha,
+                                    branch: row.branch,
+                                  })
+                                }
+                                title={`Filter Findings ledger to commit ${shortSha(row.sha)}`}
+                              >
+                                {row.findings} →
+                              </button>
                             ) : (
                               <span className="tone-text-warn">{row.findings}</span>
                             )}
@@ -412,31 +437,31 @@ export function AnalyticsExplorer({
         <div role="tabpanel" id="panel-prs" aria-labelledby="tab-prs" className="explorer-panel">
           <dl className="explorer-metrics">
             <div className="explorer-metric">
-              <dt>Weighted PR score</dt>
+              <dt>Recent PR score</dt>
               <dd className="mono">{analytics.pullRequests.count > 0 ? `${analytics.pullRequests.score} / 100` : "—"}</dd>
               <span>
                 {analytics.pullRequests.count > 0
-                  ? `μ ${analytics.pullRequests.mean} · x̃ ${analytics.pullRequests.median} · σ ${analytics.pullRequests.stdDev}`
-                  : "Awaiting pull request passes"}
+                  ? `Avg ${analytics.pullRequests.mean} · Typical ${analytics.pullRequests.median} · ±${analytics.pullRequests.stdDev}`
+                  : "Awaiting pull request checks"}
               </span>
             </div>
             <div className="explorer-metric">
-              <dt>PR pass rate (≥90)</dt>
+              <dt>PR pass rate (90+)</dt>
               <dd className="mono">{analytics.pullRequests.passRate}%</dd>
               <span>
                 {analytics.pullRequests.passedCount}/{analytics.pullRequests.uniquePrs} unique PRs
               </span>
             </div>
             <div className="explorer-metric">
-              <dt>Cumulative sum (Σ sᵢ)</dt>
+              <dt>Total points earned</dt>
               <dd className="mono">{analytics.pullRequests.scoreSum.toLocaleString()}</dd>
               <span>
-                {analytics.pullRequests.totalFindings} findings · {analytics.pullRequests.exposureSum} exposure
+                {analytics.pullRequests.totalFindings} findings · {analytics.pullRequests.exposureSum} risk pts
               </span>
             </div>
             <div className="explorer-metric">
-              <dt>PR slope (β₁)</dt>
-              <dd className="mono">{formatSlope(analytics.pullRequests.trendSlope)} pts/run</dd>
+              <dt>Recent direction</dt>
+              <dd className="mono">{directionText(analytics.pullRequests.trendSlope)}</dd>
               <span>{analytics.pullRequests.count} total PR reviews</span>
             </div>
           </dl>
@@ -487,8 +512,8 @@ export function AnalyticsExplorer({
             <div className="explorer-empty">
               <p className="state-title">No pull request analytics yet</p>
               <p className="muted small">
-                Pull request scores are weighted at 15% of the composite total once PR checks run on this repository.
-                Until then, composite weights automatically normalize across active dimensions.
+                Pull request scores count toward 15% of the overall health score once PR checks run here.
+                Until then, the remaining active areas share the full 100%.
               </p>
             </div>
           ) : (
@@ -545,6 +570,21 @@ export function AnalyticsExplorer({
                         <td>
                           {row.findings === 0 ? (
                             <span className="muted">clean</span>
+                          ) : onInspectFindings ? (
+                            <button
+                              type="button"
+                              className="link-inline tone-text-warn"
+                              onClick={() =>
+                                onInspectFindings({
+                                  label: row.pullNumber > 0 ? `PR #${row.pullNumber}` : `PR ${shortSha(row.sha)}`,
+                                  sha: row.sha,
+                                  pullNumber: row.pullNumber > 0 ? row.pullNumber : undefined,
+                                })
+                              }
+                              title="Inspect findings for this pull request"
+                            >
+                              {row.findings} →
+                            </button>
                           ) : (
                             <span className="tone-text-warn">{row.findings}</span>
                           )}
@@ -581,7 +621,7 @@ export function AnalyticsExplorer({
             <div className="explorer-metric">
               <dt>Branchwise score</dt>
               <dd className="mono">{analytics.branches.score} / 100</dd>
-              <span>default branch weighted 2× · μ {analytics.branches.mean} · σ {analytics.branches.stdDev}</span>
+              <span>Default branch counts double · Avg {analytics.branches.mean}</span>
             </div>
             <div className="explorer-metric">
               <dt>Branches tracked</dt>
@@ -602,7 +642,7 @@ export function AnalyticsExplorer({
 
           <div className="toolbar-controls">
             <div className="toolbar-group">
-              <span className="muted small">Click any branch row to inspect its mathematical breakdown</span>
+              <span className="muted small">Click any branch row to inspect its summary</span>
             </div>
 
             <div className="toolbar-end">
@@ -643,7 +683,7 @@ export function AnalyticsExplorer({
                     <tr>
                       <th scope="col">Branch</th>
                       <th scope="col">Latest score</th>
-                      <th scope="col">Wtd · Mean · SD</th>
+                      <th scope="col">Recent · Avg · Spread</th>
                       <th scope="col">Pass mix</th>
                       <th scope="col">Open / Exposure</th>
                       <th scope="col">Last scan</th>
@@ -669,7 +709,7 @@ export function AnalyticsExplorer({
                             <span className="score-number">{row.latestScore}</span>
                           </td>
                           <td className="mono small nowrap">
-                            wtd {row.weightedScore} · μ {row.meanScore} · σ {row.stdDev}
+                            {row.weightedScore} · avg {row.meanScore} · ±{row.stdDev}
                           </td>
                           <td className="small nowrap muted">
                             {row.fullScans} full · {row.commits} commit · {row.prs} PR
@@ -697,24 +737,41 @@ export function AnalyticsExplorer({
                   <div className="branch-spotlight-main">
                     <span className="mono branch-spotlight-title">{activeSelectedBranch.branch}</span>
                     <span className="muted small">
-                      Σ sᵢ = {activeSelectedBranch.scoreSum.toLocaleString()} across {activeSelectedBranch.reviews}{" "}
+                      {activeSelectedBranch.scoreSum.toLocaleString()} total points across {activeSelectedBranch.reviews}{" "}
                       {activeSelectedBranch.reviews === 1 ? "review" : "reviews"} · range {activeSelectedBranch.minScore}–
-                      {activeSelectedBranch.maxScore} · {activeSelectedBranch.passRate}% pass rate (≥90) ·{" "}
+                      {activeSelectedBranch.maxScore} · {activeSelectedBranch.passRate}% scored 90+ ·{" "}
                       {activeSelectedBranch.cleanCount} clean
                     </span>
                   </div>
-                  {activeSelectedBranch.commits > 0 ? (
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      onClick={() => {
-                        onBranchFilterChange(activeSelectedBranch.branch);
-                        onTabChange("commits");
-                      }}
-                    >
-                      View {activeSelectedBranch.commits} commits →
-                    </button>
-                  ) : null}
+                  <div className="branch-spotlight-actions">
+                    {onInspectFindings && activeSelectedBranch.openFindings > 0 ? (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() =>
+                          onInspectFindings({
+                            label: `branch ${activeSelectedBranch.branch}`,
+                            branch: activeSelectedBranch.branch,
+                            sha: activeSelectedBranch.latestSha,
+                          })
+                        }
+                      >
+                        Inspect {activeSelectedBranch.openFindings} findings →
+                      </button>
+                    ) : null}
+                    {activeSelectedBranch.commits > 0 ? (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => {
+                          onBranchFilterChange(activeSelectedBranch.branch);
+                          onTabChange("commits");
+                        }}
+                      >
+                        View {activeSelectedBranch.commits} commits →
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
             </>

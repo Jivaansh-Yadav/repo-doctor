@@ -150,7 +150,8 @@ describe("score trend hover", () => {
     svg.getBoundingClientRect = () => box as DOMRect;
 
     // A `MouseEvent` named `pointermove`: jsdom has no `PointerEvent`, and the handler only reads
-    // the coordinates, which a mouse event carries.
+    // the coordinates, which a mouse event carries. `fireEvent` wraps dispatch in `act` so React
+    // flushes the hover state before assertions read the DOM.
     const moveTo = (clientX: number) =>
       fireEvent(svg, new MouseEvent("pointermove", { clientX, bubbles: true, cancelable: true }));
 
@@ -161,6 +162,25 @@ describe("score trend hover", () => {
     // Far left, before the first dot.
     moveTo(40);
     expect(tip()?.querySelector(".chart-tip-score")?.textContent).toBe("70/100");
+  });
+
+  it("picks the nearest point by timestamp when reviews are unevenly spaced", () => {
+    render(
+      <ScoreTrend
+        points={[
+          point({ at: "2026-12-01T00:00:00.000Z", score: 60 }),
+          point({ at: "2026-12-01T01:00:00.000Z", score: 75 }),
+          point({ at: "2026-12-10T00:00:00.000Z", score: 96 }),
+        ]}
+      />,
+    );
+    const svg = document.querySelector(".chart") as SVGSVGElement;
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 1040, bottom: 230, width: 1040, height: 230, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+
+    // 75% across the timeline is much closer to Dec 10 than to the clustered Dec 1 points.
+    fireEvent(svg, new MouseEvent("pointermove", { clientX: 780, bubbles: true, cancelable: true }));
+    expect(tip()?.querySelector(".chart-tip-score")?.textContent).toBe("96/100");
   });
 
   it("says what a pass changed against the one before it", () => {

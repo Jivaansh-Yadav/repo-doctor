@@ -5,6 +5,7 @@ import { relativeTime, shortSha } from "../format.js";
 import { Card, EmptyState, MicroLabel, Pill } from "../components/ui.js";
 import { CopyMenu } from "../components/Copy.js";
 import { portfolioMarkdown } from "../markdown.js";
+import { downloadTextFile, portfolioCsv, portfolioJson } from "../export.js";
 import { InlineMarkdown } from "../components/RichText.js";
 import { DistributionBars, GradeBadge, ScoreBar, SeverityBar } from "../components/charts.js";
 import { EngineStrip } from "../components/Engine.js";
@@ -19,14 +20,22 @@ export function PortfolioView({
   onAdd,
   onConnect,
   onScan,
+  onRefresh,
+  autoRefresh = false,
+  onToggleAutoRefresh,
+  refreshing = false,
 }: {
   repos: RepositoryListItem[];
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   onOpen: (fullName: string) => void;
   onAdd: () => void;
   onConnect: () => void;
-  /** Ask the Worker to scan a repository it can read but has not scored; undefined when signed out. */
+  /** Ask the server to dispatch a scan to GitHub Actions; undefined when signed out. */
   onScan?: (fullName: string) => Promise<{ state: string; message: string | null }>;
+  onRefresh?: () => void;
+  autoRefresh?: boolean;
+  onToggleAutoRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const portfolio = useMemo(() => buildPortfolio(repos), [repos]);
   const [scanning, setScanning] = useState<string[]>([]);
@@ -140,18 +149,58 @@ export function PortfolioView({
                 ? "All scans from today"
                 : `Oldest scan ${portfolio.staleAfter} days ago`}
           </span>
+          {onRefresh ? (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={onRefresh}
+              disabled={refreshing}
+              title="Reload repositories from Neon"
+            >
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          ) : null}
+          {onToggleAutoRefresh ? (
+            <button
+              type="button"
+              className={`button button--ghost button--small${autoRefresh ? " is-toggled" : ""}`}
+              aria-pressed={autoRefresh}
+              onClick={onToggleAutoRefresh}
+              title="Automatically refresh every 60 seconds"
+            >
+              Auto {autoRefresh ? "on" : "off"}
+            </button>
+          ) : null}
           <CopyMenu
-            label="Copy"
+            label="Export"
             items={[
               {
                 id: "markdown",
-                label: "Portfolio as Markdown",
-                hint: "Markdown",
+                label: "Copy portfolio as Markdown",
+                hint: "MD",
                 value: () => portfolioMarkdown(portfolio),
               },
               {
+                id: "csv",
+                label: "Download portfolio as CSV",
+                hint: ".csv",
+                action: () =>
+                  downloadTextFile("repo-doctor-portfolio.csv", portfolioCsv(portfolio), "text/csv;charset=utf-8"),
+              },
+              {
+                id: "json",
+                label: "Download portfolio as JSON",
+                hint: ".json",
+                action: () =>
+                  downloadTextFile(
+                    "repo-doctor-portfolio.json",
+                    portfolioJson(portfolio),
+                    "application/json;charset=utf-8",
+                  ),
+              },
+              {
                 id: "link",
-                label: "Link to this page",
+                label: "Copy link to this page",
                 hint: "URL",
                 value: () => `${window.location.origin}/portfolio`,
               },
@@ -293,7 +342,14 @@ export function PortfolioView({
                         onClick={() => onOpen(item.fullName)}
                       >
                         <td>
-                          <button type="button" className="repo-link" onClick={() => onOpen(item.fullName)}>
+                          <button
+                            type="button"
+                            className="repo-link"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpen(item.fullName);
+                            }}
+                          >
                             <span className="repo-owner">{item.owner}/</span>
                             {item.name}
                           </button>

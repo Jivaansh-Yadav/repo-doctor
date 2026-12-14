@@ -139,6 +139,29 @@ export async function fetchReport(
   return getJson<RepositoryReport>(`/api/public${path}`, options.signal);
 }
 
+export interface RepoScanStatus {
+  status: "idle" | "queued" | "running" | "completed" | "partial" | "failed";
+  message: string;
+  updatedAt: string | null;
+  runUrl?: string;
+}
+
+/** Live scan status for a public repository (queued/running/completed/partial/failed + Actions run URL). */
+export async function fetchScanStatus(
+  owner: string,
+  name: string,
+  signal?: AbortSignal,
+): Promise<RepoScanStatus | null> {
+  try {
+    return await getJson<RepoScanStatus>(
+      `/api/public/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/scan-status`,
+      signal,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** `owner/name`, trimmed, with no protocol and no trailing slash. Returns null for anything else. */
 export function parseFullName(input: string): string | null {
   const cleaned = input

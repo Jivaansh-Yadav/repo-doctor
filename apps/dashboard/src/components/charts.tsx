@@ -261,7 +261,17 @@ export function ScoreTrend({ points }: { points: TrendPoint[] }) {
     if (!(plotWidth > 0)) return null;
     const plotLeft = box.left + (box.width * pad.left) / width;
     const ratio = clamp((event.clientX - plotLeft) / plotWidth, 0, 1);
-    return Math.round(ratio * (points.length - 1));
+    const svgX = pad.left + ratio * (width - pad.left - pad.right);
+    let bestIndex = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < points.length; i += 1) {
+      const dist = Math.abs(x(points[i]!.at) - svgX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
   };
 
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {

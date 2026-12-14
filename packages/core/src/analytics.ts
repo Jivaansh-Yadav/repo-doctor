@@ -391,17 +391,20 @@ export function computeRepositoryAnalytics(reviews: readonly AnalyticsReviewInpu
   const prAnnotated = annotated.filter(
     (entry) => entry.review.pass === "pr" || (entry.review.pullNumber !== null && entry.review.pullNumber > 0),
   );
-  const prLatestByNumber = new Map<number, (typeof prAnnotated)[number]>();
+  const prLatestByKey = new Map<string, (typeof prAnnotated)[number]>();
   for (const entry of prAnnotated) {
-    const num = entry.review.pullNumber ?? 0;
-    if (!prLatestByNumber.has(num)) prLatestByNumber.set(num, entry);
+    const key =
+      entry.review.pullNumber !== null && entry.review.pullNumber > 0
+        ? `pr:${entry.review.pullNumber}`
+        : `sha:${entry.sha || entry.review.createdAt}`;
+    if (!prLatestByKey.has(key)) prLatestByKey.set(key, entry);
   }
-  const prLatestScores = [...prLatestByNumber.values()].map((entry) => entry.review.score);
+  const prLatestScores = [...prLatestByKey.values()].map((entry) => entry.review.score);
   const prAllScores = prAnnotated.map((entry) => entry.review.score);
-  const prPassedCount = [...prLatestByNumber.values()].filter((entry) => entry.review.score >= 90).length;
+  const prPassedCount = [...prLatestByKey.values()].filter((entry) => entry.review.score >= 90).length;
   const pullRequests: PrAnalyticsSummary = {
     count: prAnnotated.length,
-    uniquePrs: prLatestByNumber.size,
+    uniquePrs: prLatestByKey.size,
     score: exponentialWeightedMean(prLatestScores),
     mean: arithmeticMean(prAllScores),
     median: medianOf(prAllScores),
@@ -410,9 +413,9 @@ export function computeRepositoryAnalytics(reviews: readonly AnalyticsReviewInpu
     max: prAllScores.length === 0 ? 0 : Math.max(...prAllScores),
     passedCount: prPassedCount,
     passRate:
-      prLatestByNumber.size === 0
+      prLatestByKey.size === 0
         ? 0
-        : Math.round((prPassedCount / prLatestByNumber.size) * 100),
+        : Math.round((prPassedCount / prLatestByKey.size) * 100),
     totalFindings: prAnnotated.reduce((sum, entry) => sum + entry.findingsCount, 0),
     exposureSum: prAnnotated.reduce((sum, entry) => sum + entry.exposure, 0),
     scoreSum: prAllScores.reduce((sum, s) => sum + s, 0),

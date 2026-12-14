@@ -117,7 +117,7 @@ export function PlainReport({
   onClinical?: () => void;
 }) {
   const [showPrompt, setShowPrompt] = useState(false);
-  /* One fix's detail is open at a time, and which one is in the URL: `?fix=GIT-001` is a link to
+  /* One fix's detail is open at a time, and which one is in the URL: `?fix=SEC-001` is a link to
      the file and line of that fix, not to the top of the page. */
   const [fix, setFix] = useQueryValue("fix", "");
   const verdict = plainVerdict(report);

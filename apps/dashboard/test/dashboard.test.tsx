@@ -1222,15 +1222,33 @@ describe("the page a link names", () => {
     expect(window.location.search).toBe("?reading=clinical");
   });
 
-  it("renders Main Analytics composite summation and Commit/PR/Branchwise explorer tabs", async () => {
+  it("renders concise Main Analytics in Plain mode and complete Main Analytics without math jargon in Clinical mode", async () => {
     visit("/r/acme/api");
     stubReport();
 
     render(<App />);
     await screen.findByText("acme/api", { selector: "h1" });
 
-    expect(screen.getByRole("heading", { name: /Composite score summation/i })).toBeTruthy();
+    // Plain mode: concise summary, no full clinical stat cards inside #main-analytics
+    const mainEl = document.getElementById("main-analytics")!;
+    expect(within(mainEl).getByRole("heading", { name: /Overall & main branch summary/i })).toBeTruthy();
+    expect(within(mainEl).queryByText("Total points earned")).toBeNull();
     expect(screen.getByRole("tab", { name: /Commit analytics/i })).toBeTruthy();
+
+    // Switch to Clinical mode: complete main analytics without math terms
+    fireEvent.click(within(mainEl).getByRole("button", { name: /See complete breakdown in Clinical/i }));
+    const clinicalMainEl = document.getElementById("main-analytics")!;
+    expect(
+      await within(clinicalMainEl).findByRole("heading", { name: /Complete main branch & combined score breakdown/i }),
+    ).toBeTruthy();
+    expect(within(clinicalMainEl).getByText("Total points earned")).toBeTruthy();
+    expect(within(clinicalMainEl).getByText("Average & typical score")).toBeTruthy();
+    expect(within(clinicalMainEl).getByText("Score consistency")).toBeTruthy();
+    expect(within(clinicalMainEl).getByText("Recent direction")).toBeTruthy();
+
+    // Ensure no Greek math symbols or statistical jargon appear in either Main Analytics or Explorer
+    expect(clinicalMainEl.textContent ?? "").not.toMatch(/[Σμσβλ]|OLS|Central tendency|renormalize/i);
+
     const prTab = screen.getByRole("tab", { name: /PR analytics/i });
     const branchTab = screen.getByRole("tab", { name: /Branchwise analytics/i });
 
@@ -1239,5 +1257,7 @@ describe("the page a link names", () => {
 
     fireEvent.click(branchTab);
     expect(screen.getByText("Branchwise score")).toBeTruthy();
+    const explorerText = document.getElementById("analytics-explorer")?.textContent ?? "";
+    expect(explorerText).not.toMatch(/[Σμσβλ]|OLS|mathematical/i);
   });
 });

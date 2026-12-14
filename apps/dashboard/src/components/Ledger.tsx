@@ -27,7 +27,23 @@ const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
  */
 const ROW_LIMIT = 200;
 
-export function Ledger({ findings }: { findings: LedgerFinding[] }) {
+export interface LedgerScope {
+  label: string;
+  /** Optional commit SHA to match against finding commitSha or matching review findings. */
+  sha?: string;
+  /** Optional explicit finding IDs belonging to the selected commit/PR/branch review(s). */
+  findingIds?: readonly string[];
+}
+
+export function Ledger({
+  findings,
+  scope = null,
+  onClearScope,
+}: {
+  findings: LedgerFinding[];
+  scope?: LedgerScope | null;
+  onClearScope?: () => void;
+}) {
   /* Both the severity filter and the search box are in the URL, because a filtered ledger is the
      thing one person hands another — "the critical ones" is a link, not a set of instructions. The
      hook writes with `replaceState`, so a keystroke does not become a history entry. */
@@ -39,17 +55,28 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
      interrupt. Without this, every keystroke waits for a filter and a commit of the full result. */
   const deferredQuery = useDeferredValue(query);
 
+  const scopedFindings = useMemo(() => {
+    if (scope === null) return findings;
+    const idSet = scope.findingIds ? new Set(scope.findingIds) : null;
+    const targetSha = scope.sha?.toLowerCase();
+    return findings.filter((finding) => {
+      if (idSet !== null && idSet.has(finding.id)) return true;
+      if (targetSha && finding.commitSha.toLowerCase().startsWith(targetSha)) return true;
+      return false;
+    });
+  }, [findings, scope]);
+
   const counts = useMemo(() => {
-    const map = new Map<Filter, number>([["all", findings.length]]);
+    const map = new Map<Filter, number>([["all", scopedFindings.length]]);
     for (const severity of SEVERITIES) {
-      map.set(severity, findings.filter((finding) => finding.severity === severity).length);
+      map.set(severity, scopedFindings.filter((finding) => finding.severity === severity).length);
     }
     return map;
-  }, [findings]);
+  }, [scopedFindings]);
 
   const visible = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase();
-    const filtered = findings.filter((finding) => {
+    const filtered = scopedFindings.filter((finding) => {
       if (filter !== "all" && finding.severity !== filter) return false;
       if (needle === "") return true;
       return (
@@ -79,7 +106,7 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
           );
       }
     });
-  }, [findings, filter, deferredQuery, sortBy]);
+  }, [scopedFindings, filter, deferredQuery, sortBy]);
 
   const shown = visible.length > ROW_LIMIT ? visible.slice(0, ROW_LIMIT) : visible;
 
@@ -94,6 +121,19 @@ export function Ledger({ findings }: { findings: LedgerFinding[] }) {
 
   return (
     <div className="ledger">
+      {scope !== null ? (
+        <div className="ledger-scope" role="status">
+          <span>
+            Filtered from analytics: <strong className="mono">{scope.label}</strong> ({scopedFindings.length}{" "}
+            {scopedFindings.length === 1 ? "finding" : "findings"})
+          </span>
+          {onClearScope ? (
+            <button type="button" className="link small" onClick={onClearScope}>
+              Show all findings ×
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="ledger-tools">
         <div className="chips" role="group" aria-label="Filter by severity">
           {(["all", ...SEVERITIES] as Filter[]).map((option) => {

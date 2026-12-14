@@ -3,12 +3,38 @@ import { searchRepositories, type RepositoryListItem } from "../api.js";
 import { assessmentOf } from "../model.js";
 import { relativeTime } from "../format.js";
 
+const RECENT_SEARCHES_KEY = "repo-doctor.recent-searches";
+const MAX_RECENT_SEARCHES = 5;
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearches(entries: readonly string[]): void {
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(entries.slice(0, MAX_RECENT_SEARCHES)));
+  } catch {
+    // Private browsing: recent searches live for this tab only.
+  }
+}
+
 /**
  * Instant repository analytics search for the sidebar rail.
  *
  * Public repositories are intentionally kept out of "Recently scanned" and discovered here instead
- * (alongside any private repositories owned by the signed-in GitHub user). Supports `/` or `⌘K`
- * focus shortcuts and full keyboard arrow navigation.
+ * (alongside any private repositories owned by the signed-in GitHub user). Focuses with `/`
+ * (`⌘K` / `Ctrl+K` opens the global Command Palette), remembers recent searches, shows top public
+ * repositories before typing, and supports full keyboard arrow navigation.
  */
 export function RepoSearch({
   repos,
@@ -24,6 +50,7 @@ export function RepoSearch({
   const [remote, setRemote] = useState<RepositoryListItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -36,7 +63,7 @@ export function RepoSearch({
         target instanceof HTMLSelectElement ||
         (target instanceof HTMLElement && target.isContentEditable);
 
-      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !inInput)) {
+      if (event.key === "/" && !inInput && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         inputRef.current?.focus();
         setOpen(true);
@@ -63,20 +90,23 @@ export function RepoSearch({
       return;
     }
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      void searchRepositories(query, controller.signal)
-        .then((results) => {
-          setRemote(results);
-        })
-        .catch(() => {
-          // Fall back silently to already-loaded client repository list.
-          setRemote(null);
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
-        });
-    }, query.trim() === "" ? 0 : 120);
+    const timer = window.setTimeout(
+      () => {
+        setLoading(true);
+        void searchRepositories(query, controller.signal)
+          .then((results) => {
+            setRemote(results);
+          })
+          .catch(() => {
+            // Fall back silently to already-loaded client repository list.
+            setRemote(null);
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setLoading(false);
+          });
+      },
+      query.trim() === "" ? 0 : 120,
+    );
 
     return () => {
       window.clearTimeout(timer);
@@ -127,11 +157,30 @@ export function RepoSearch({
     setActiveIndex(0);
   }, [query, matches.length]);
 
+  function recordRecent(fullName: string) {
+    setRecentSearches((prev) => {
+      const next = [fullName, ...prev.filter((item) => item.toLowerCase() !== fullName.toLowerCase())].slice(
+        0,
+        MAX_RECENT_SEARCHES,
+      );
+      saveRecentSearches(next);
+      return next;
+    });
+  }
+
+  function clearRecent() {
+    setRecentSearches([]);
+    saveRecentSearches([]);
+  }
+
   function selectRepo(fullName: string) {
+    recordRecent(fullName);
     setOpen(false);
     setQuery("");
     onOpen(fullName);
   }
+
+  const trimmed = query.trim();
 
   return (
     <div className="rail-search" ref={rootRef}>
@@ -173,18 +222,43 @@ export function RepoSearch({
             }
           }}
         />
-        <kbd className="rail-search-kbd" aria-hidden="true">/</kbd>
+        <kbd className="rail-search-kbd" aria-hidden="true">
+          /
+        </kbd>
       </label>
 
       {open ? (
         <div className="rail-search-pop" id="rail-search-results" role="listbox" aria-label="Matching repositories">
+          {trimmed === "" && recentSearches.length > 0 ? (
+            <div className="rail-search-recent">
+              <div className="rail-search-subhead">
+                <span>Recent searches</span>
+                <button type="button" className="link small" onClick={clearRecent}>
+                  Clear
+                </button>
+              </div>
+              <div className="rail-search-chips">
+                {recentSearches.map((fullName) => (
+                  <button
+                    key={fullName}
+                    type="button"
+                    className="rail-recent-chip mono"
+                    onClick={() => selectRepo(fullName)}
+                  >
+                    {fullName.split("/")[1] ?? fullName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="rail-search-head">
-            <span>{query.trim() === "" ? "Public & accessible analytics" : `Matches for "${query.trim()}"`}</span>
+            <span>{trimmed === "" ? "Top public repositories" : `Matches for "${trimmed}"`}</span>
             <span className="muted">{loading ? "searching…" : `${matches.length} shown`}</span>
           </div>
           {matches.length === 0 ? (
             <p className="rail-search-empty muted small">
-              No public repository matches "{query.trim()}". Private repos require signing in as the owner.
+              No public repository matches "{trimmed}". Private repos require signing in as the owner.
             </p>
           ) : (
             <ul className="rail-search-list">
@@ -216,7 +290,9 @@ export function RepoSearch({
                         </span>
                         <span className="rail-search-meta">
                           {item.isPrivate ? "Private" : "Public"}
-                          {latest ? ` · ${latest.findings === 0 ? "clean" : `${latest.findings} open`} · ${relativeTime(latest.createdAt)}` : " · unscanned"}
+                          {latest
+                            ? ` · ${latest.findings === 0 ? "clean" : `${latest.findings} open`} · ${relativeTime(latest.createdAt)}`
+                            : " · unscanned"}
                         </span>
                       </span>
                     </button>

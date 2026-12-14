@@ -305,6 +305,39 @@ export function createNeonStore(config: NeonStoreConfig): Store {
       return rows[0] ? toReview(rows[0]) : null;
     },
 
+    async getLatestReviewsForRepositories(repositoryIds) {
+      const result = new Map<number, StoredReview | null>(repositoryIds.map((id) => [id, null]));
+      if (repositoryIds.length === 0) return result;
+      const { rows } = await db.query<ReviewRow>(
+        `SELECT DISTINCT ON (repository_id) ${REVIEW_COLUMNS}
+         FROM reviews
+         WHERE repository_id = ANY($1::bigint[])
+         ORDER BY repository_id, created_at DESC`,
+        [repositoryIds],
+      );
+      for (const row of rows) {
+        result.set(Number(row.repository_id), toReview(row));
+      }
+      return result;
+    },
+
+    async getLatestScansForRepositories(repositoryIds) {
+      const result = new Map<number, StoredReview | null>(repositoryIds.map((id) => [id, null]));
+      if (repositoryIds.length === 0) return result;
+      const { rows } = await db.query<ReviewRow>(
+        `SELECT DISTINCT ON (repository_id) ${REVIEW_COLUMNS}
+         FROM reviews
+         WHERE repository_id = ANY($1::bigint[])
+           AND pass IN ('scheduled', 'manual', 'local')
+         ORDER BY repository_id, created_at DESC`,
+        [repositoryIds],
+      );
+      for (const row of rows) {
+        result.set(Number(row.repository_id), toReview(row));
+      }
+      return result;
+    },
+
     async listIgnores(repositoryId) {
       const { rows } = await db.query<{ finding_id: string }>(
         `SELECT finding_id

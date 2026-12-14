@@ -158,11 +158,33 @@ describe("auth config", () => {
     expect(response.headers.get("location")).toBe("https://rd.test/connect?connect=expired");
   });
 
+  it("rejects a callback whose browser state cookie is missing or mismatched", async () => {
+    const { app, env } = harness({ oauth: true });
+    const start = await app.request("/api/auth/login", {}, env);
+    const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
+    const missingCookie = await app.request(`/api/auth/callback?code=code&state=${state}`, {}, env);
+    expect(missingCookie.status).toBe(302);
+    expect(missingCookie.headers.get("location")).toBe("https://rd.test/connect?connect=expired");
+
+    const wrongCookie = await app.request(
+      `/api/auth/callback?code=code&state=${state}`,
+      { headers: { cookie: "rd_state=different" } },
+      env,
+    );
+    expect(wrongCookie.status).toBe(302);
+    expect(wrongCookie.headers.get("location")).toBe("https://rd.test/connect?connect=expired");
+  });
+
   it("sends a failed exchange back to the page that can retry it", async () => {
     const { app, env } = harness({ oauth: true, userStatus: 401 });
     const start = await app.request("/api/auth/login", {}, env);
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
-    const callback = await app.request(`/api/auth/callback?code=code&state=${state}`, {}, env);
+    const stateCookie = (start.headers.get("set-cookie") ?? "").split(";")[0]!;
+    const callback = await app.request(
+      `/api/auth/callback?code=code&state=${state}`,
+      { headers: { cookie: stateCookie } },
+      env,
+    );
     expect(callback.status).toBe(302);
     expect(callback.headers.get("location")).toBe("https://rd.test/connect?connect=failed");
   });
@@ -171,14 +193,23 @@ describe("auth config", () => {
     const { app, env } = harness({ oauth: true });
     const start = await app.request("/api/auth/login", {}, env);
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
+    const stateCookie = (start.headers.get("set-cookie") ?? "").split(";")[0]!;
 
-    const callback = await app.request(`/api/auth/callback?code=code&state=${state}`, {}, env);
+    const callback = await app.request(
+      `/api/auth/callback?code=code&state=${state}`,
+      { headers: { cookie: stateCookie } },
+      env,
+    );
     expect(callback.status).toBe(302);
     expect(callback.headers.get("location")).toBe("https://rd.test/?connect=ok");
-    expect(callback.headers.get("set-cookie")).toContain(`${SESSION_COOKIE}=`);
+    const setCookies = callback.headers.get("set-cookie") ?? "";
+    expect(setCookies).toContain(`${SESSION_COOKIE}=`);
 
-    const cookie = (callback.headers.get("set-cookie") ?? "").split(";")[0]!;
-    const me = await app.request("/api/me", { headers: { cookie } }, env);
+    const sessionPair = setCookies
+      .split(",")
+      .map((part) => part.trim().split(";")[0]!)
+      .find((pair) => pair.startsWith(`${SESSION_COOKIE}=`))!;
+    const me = await app.request("/api/me", { headers: { cookie: sessionPair } }, env);
     expect(me.status).toBe(200);
     const body = (await me.json()) as { user: { login: string }; installations: unknown[] };
     expect(body.user.login).toBe("jivaansh");

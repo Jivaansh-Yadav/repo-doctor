@@ -65,6 +65,8 @@ import { PortfolioView } from "./views/Portfolio.js";
 import { DirectoryView } from "./views/Directory.js";
 import { CliApprovalView, ConnectView } from "./views/Connect.js";
 import { Toaster } from "./components/Toaster.js";
+import { CommandPalette } from "./components/CommandPalette.js";
+import { ShortcutsModal } from "./components/ShortcutsModal.js";
 import { announceScanResult, announceScanStart } from "./scan-feedback.js";
 import { primeSounds } from "./sound.js";
 import { installPointerGlow } from "./glow.js";
@@ -164,6 +166,10 @@ export default function App() {
   const [pinned, setPinned] = useState<string[]>(() => loadPinned());
   const [route, setRoute] = useState<Route>(() => readRoute());
   const [navOpen, setNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
   const account = useAccount();
   const cache = useRef(new Map<string, RepositoryReport>());
@@ -179,21 +185,42 @@ export default function App() {
     return outcome === "expired" || outcome === "failed" ? outcome : null;
   });
 
-  const boot = useCallback(async () => {
-    setTracked(null);
+  const boot = useCallback(async (silent = false) => {
+    if (!silent) setTracked(null);
+    setRefreshing(true);
     try {
       const list = await fetchRepositories();
       setTracked(list);
       setDemo(false);
     } catch {
-      setTracked(MOCK_REPOSITORIES);
-      setDemo(true);
+      if (!silent) {
+        setTracked(MOCK_REPOSITORIES);
+        setDemo(true);
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
+  const refreshAll = useCallback(async () => {
+    cache.current.clear();
+    await boot(true);
+    if (account.state.status === "connected") {
+      await account.refresh().catch(() => undefined);
+    }
+  }, [boot, account]);
+
   useEffect(() => {
-    void boot();
+    void boot(false);
   }, [boot]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const id = window.setInterval(() => {
+      void refreshAll();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [autoRefresh, refreshAll]);
 
   /* One delegated listener for every link in the app. An anchor inside the dashboard already carries
      the right path, so this only has to stop the browser from reloading the document: a modified
@@ -242,27 +269,32 @@ export default function App() {
   const accountItems = useMemo<RepositoryListItem[]>(() => {
     if (account.state.status !== "connected") return [];
     return account.state.me.installations.flatMap((installation) =>
-      installation.repositories.map((repo) => ({
-        owner: repo.owner,
-        name: repo.name,
-        fullName: repo.fullName,
-        isPrivate: repo.isPrivate,
-        latest:
+      installation.repositories.map((repo) => {
+        const pass = (repo.pass ?? "scheduled") as Pass;
+        const summary =
           repo.score === null
             ? null
             : {
                 pullNumber: null,
                 headSha: "",
                 commitSha: "",
-                pass: (repo.pass ?? "scheduled") as Pass,
+                pass,
                 score: repo.score,
                 conclusion: repo.conclusion ?? "neutral",
                 counts: repo.counts ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
                 findings: repo.findings ?? 0,
                 createdAt: repo.scannedAt ?? new Date().toISOString(),
-              },
-        latestScan: null,
-      })),
+              };
+        const isFullPass = pass === "scheduled" || pass === "manual" || pass === "local";
+        return {
+          owner: repo.owner,
+          name: repo.name,
+          fullName: repo.fullName,
+          isPrivate: repo.isPrivate,
+          latest: summary,
+          latestScan: isFullPass ? summary : null,
+        };
+      }),
     );
   }, [account.state]);
 
@@ -325,11 +357,34 @@ export default function App() {
     [],
   );
 
-  /* Escape closes the dialog. Declared after `patchQuery` because a dependency array is evaluated
-     during render, and a `const` read before its own line is a throw, not a warning. */
+  /* Global keyboard shortcuts: Cmd/Ctrl+K opens Command Palette, `?` toggles Shortcuts cheat sheet,
+     and Escape closes modals. */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") patchQuery({ add: null });
+      const target = event.target;
+      const inInput =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        setPaletteOpen((current) => !current);
+        return;
+      }
+      if (event.key === "?" && !inInput && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setShortcutsOpen((current) => !current);
+        return;
+      }
+      if (event.key === "Escape") {
+        patchQuery({ add: null });
+        setPaletteOpen(false);
+        setShortcutsOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -534,6 +589,16 @@ export default function App() {
 
           <RepoSearch repos={repos} demo={demo} onOpen={open} />
 
+          <button
+            type="button"
+            className="rail-palette-btn"
+            onClick={() => setPaletteOpen(true)}
+            title="Open Command Palette (⌘K / Ctrl+K)"
+          >
+            <span>Quick actions</span>
+            <kbd>⌘K</kbd>
+          </button>
+
           <div className="rail-section">
             <div className="rail-head">
               <span>Recently scanned</span>
@@ -608,6 +673,15 @@ export default function App() {
               </a>
             )}
             <ThemeSwitch theme={theme} onToggle={toggleTheme} />
+            <button
+              type="button"
+              className="rail-help-btn"
+              onClick={() => setShortcutsOpen(true)}
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+            >
+              ?
+            </button>
             <span className="rail-version">v{APP_VERSION}</span>
           </div>
         </aside>
@@ -650,6 +724,10 @@ export default function App() {
               onOpen={open}
               onAdd={() => patchQuery({ add: "" })}
               onConnect={() => navigate({ name: "connect" })}
+              onRefresh={() => void refreshAll()}
+              autoRefresh={autoRefresh}
+              onToggleAutoRefresh={() => setAutoRefresh((current) => !current)}
+              refreshing={refreshing}
               onScan={
                 account.state.status === "connected"
                   ? async (fullName) => {
@@ -690,6 +768,7 @@ export default function App() {
               loadReport={loadReport}
               demo={demo}
               onBack={() => navigate({ name: "portfolio" })}
+              onClearCache={() => cache.current.delete(route.fullName.toLowerCase())}
               onScan={
                 account.state.status === "connected" && !demo
                   ? async () => {
@@ -747,6 +826,19 @@ export default function App() {
           </div>
         ) : null}
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        repos={repos}
+        theme={theme}
+        onNavigate={(page) => navigate({ name: page })}
+        onOpenRepo={open}
+        onToggleTheme={toggleTheme}
+        onAddRepo={() => patchQuery({ add: "" })}
+        onRefresh={() => void refreshAll()}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <Toaster />
     </>
   );
@@ -758,6 +850,7 @@ function ReportRoute({
   loadReport,
   demo,
   onBack,
+  onClearCache,
   onScan,
 }: {
   fullName: string;
@@ -766,6 +859,7 @@ function ReportRoute({
   loadReport: (fullName: string) => Promise<RepositoryReport>;
   demo: boolean;
   onBack: () => void;
+  onClearCache: () => void;
   /** Ask for a scan of this repository, when the account covers it. */
   onScan?: () => Promise<ScanReport>;
 }) {
@@ -829,7 +923,7 @@ function ReportRoute({
   }
 
   if (state.status === "error") {
-    return <ErrorState message={state.message} onRetry={() => window.location.reload()} />;
+    return <ErrorState message={state.message} onRetry={() => setAttempt((count) => count + 1)} />;
   }
 
   if (state.raw.reviews.length === 0) {
@@ -897,6 +991,10 @@ function ReportRoute({
       demo={demo}
       section={section}
       onBack={onBack}
+      onRefresh={() => {
+        onClearCache();
+        setAttempt((count) => count + 1);
+      }}
       caveat={scanNote ?? storedCaveat}
     />
   );

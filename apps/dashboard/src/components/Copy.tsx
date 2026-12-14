@@ -141,7 +141,9 @@ export interface CopyMenuItem {
   label: string;
   /** The right-aligned tag: what format the item produces. */
   hint?: string;
-  value: string | (() => string);
+  value?: string | (() => string);
+  /** Optional direct action (e.g. file download) instead of clipboard copy. */
+  action?: () => void;
 }
 
 /**
@@ -240,7 +242,15 @@ export function CopyMenu({
 
   async function choose(item: CopyMenuItem) {
     window.clearTimeout(timer.current);
-    const payload = typeof item.value === "function" ? item.value() : item.value;
+    if (item.action !== undefined) {
+      item.action();
+      setState("copied");
+      setOpen(false);
+      trigger.current?.focus();
+      timer.current = window.setTimeout(() => setState("idle"), 1600);
+      return;
+    }
+    const payload = typeof item.value === "function" ? item.value() : (item.value ?? "");
     const copied = await copyText(payload);
     setState(copied ? "copied" : "failed");
     setOpen(false);

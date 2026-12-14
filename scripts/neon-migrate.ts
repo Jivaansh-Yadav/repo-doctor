@@ -56,7 +56,7 @@ async function main(): Promise<void> {
       `SELECT table_name, column_name, data_type
        FROM information_schema.columns
        WHERE table_schema = 'public'
-         AND table_name IN ('repositories', 'reviews', 'ignores')
+         AND table_name IN ('repositories', 'reviews', 'ignores', 'kv_entries', 'scan_runs')
        ORDER BY table_name, ordinal_position`,
     );
 

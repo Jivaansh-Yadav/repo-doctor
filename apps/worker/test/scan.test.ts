@@ -297,7 +297,10 @@ describe("scanRepository", () => {
 const SECRET = "test-session-secret";
 
 const REPOS: Record<number, InstallationRepo[]> = {
-  11: [{ owner: "o", name: "r", fullName: "o/r", isPrivate: true }],
+  11: [
+    { owner: "Jivaansh-Yadav", name: "r", fullName: "Jivaansh-Yadav/r", isPrivate: true },
+    { owner: "other-org", name: "secret", fullName: "other-org/secret", isPrivate: true },
+  ],
 };
 
 function fakeKv() {
@@ -371,7 +374,12 @@ async function harness() {
   return { app, env, store, jobs, cookie };
 }
 
-function postScan(app: ReturnType<typeof createApp>, env: Env, cookie: string, path = "/api/repos/o/r/scan") {
+function postScan(
+  app: ReturnType<typeof createApp>,
+  env: Env,
+  cookie: string,
+  path = "/api/repos/Jivaansh-Yadav/r/scan",
+) {
   return app.request(path, { method: "POST", headers: { cookie } }, env);
 }
 
@@ -383,9 +391,16 @@ describe("POST /api/repos/:owner/:repo/scan", () => {
     expect(response.status).toBe(202);
     const body = (await response.json()) as { queued: boolean; branch: string };
     expect(body.queued).toBe(true);
-    expect(body.branch).toBe("o-r-main");
+    expect(body.branch).toBe("Jivaansh-Yadav-r-main");
     expect(jobs).toEqual([
-      { kind: "scan", installationId: 11, repositoryId: 4242, owner: "o", repo: "r", requestedBy: "jivaansh" },
+      {
+        kind: "scan",
+        installationId: 11,
+        repositoryId: 4242,
+        owner: "Jivaansh-Yadav",
+        repo: "r",
+        requestedBy: "jivaansh",
+      },
     ]);
   });
 
@@ -397,21 +412,31 @@ describe("POST /api/repos/:owner/:repo/scan", () => {
     expect(jobs).toHaveLength(0);
   });
 
-  it("stores the repository the way the account spells it, not the way the URL does", async () => {
-    const { app, env, store, cookie } = await harness();
+  it("refuses to scan a private repository owned by a different GitHub account", async () => {
+    const { app, env, jobs, cookie } = await harness();
+    const response = await postScan(app, env, cookie, "/api/repos/other-org/secret/scan");
+
+    expect(response.status).toBe(404);
+    expect(jobs).toHaveLength(0);
+  });
+
+  it("stores and queues the repository the way the account spells it, not the way the URL does", async () => {
+    const { app, env, store, jobs, cookie } = await harness();
     // GitHub's own listing is the authority on case; a scan posted with a different one must not
     // repaint the repository lowercase in every report and PDF that reads the record back.
-    const response = await postScan(app, env, cookie, "/api/repos/O/R/scan");
+    const response = await postScan(app, env, cookie, "/api/repos/jivaansh-yadav/R/scan");
 
     expect(response.status).toBe(202);
-    const record = await store.findRepository("o/r");
-    expect(record?.fullName).toBe("o/r");
-    expect(record?.owner).toBe("o");
+    const record = await store.findRepository("jivaansh-yadav/r");
+    expect(record?.fullName).toBe("Jivaansh-Yadav/r");
+    expect(record?.owner).toBe("Jivaansh-Yadav");
+    expect(jobs[0]?.owner).toBe("Jivaansh-Yadav");
+    expect(jobs[0]?.repo).toBe("r");
   });
 
   it("refuses a caller with no session", async () => {
     const { app, env } = await harness();
-    const response = await app.request("/api/repos/o/r/scan", { method: "POST" }, env);
+    const response = await app.request("/api/repos/Jivaansh-Yadav/r/scan", { method: "POST" }, env);
     expect(response.status).toBe(401);
   });
 
@@ -420,7 +445,7 @@ describe("POST /api/repos/:owner/:repo/scan", () => {
     await store.saveReview({
       repositoryId: 4242,
       installationId: 11,
-      owner: "o",
+      owner: "Jivaansh-Yadav",
       repo: "r",
       pullNumber: null,
       headSha: SHA,

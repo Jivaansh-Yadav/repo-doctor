@@ -12,9 +12,9 @@ function makeIo(env: Record<string, string> = {}): { io: Io; out: string[]; err:
     io: {
       out: (line: string) => out.push(line),
       err: (line: string) => err.push(line),
-      readStdin: async () => "",
       colour: false,
       env: { REPO_DOCTOR_API: "https://api.example.test", REPO_DOCTOR_CONFIG: "/tmp/nonexistent-rd-creds.json", ...env },
+      now: () => new Date("2026-04-05T12:00:00.000Z"),
     },
   };
 }

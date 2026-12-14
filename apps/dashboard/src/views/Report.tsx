@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import type { RepositoryReport } from "../api.js";
+import { fetchScanStatus, type RepoScanStatus, type RepositoryReport } from "../api.js";
 import { buildReport } from "../model.js";
 import { PASS_LABEL, VERDICT_LABEL } from "../model.js";
 import { agentBrief, findingsMarkdown, reportMarkdown } from "../markdown.js";
+import { downloadTextFile, reportCsv, reportJson, safeFileSlug } from "../export.js";
 import { fullDate, relativeTime, shortSha, signed } from "../format.js";
 import { scrollToSection } from "../section.js";
 import { routePath } from "../route.js";
@@ -12,13 +13,14 @@ import { HeatGrid, ScoreBar, ScoreRing, ScoreTrend, SeverityBar, SeverityRows, W
 import { CiPanel } from "../components/CiPanel.js";
 import { PanelGrid } from "../components/PanelGrid.js";
 import { PrescriptionList } from "../components/Prescription.js";
-import { Ledger } from "../components/Ledger.js";
+import { Ledger, type LedgerScope } from "../components/Ledger.js";
 import { CopyButton, CopyMenu } from "../components/Copy.js";
 import { PlainReport } from "../components/PlainReport.js";
 import { ChartIndex, ChartMark, ChartTitle } from "../components/Chart.js";
 import { EngineStrip } from "../components/Engine.js";
 import { MainAnalytics } from "../components/MainAnalytics.js";
-import { AnalyticsExplorer, type AnalyticsTab } from "../components/AnalyticsExplorer.js";
+import { AnalyticsExplorer, type AnalyticsDeepLink, type AnalyticsTab } from "../components/AnalyticsExplorer.js";
+import { normalizeBranchName } from "../analytics.js";
 
 /**
  * Two readings of one scan. `plain` is the default because the person who needs this page most is the
@@ -57,6 +59,7 @@ export function ReportView({
   demo,
   section = null,
   onBack,
+  onRefresh,
   caveat = null,
 }: {
   raw: RepositoryReport;
@@ -64,6 +67,8 @@ export function ReportView({
   /** The section the URL asked for, read once the report has rendered and its cards exist. */
   section?: string | null;
   onBack: () => void;
+  /** Reload the latest report data from the server. */
+  onRefresh?: () => void;
   /** What the last scan could not finish, if anything. Shown above the score so it is not read blind. */
   caveat?: string | null;
 }) {
@@ -75,8 +80,38 @@ export function ReportView({
   const [view, setView] = useQueryValue("reading", useMemo(storedView, []));
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("commits");
   const [branchFilter, setBranchFilter] = useState("");
+  const [ledgerScope, setLedgerScope] = useState<LedgerScope | null>(null);
+  const [liveScan, setLiveScan] = useState<RepoScanStatus | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLedgerScope(null);
+  }, [report.fullName]);
+
+  useEffect(() => {
+    if (demo || report.repository.isPrivate) {
+      setLiveScan(null);
+      return;
+    }
+    let alive = true;
+    let timer: number | undefined;
+
+    const poll = async () => {
+      const status = await fetchScanStatus(report.repository.owner, report.repository.name);
+      if (!alive) return;
+      setLiveScan(status);
+      if (status && (status.status === "queued" || status.status === "running")) {
+        timer = window.setTimeout(() => void poll(), 5000);
+      }
+    };
+
+    void poll();
+    return () => {
+      alive = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [demo, report.repository.owner, report.repository.name, report.repository.isPrivate]);
 
   function openAnalyticsTab(tab: AnalyticsTab, nextBranch?: string) {
     setAnalyticsTab(tab);
@@ -86,6 +121,29 @@ export function ReportView({
       setBranchFilter("");
     }
     requestAnimationFrame(() => scrollToSection("analytics-explorer"));
+  }
+
+  function inspectFindings(target: AnalyticsDeepLink) {
+    const matchedIds = new Set<string>();
+    const targetSha = target.sha?.toLowerCase();
+    const targetBranch = target.branch?.toLowerCase();
+    for (const review of raw.reviews) {
+      const reviewSha = (review.commitSha || review.headSha).toLowerCase();
+      const reviewBranch = normalizeBranchName(review.ref, review.pass, review.pullNumber).toLowerCase();
+      const matchesSha = targetSha !== undefined && reviewSha.startsWith(targetSha);
+      const matchesPr = target.pullNumber !== undefined && review.pullNumber === target.pullNumber;
+      const matchesBranch = targetBranch !== undefined && targetSha === undefined && reviewBranch === targetBranch;
+      if (matchesSha || matchesPr || matchesBranch) {
+        for (const finding of review.findings) matchedIds.add(finding.id);
+      }
+    }
+    setLedgerScope({
+      label: target.label,
+      ...(target.sha ? { sha: target.sha } : {}),
+      findingIds: [...matchedIds],
+    });
+    if (view !== "clinical") switchView("clinical");
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollToSection("findings")));
   }
 
   /* A shared `/r/owner/name#findings` link lands here, and only now is there a card to land on:
@@ -155,34 +213,66 @@ export function ReportView({
             </button>
           </div>
           <CopyMenu
-            label="Copy"
+            label="Export"
             items={[
               {
                 id: "markdown",
-                label: "Full report as Markdown",
-                hint: "Markdown",
+                label: "Copy report as Markdown",
+                hint: "MD",
                 value: () => reportMarkdown(report, { url: shareUrl(report.fullName) }),
               },
               {
                 id: "agent",
-                label: "Brief for a coding agent",
+                label: "Copy brief for a coding agent",
                 hint: "Prompt",
                 value: () => agentBrief(report, { url: shareUrl(report.fullName) }),
               },
               {
                 id: "findings",
-                label: "Findings table only",
+                label: "Copy findings table",
                 hint: "Table",
                 value: () => findingsMarkdown(report),
               },
               {
+                id: "csv",
+                label: "Download findings as CSV",
+                hint: ".csv",
+                action: () =>
+                  downloadTextFile(
+                    `${safeFileSlug(report.fullName)}-findings.csv`,
+                    reportCsv(report),
+                    "text/csv;charset=utf-8",
+                  ),
+              },
+              {
+                id: "json",
+                label: "Download report as JSON",
+                hint: ".json",
+                action: () =>
+                  downloadTextFile(
+                    `${safeFileSlug(report.fullName)}-report.json`,
+                    reportJson(report),
+                    "application/json;charset=utf-8",
+                  ),
+              },
+              {
                 id: "link",
-                label: "Link to this report",
+                label: "Copy link to this report",
                 hint: "URL",
                 value: () => shareUrl(report.fullName),
               },
             ]}
           />
+          {onRefresh ? (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={onRefresh}
+              title="Reload latest scan data"
+            >
+              Refresh
+            </button>
+          ) : null}
           <button
             type="button"
             className="button button--ghost button--small"
@@ -196,9 +286,36 @@ export function ReportView({
 
       {view === "clinical" ? <ChartIndex base={`/r/${report.fullName}`} /> : null}
 
-      {caveat === null ? null : (
-        <p className="banner" role="status">
-          <strong>The last scan did not finish.</strong> {caveat}
+      {liveScan && (liveScan.status === "queued" || liveScan.status === "running") ? (
+        <p className="banner banner--scan" role="status">
+          <span className="scan-pulse" aria-hidden="true" />
+          <strong>{liveScan.status === "queued" ? "Scan queued" : "Scan running in GitHub Actions"}</strong>
+          {liveScan.message ? ` — ${liveScan.message}` : ""}
+          {safeRunUrl(liveScan.runUrl) !== null ? (
+            <>
+              {" "}
+              <a href={safeRunUrl(liveScan.runUrl)!} target="_blank" rel="noreferrer">
+                View workflow log ↗
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+
+      {caveat === null && !(liveScan && (liveScan.status === "failed" || liveScan.status === "partial")) ? null : (
+        <p className={`banner${liveScan?.status === "failed" ? " banner--critical" : ""}`} role="status">
+          <strong>
+            {liveScan?.status === "failed" ? "The last GitHub Actions scan failed." : "The last scan did not finish."}
+          </strong>{" "}
+          {caveat ?? liveScan?.message}
+          {safeRunUrl(liveScan?.runUrl) !== null ? (
+            <>
+              {" "}
+              <a href={safeRunUrl(liveScan?.runUrl)!} target="_blank" rel="noreferrer">
+                Scan log ↗
+              </a>
+            </>
+          ) : null}
         </p>
       )}
 
@@ -271,8 +388,10 @@ export function ReportView({
 
       <MainAnalytics
         analytics={report.analytics}
+        mode={view === "clinical" ? "clinical" : "plain"}
         activeTab={analyticsTab}
         onSelectTab={openAnalyticsTab}
+        onOpenClinical={() => switchView("clinical")}
       />
 
       <AnalyticsExplorer
@@ -282,6 +401,7 @@ export function ReportView({
         onTabChange={setAnalyticsTab}
         branchFilter={branchFilter}
         onBranchFilterChange={setBranchFilter}
+        onInspectFindings={inspectFindings}
       />
 
       {view === "plain" ? (
@@ -398,7 +518,7 @@ export function ReportView({
                 high: sum.high + week.findings.high,
                 medium: sum.medium + week.findings.medium,
                 low: sum.low + week.findings.low,
-                info: 0,
+                info: sum.info + week.findings.info,
               }),
               { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
             )} compact />
@@ -413,7 +533,11 @@ export function ReportView({
         subtitle={`Everything open on the last full scan${report.scan ? ` (${fullDate(report.scan.createdAt)})` : ""}.`}
         scroll
       >
-        <Ledger findings={report.ledger} />
+        <Ledger
+          findings={report.ledger}
+          scope={ledgerScope}
+          onClearScope={() => setLedgerScope(null)}
+        />
       </Card>
 
       {/*

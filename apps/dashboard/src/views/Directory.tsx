@@ -197,7 +197,13 @@ export function DirectoryView({
                         <td className="nowrap">
                           {latest ? (
                             <span title={new Date(latest.createdAt).toISOString()}>
-                              {relativeTime(latest.createdAt)} · <span className="mono">{shortSha(latest.commitSha)}</span>
+                              {relativeTime(latest.createdAt)}
+                              {latest.commitSha ? (
+                                <>
+                                  {" · "}
+                                  <span className="mono">{shortSha(latest.commitSha)}</span>
+                                </>
+                              ) : null}
                             </span>
                           ) : (
                             <span className="muted">—</span>

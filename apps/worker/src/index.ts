@@ -19,11 +19,13 @@ import { registerIngestRoutes } from "./ingest.js";
 import { errorMessage, log } from "./log.js";
 import { forgetListing } from "./listing.js";
 import { handleQueue } from "./queue.js";
-import { createStore, type Store } from "./store.js";
+import { readScanStatus } from "./scan-status.js";
+import { createStore, fetchLatestMaps, type Store } from "./store.js";
+import type { ScanStatusStore } from "./neon-kv.js";
 import { verifySignature } from "./verify.js";
 import { decide } from "./webhook.js";
 
-const VERSION = "0.6.0"; // x-release-please-version
+const VERSION = "0.7.0"; // x-release-please-version
 const DELIVERY_TTL_SECONDS = 24 * 60 * 60;
 /** GitHub's largest pull_request payloads are a few hundred KB; anything far past that is abuse. */
 const MAX_WEBHOOK_BYTES = 10 * 1024 * 1024;
@@ -31,8 +33,10 @@ const MAX_WEBHOOK_BYTES = 10 * 1024 * 1024;
 export interface AppDeps {
   /** Installation-scoped client. Injected so the webhook can be tested without a GitHub App. */
   getClient: (installationId: number) => Promise<GhClient>;
-  /** Metadata store. Injected so the public API can be tested without Supabase. */
+  /** Metadata store. Injected so the public API can be tested without Postgres. */
   getStore: (env: Env) => Store;
+  /** Optional scan-run progress store (Neon Postgres `scan_runs`). */
+  getScanStatus?: (env: Env) => ScanStatusStore | null;
   /** Sign-in. Injected so the auth routes can be tested without GitHub. */
   auth: AuthDeps;
 }
@@ -46,14 +50,15 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   const app = new Hono<{ Bindings: Env }>();
   const getClient = overrides.getClient;
   const getStore = overrides.getStore ?? ((env: Env) => createStore(env));
+  const getScanStatus = overrides.getScanStatus ?? (() => null);
 
   /** CORS is limited to the configured dashboard origin; there is no wildcard. */
   const cors = (c: { req: { header: (name: string) => string | undefined }; header: (name: string, value: string) => void }, env: Env) => {
-    const allowed = env.DASHBOARD_ORIGIN;
+    const allowed = env.DASHBOARD_ORIGIN?.trim();
     const origin = c.req.header("origin");
-    if (!allowed || !origin) return;
-    if (allowed === "*" || origin === allowed) {
-      c.header("access-control-allow-origin", allowed === "*" ? "*" : origin);
+    if (!allowed || allowed === "*" || !origin) return;
+    if (origin === allowed) {
+      c.header("access-control-allow-origin", origin);
       c.header("vary", "origin");
       c.header("access-control-allow-methods", "GET, OPTIONS");
       c.header("access-control-allow-headers", "content-type");
@@ -63,7 +68,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
   app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
 
   registerAuthRoutes(app, { getStore, ...(overrides.auth ?? {}) });
-  registerIngestRoutes(app, { getStore });
+  registerIngestRoutes(app, { getStore, getScanStatus });
 
   app.post("/webhook", async (c) => {
     // Refuse a huge body before it is buffered: this endpoint is public and unauthenticated until
@@ -193,26 +198,10 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const repositories = (await store.listPublicRepositories()).filter(
       (repo) => repo.isPublic && !repo.isPrivate,
     );
-    // One query per repository, bounded by LIST_LIMIT. Ten repositories is ten cheap indexed reads;
-    // the alternative is a second round trip per row from the browser, which is worse.
-    const [latest, scans] = await Promise.all([
-      new Map(
-        await Promise.all(
-          repositories.slice(0, 100).map(
-            async (repository) => [repository.id, await store.getLatestReview(repository.id)] as const,
-          ),
-        ),
-      ),
-      new Map(
-        await Promise.all(
-          repositories.slice(0, 100).map(
-            async (repository) => [repository.id, await store.getLatestScan(repository.id)] as const,
-          ),
-        ),
-      ),
-    ]);
+    const bounded = repositories.slice(0, 100);
+    const { latest, scans } = await fetchLatestMaps(store, bounded);
     c.header("cache-control", "public, max-age=60");
-    return c.json({ repositories: listRepositories(repositories, latest, scans) });
+    return c.json({ repositories: listRepositories(bounded, latest, scans) });
   });
 
   app.get("/api/public/repos/search", async (c) => {
@@ -243,24 +232,58 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
       return a.fullName.localeCompare(b.fullName);
     });
     const limited = matched.slice(0, 50);
-    const [latest, scans] = await Promise.all([
-      new Map(
-        await Promise.all(
-          limited.map(
-            async (repository) => [repository.id, await store.getLatestReview(repository.id)] as const,
-          ),
-        ),
-      ),
-      new Map(
-        await Promise.all(
-          limited.map(
-            async (repository) => [repository.id, await store.getLatestScan(repository.id)] as const,
-          ),
-        ),
-      ),
-    ]);
+    const { latest, scans } = await fetchLatestMaps(store, limited);
     c.header("cache-control", "public, max-age=30");
     return c.json({ query: rawQuery, repositories: listRepositories(limited, latest, scans) });
+  });
+
+  app.get("/api/public/repos/:owner/:repo/scan-status", async (c) => {
+    cors(c, c.env);
+    const owner = c.req.param("owner");
+    const name = c.req.param("repo");
+    if (!isSafeName(owner) || !isSafeName(name)) return c.json({ error: "not found" }, 404);
+
+    const store = getStore(c.env);
+    const repository = await store.findRepository(`${owner}/${name}`);
+    if (repository === null || !repository.isPublic || repository.isPrivate) {
+      return c.json({ error: "not found" }, 404);
+    }
+
+    const statusStore = getScanStatus(c.env);
+    const tracked = statusStore ? await statusStore.latest(owner, name).catch(() => null) : null;
+    if (tracked !== null) {
+      c.header("cache-control", "no-store");
+      return c.json({
+        status: tracked.status,
+        message: tracked.message,
+        updatedAt: tracked.updatedAt,
+        ...(tracked.runUrl ? { runUrl: tracked.runUrl } : {}),
+      });
+    }
+
+    const kvStatus = await readScanStatus(c.env, repository.id).catch(() => null);
+    if (kvStatus !== null) {
+      c.header("cache-control", "no-store");
+      return c.json({
+        status: kvStatus.state,
+        message: kvStatus.message,
+        updatedAt: kvStatus.at,
+        ...(kvStatus.runUrl ? { runUrl: kvStatus.runUrl } : {}),
+      });
+    }
+
+    const latestScan = await store.getLatestScan(repository.id).catch(() => null);
+    c.header("cache-control", "no-store");
+    if (latestScan !== null) {
+      return c.json({
+        status: "completed",
+        message: `Latest scan scored ${latestScan.score} on ${latestScan.ref}.`,
+        updatedAt: latestScan.createdAt,
+        ...(latestScan.runUrl ? { runUrl: latestScan.runUrl } : {}),
+      });
+    }
+
+    return c.json({ status: "idle", message: "", updatedAt: null });
   });
 
   app.get("/api/public/repos/:owner/:repo", async (c) => {

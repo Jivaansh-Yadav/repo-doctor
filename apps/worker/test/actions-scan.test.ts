@@ -46,6 +46,9 @@ function fakeKv(): KVNamespace {
 
 function fakeEnv(overrides: Partial<Env> = {}): Env {
   return {
+    GITHUB_APP_ID: "1",
+    GITHUB_PRIVATE_KEY: "test-key",
+    GITHUB_WEBHOOK_SECRET: "test-whsec",
     DEDUPE: fakeKv(),
     REVIEW_QUEUE: {
       send: async () => undefined,
@@ -56,7 +59,7 @@ function fakeEnv(overrides: Partial<Env> = {}): Env {
     SCAN_RUNNER_WORKFLOW: "scan-runner.yml",
     SCAN_RUNNER_REF: "main",
     ...overrides,
-  };
+  } as Env;
 }
 
 const SAMPLE_JOB: ScanJob = {

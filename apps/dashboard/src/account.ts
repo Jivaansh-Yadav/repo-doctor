@@ -46,6 +46,8 @@ export interface Me {
 
 export interface AuthConfig {
   oauth: boolean;
+  /** False when the server has no sign-in backend configured, avoiding unnecessary /api/me calls. */
+  enabled?: boolean;
   appSlug: string;
   installUrl: string;
 }
@@ -242,10 +244,8 @@ export function useAccount(): Account {
   const refresh = useCallback(async (options: { fresh?: boolean } = {}) => {
     lastRefresh.current = Date.now();
     try {
-      const [config, me] = await Promise.all([
-        fetchAuthConfig().catch(() => null),
-        fetchMe(options).catch(() => null),
-      ]);
+      const config = await fetchAuthConfig().catch(() => null);
+      const me = config?.enabled === false ? null : await fetchMe(options).catch(() => null);
       if (!mounted.current) return;
       setState(
         me === null

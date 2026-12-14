@@ -12,6 +12,7 @@ import { z } from "zod";
 import { isSafeName } from "./api.js";
 import type { Env } from "./env.js";
 import { log } from "./log.js";
+import type { ScanStatusStore } from "./neon-kv.js";
 import { clearScanStatus, recordPartialScan, recordScanFailure } from "./scan-status.js";
 import type { Store, StoredReview } from "./store.js";
 
@@ -108,6 +109,7 @@ export type IngestScanPayload = z.infer<typeof ingestScanSchema>;
 
 export interface IngestDeps {
   getStore: (env: Env) => Store;
+  getScanStatus?: (env: Env) => ScanStatusStore | null;
 }
 
 export function registerIngestRoutes(app: Hono<{ Bindings: Env }>, deps: IngestDeps): void {
@@ -157,8 +159,21 @@ export function registerIngestRoutes(app: Hono<{ Bindings: Env }>, deps: IngestD
     const data = parsed.data;
     const fullName = `${data.owner}/${data.repo}`;
 
+    const statusStore = deps.getScanStatus?.(c.env) ?? null;
+
     if (data.status === "failed") {
       await recordScanFailure(c.env, data.repositoryId, data.message, 1, data.runUrl);
+      await statusStore
+        ?.record({
+          repositoryId: data.repositoryId,
+          owner: data.owner,
+          repo: data.repo,
+          status: "failed",
+          message: data.message,
+          requestedBy: "github-actions",
+          ...(data.runUrl ? { runUrl: data.runUrl } : {}),
+        })
+        .catch(() => undefined);
       log("warn", "scan failed in github actions", {
         repo: fullName,
         runUrl: data.runUrl,
@@ -204,8 +219,30 @@ export function registerIngestRoutes(app: Hono<{ Bindings: Env }>, deps: IngestD
 
     if (typeof data.partial === "string" && data.partial.length > 0) {
       await recordPartialScan(c.env, data.repositoryId, data.partial, data.runUrl);
+      await statusStore
+        ?.record({
+          repositoryId: data.repositoryId,
+          owner: data.owner,
+          repo: data.repo,
+          status: "partial",
+          message: data.partial,
+          requestedBy: "github-actions",
+          ...(data.runUrl ? { runUrl: data.runUrl } : {}),
+        })
+        .catch(() => undefined);
     } else {
       await clearScanStatus(c.env, data.repositoryId);
+      await statusStore
+        ?.record({
+          repositoryId: data.repositoryId,
+          owner: data.owner,
+          repo: data.repo,
+          status: "completed",
+          message: `Completed scan (${review.score}/100, ${data.findings.length} findings).`,
+          requestedBy: "github-actions",
+          ...(data.runUrl ? { runUrl: data.runUrl } : {}),
+        })
+        .catch(() => undefined);
     }
 
     log("info", "scan ingested from github actions", {

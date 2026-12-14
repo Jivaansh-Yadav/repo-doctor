@@ -62,6 +62,9 @@ export interface Store {
   getLatestReview(repositoryId: number, pullNumber?: number): Promise<StoredReview | null>;
   /** Newest pass that read the whole repository: scheduled, manual or local. Not a diff pass. */
   getLatestScan(repositoryId: number): Promise<StoredReview | null>;
+  /** Optional batched lookup eliminating N+1 queries on directory & search listings. */
+  getLatestReviewsForRepositories?(repositoryIds: readonly number[]): Promise<Map<number, StoredReview>>;
+  getLatestScansForRepositories?(repositoryIds: readonly number[]): Promise<Map<number, StoredReview>>;
   listReviews(repositoryId: number, limit: number): Promise<StoredReview[]>;
   /** Dedupe for push deliveries: has this exact commit already been scored by this pass? */
   findReview(repositoryId: number, pass: StoredPass, commitSha: string): Promise<StoredReview | null>;
@@ -70,6 +73,41 @@ export interface Store {
   findRepository(fullName: string): Promise<RepositoryRecord | null>;
   upsertRepository(repository: RepositoryRecord): Promise<void>;
   listPublicRepositories(): Promise<RepositoryRecord[]>;
+}
+
+/**
+ * Resolve latest review + latest full scan maps for a list of repositories in 2 batched queries
+ * when supported by the store (Postgres `DISTINCT ON`), falling back cleanly for custom stores.
+ */
+export async function fetchLatestMaps(
+  store: Store,
+  repositories: readonly RepositoryRecord[],
+): Promise<{
+  latest: Map<number, StoredReview | null>;
+  scans: Map<number, StoredReview | null>;
+}> {
+  const ids = repositories.map((repo) => repo.id);
+  if (ids.length === 0) {
+    return { latest: new Map(), scans: new Map() };
+  }
+  if (store.getLatestReviewsForRepositories && store.getLatestScansForRepositories) {
+    const [latestMap, scansMap] = await Promise.all([
+      store.getLatestReviewsForRepositories(ids),
+      store.getLatestScansForRepositories(ids),
+    ]);
+    const latest = new Map<number, StoredReview | null>();
+    const scans = new Map<number, StoredReview | null>();
+    for (const id of ids) {
+      latest.set(id, latestMap.get(id) ?? null);
+      scans.set(id, scansMap.get(id) ?? null);
+    }
+    return { latest, scans };
+  }
+  const [latestEntries, scanEntries] = await Promise.all([
+    Promise.all(ids.map(async (id) => [id, await store.getLatestReview(id)] as const)),
+    Promise.all(ids.map(async (id) => [id, await store.getLatestScan(id)] as const)),
+  ]);
+  return { latest: new Map(latestEntries), scans: new Map(scanEntries) };
 }
 
 export interface RepositoryInput {
@@ -145,6 +183,32 @@ export function memoryStore(): Store {
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
       );
+    },
+    async getLatestReviewsForRepositories(repositoryIds) {
+      const wanted = new Set(repositoryIds);
+      const map = new Map<number, StoredReview>();
+      const ordered = [...reviews.values()]
+        .filter((review) => wanted.has(review.repositoryId))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      for (const review of ordered) {
+        if (!map.has(review.repositoryId)) map.set(review.repositoryId, review);
+      }
+      return map;
+    },
+    async getLatestScansForRepositories(repositoryIds) {
+      const wanted = new Set(repositoryIds);
+      const map = new Map<number, StoredReview>();
+      const ordered = [...reviews.values()]
+        .filter(
+          (review) =>
+            wanted.has(review.repositoryId) &&
+            (review.pass === "scheduled" || review.pass === "manual" || review.pass === "local"),
+        )
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      for (const review of ordered) {
+        if (!map.has(review.repositoryId)) map.set(review.repositoryId, review);
+      }
+      return map;
     },
     async findReview(repositoryId, pass, commitSha) {
       const review = reviews.get(`${repositoryId}:${pass}:${commitSha}:0`);

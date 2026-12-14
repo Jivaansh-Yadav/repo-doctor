@@ -1,9 +1,15 @@
 /**
- * Full-stack local & production server for repo-doctor backed directly by Neon Postgres.
+ * Full-stack Node/Express server for repo-doctor backed by Neon Postgres and GitHub Actions.
  *
- * Serves the public dashboard API (`/api/public/*`, `/api/ingest/scan`, `/healthz`) directly from
- * PostgreSQL via standard `pg` (`createPgPool` / `createNeonStore`), and mounts Vite middleware in
- * dev (or static `apps/dashboard/dist` in production) on port 3000.
+ * Replaces Cloudflare Workers completely:
+ *  - Serves `/api/*`, `/webhook`, and `/healthz` via the Hono application wired directly to Neon
+ *    Postgres (`repositories`, `reviews`, `ignores`, `kv_entries`, `scan_runs`).
+ *  - Runs GitHub OAuth sign-in, CLI device login, private repository access, and scan dispatch
+ *    natively in Node without Cloudflare KV or Cloudflare Queues.
+ *  - Dispatches whole-repo scans directly to repo-doctor's GitHub Actions workflow (`scan-runner.yml`)
+ *    and tracks live progress in `scan_runs`.
+ *  - Serves the Vite dashboard in dev (with a WebSocket-free `/@vite/client` shim when HMR is off)
+ *    or static `apps/dashboard/dist` in production on port 3000.
  */
 
 import { config as loadEnv } from "dotenv";
@@ -12,293 +18,348 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { dispatchScanWorkflow } from "./apps/worker/src/actions-dispatch.js";
+import type { Env } from "./apps/worker/src/env.js";
+import { createApp } from "./apps/worker/src/index.js";
+import type { QueueJob } from "./apps/worker/src/jobs.js";
 import {
-  REPORT_LIMIT,
-  isSafeName,
-  listRepositories,
-  reportFor,
-  summarizeRepository,
-} from "./apps/worker/src/api.js";
-import { ingestScanSchema, verifyBearerSecret } from "./apps/worker/src/ingest.js";
+  createMemoryKv,
+  createMemoryScanStatusStore,
+  createNeonKv,
+  createNeonScanStatusStore,
+  ensureAuthAndScanTables,
+  type ScanStatusStore,
+} from "./apps/worker/src/neon-kv.js";
 import { createNeonStore, createPgPool } from "./apps/worker/src/neon-store.js";
-import { memoryStore, type Store, type StoredReview } from "./apps/worker/src/store.js";
+import { handleQueue } from "./apps/worker/src/queue.js";
+import { memoryStore, type Store } from "./apps/worker/src/store.js";
 
 loadEnv({ path: ".env.local" });
 loadEnv({ path: ".env" });
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === "production";
-const ROUTE_SHELL = /^\/(?:r\/[^/]+\/[^/]+|repositories|connect|cli)\/?$/;
+const ROUTE_SHELL = /^\/(?:r\/[^/]+\/[^/]+|portfolio|repositories|connect|cli)\/?$/;
 
-function buildStore(): { store: Store; hasNeon: boolean; checkDb: () => Promise<boolean> } {
-  const connectionString = process.env.DATABASE_URL?.trim() ?? "";
-  if (connectionString !== "") {
-    const pool = createPgPool(connectionString);
-    return {
-      store: createNeonStore({ connectionString, db: pool }),
-      hasNeon: true,
-      checkDb: async () => {
-        const { rows } = await pool.query<{ ok: number }>("SELECT 1 AS ok");
-        return rows[0]?.ok === 1;
-      },
-    };
+/**
+ * Clean no-WebSocket `/@vite/client` module used in dev when HMR is disabled.
+ * Prevents Vite 6's `createWebSocketModuleRunnerTransport` from opening a failing WebSocket
+ * behind Cloud Run / reverse-proxy previews while keeping CSS injection and module imports intact.
+ */
+const VITE_CLIENT_NO_WS_SHIM = `
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("type", "text/css");
+    style.setAttribute("data-vite-dev-id", id);
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
   }
+  if (style.textContent !== content) {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
   return {
-    store: memoryStore(),
-    hasNeon: false,
-    checkDb: async () => true,
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
   };
 }
+export function injectQuery(url) {
+  return url;
+}
+export class ErrorOverlay {}
+export const overlayId = "vite-error-overlay";
+`;
 
 function logLine(level: "info" | "error", message: string): void {
   const stream = level === "error" ? process.stderr : process.stdout;
   stream.write(`${JSON.stringify({ level, message, time: new Date().toISOString() })}\n`);
 }
 
+interface ServerBacking {
+  store: Store;
+  dedupeKv: KVNamespace;
+  authKv: KVNamespace | undefined;
+  scanStatus: ScanStatusStore;
+  hasNeon: boolean;
+  authEnabled: boolean;
+  checkDb: () => Promise<boolean>;
+}
+
+async function buildBacking(): Promise<ServerBacking> {
+  const connectionString = process.env.DATABASE_URL?.trim() ?? "";
+  const sessionSecret = process.env.SESSION_SECRET?.trim() ?? "";
+  const authEnabled = sessionSecret !== "";
+
+  if (connectionString !== "") {
+    const pool = createPgPool(connectionString);
+    await ensureAuthAndScanTables(pool).catch((error) => {
+      logLine(
+        "error",
+        `ensureAuthAndScanTables warning: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+    return {
+      store: createNeonStore({ connectionString, db: pool }),
+      dedupeKv: createNeonKv(pool, "dedupe"),
+      authKv: authEnabled ? createNeonKv(pool, "auth") : undefined,
+      scanStatus: createNeonScanStatusStore(pool),
+      hasNeon: true,
+      authEnabled,
+      checkDb: async () => {
+        const { rows } = await pool.query<{ ok: number }>("SELECT 1 AS ok");
+        return rows[0]?.ok === 1;
+      },
+    };
+  }
+
+  return {
+    store: memoryStore(),
+    dedupeKv: createMemoryKv(),
+    authKv: authEnabled ? createMemoryKv() : undefined,
+    scanStatus: createMemoryScanStatusStore(),
+    hasNeon: false,
+    authEnabled,
+    checkDb: async () => true,
+  };
+}
+
+/**
+ * Node-native job dispatcher replacing Cloudflare Queues:
+ *  - Whole-repo scans dispatch straight to GitHub Actions (`scan-runner.yml`) when configured,
+ *    recording live status transitions (`queued` -> `running` / `failed`) in Neon Postgres.
+ *  - PR / commit / command jobs execute asynchronously through `handleQueue`.
+ */
+function buildNodeQueue(getEnv: () => Env, scanStatus: ScanStatusStore): Queue<QueueJob> {
+  const dispatch = async (job: QueueJob): Promise<void> => {
+    const env = getEnv();
+    if (job.kind === "scan") {
+      await scanStatus
+        .record({
+          repositoryId: job.repositoryId,
+          owner: job.owner,
+          repo: job.repo,
+          status: "queued",
+          message: `Queued scan for ${job.owner}/${job.repo}.`,
+          requestedBy: job.requestedBy,
+        })
+        .catch(() => undefined);
+
+      if ((env.ACTIONS_DISPATCH_TOKEN?.trim() ?? "") !== "") {
+        try {
+          await dispatchScanWorkflow(env, job);
+          await scanStatus
+            .record({
+              repositoryId: job.repositoryId,
+              owner: job.owner,
+              repo: job.repo,
+              status: "running",
+              message: `Dispatched scan to GitHub Actions (${env.SCAN_RUNNER_REPO ?? "repo-doctor"}).`,
+              requestedBy: job.requestedBy,
+            })
+            .catch(() => undefined);
+          return;
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          await scanStatus
+            .record({
+              repositoryId: job.repositoryId,
+              owner: job.owner,
+              repo: job.repo,
+              status: "failed",
+              message: `GitHub Actions dispatch failed: ${msg}`,
+              requestedBy: job.requestedBy,
+            })
+            .catch(() => undefined);
+          logLine("error", `GitHub Actions scan dispatch failed: ${msg}`);
+          return;
+        }
+      }
+    }
+
+    // Fallback: process asynchronously via handleQueue in Node.
+    const batch = {
+      messages: [
+        {
+          id: `${job.kind}-${Date.now()}`,
+          body: job,
+          attempts: 1,
+          ack() {},
+          retry() {},
+        },
+      ],
+    } as unknown as MessageBatch<QueueJob>;
+
+    void handleQueue(batch, env).catch((error) => {
+      logLine(
+        "error",
+        `background job failed (${job.kind}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+  };
+
+  return {
+    async send(job: QueueJob): Promise<void> {
+      void dispatch(job);
+    },
+    async sendBatch(messages: Iterable<{ body: QueueJob }>): Promise<void> {
+      for (const item of messages) {
+        void dispatch(item.body);
+      }
+    },
+  } as unknown as Queue<QueueJob>;
+}
+
+function buildRuntimeEnv(backing: ServerBacking): Env {
+  const holder: { current?: Env } = {};
+  const queue = buildNodeQueue(() => holder.current!, backing.scanStatus);
+
+  const env: Env = {
+    GITHUB_APP_ID: process.env.GITHUB_APP_ID ?? "",
+    GITHUB_PRIVATE_KEY: process.env.GITHUB_PRIVATE_KEY ?? "",
+    GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET ?? "",
+    DEDUPE: backing.dedupeKv,
+    REVIEW_QUEUE: queue,
+    ...(backing.authKv ? { AUTH: backing.authKv } : {}),
+    ...(process.env.SESSION_SECRET ? { SESSION_SECRET: process.env.SESSION_SECRET } : {}),
+    ...(process.env.GITHUB_CLIENT_ID ? { GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID } : {}),
+    ...(process.env.GITHUB_CLIENT_SECRET ? { GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET } : {}),
+    ...(process.env.GITHUB_APP_SLUG ? { GITHUB_APP_SLUG: process.env.GITHUB_APP_SLUG } : {}),
+    ...(process.env.PUBLIC_ORIGIN ? { PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN } : {}),
+    ...(process.env.DASHBOARD_ORIGIN ? { DASHBOARD_ORIGIN: process.env.DASHBOARD_ORIGIN } : {}),
+    ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
+    ...(process.env.ACTIONS_DISPATCH_TOKEN ? { ACTIONS_DISPATCH_TOKEN: process.env.ACTIONS_DISPATCH_TOKEN } : {}),
+    ...(process.env.SCAN_RUNNER_REPO ? { SCAN_RUNNER_REPO: process.env.SCAN_RUNNER_REPO } : {}),
+    ...(process.env.SCAN_RUNNER_WORKFLOW ? { SCAN_RUNNER_WORKFLOW: process.env.SCAN_RUNNER_WORKFLOW } : {}),
+    ...(process.env.SCAN_RUNNER_REF ? { SCAN_RUNNER_REF: process.env.SCAN_RUNNER_REF } : {}),
+    ...(process.env.INGEST_SECRET ? { INGEST_SECRET: process.env.INGEST_SECRET } : {}),
+    ...(process.env.LLM_API_KEY ? { LLM_API_KEY: process.env.LLM_API_KEY } : {}),
+    ...(process.env.LLM_MODEL ? { LLM_MODEL: process.env.LLM_MODEL } : {}),
+    ...(process.env.LLM_BASE_URL ? { LLM_BASE_URL: process.env.LLM_BASE_URL } : {}),
+    ...(process.env.OSV_ENDPOINT ? { OSV_ENDPOINT: process.env.OSV_ENDPOINT } : {}),
+    ...(process.env.NPM_ENDPOINT ? { NPM_ENDPOINT: process.env.NPM_ENDPOINT } : {}),
+    ...(process.env.SCAN_SUBREQUEST_BUDGET ? { SCAN_SUBREQUEST_BUDGET: process.env.SCAN_SUBREQUEST_BUDGET } : {}),
+    ENVIRONMENT: IS_PROD ? "production" : "development",
+  };
+  holder.current = env;
+  return env;
+}
+
+/** Bridge an Express request directly to the Web Fetch Hono app, preserving cookies and raw bodies. */
+async function bridgeToHono(
+  honoApp: ReturnType<typeof createApp>,
+  env: Env,
+  req: express.Request,
+  res: express.Response,
+): Promise<void> {
+  const proto = req.protocol || "http";
+  const host = req.get("host") || `localhost:${PORT}`;
+  const url = `${proto}://${host}${req.originalUrl}`;
+
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) headers.append(key, item);
+    } else {
+      headers.set(key, value);
+    }
+  }
+
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  const rawBody = Buffer.isBuffer(req.body) ? req.body : undefined;
+  const webRequest = new Request(url, {
+    method: req.method,
+    headers,
+    ...(hasBody && rawBody !== undefined ? { body: new Uint8Array(rawBody) } : {}),
+  });
+
+  const webResponse = await honoApp.fetch(webRequest, env);
+  res.status(webResponse.status);
+
+  const setCookies =
+    typeof (webResponse.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie === "function"
+      ? (webResponse.headers as Headers & { getSetCookie: () => string[] }).getSetCookie()
+      : [];
+  if (setCookies.length > 0) {
+    res.setHeader("set-cookie", setCookies);
+  }
+  webResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === "set-cookie") return;
+    res.setHeader(key, value);
+  });
+
+  const payload = Buffer.from(await webResponse.arrayBuffer());
+  res.end(payload);
+}
+
 async function start(): Promise<void> {
   const app = express();
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "2mb" }));
 
-  const { store, hasNeon, checkDb } = buildStore();
+  const backing = await buildBacking();
+  const runtimeEnv = buildRuntimeEnv(backing);
+  const apiApp = createApp({
+    getStore: () => backing.store,
+    getScanStatus: () => backing.scanStatus,
+  });
 
   app.get("/healthz", async (_req, res) => {
     try {
-      const dbOk = await checkDb();
+      const dbOk = await backing.checkDb();
       if (!dbOk) {
-        res.status(503).json({ ok: false, version: VERSION, database: hasNeon ? "neon" : "memory" });
+        res.status(503).json({
+          ok: false,
+          version: VERSION,
+          database: backing.hasNeon ? "neon" : "memory",
+          authEnabled: backing.authEnabled,
+        });
         return;
       }
-      res.json({ ok: true, version: VERSION, database: hasNeon ? "neon" : "memory" });
+      res.json({
+        ok: true,
+        version: VERSION,
+        database: backing.hasNeon ? "neon" : "memory",
+        authEnabled: backing.authEnabled,
+      });
     } catch {
-      res.status(503).json({ ok: false, version: VERSION, database: "neon" });
-    }
-  });
-
-  app.get("/api/auth/config", (_req, res) => {
-    const slug = process.env.GITHUB_APP_SLUG?.trim() || "repo-doctor-app";
-    res.setHeader("cache-control", "public, max-age=300");
-    res.json({
-      oauth: false,
-      appSlug: slug,
-      installUrl: `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`,
-    });
-  });
-
-  app.get("/api/me", (_req, res) => {
-    res.status(501).json({ error: "sign-in is not configured on this local server" });
-  });
-
-  app.get("/api/me/repos/:owner/:repo", (_req, res) => {
-    res.status(401).json({ error: "sign in with the repository owner's GitHub account to view private repositories" });
-  });
-
-  app.get("/api/me/repos/:owner/:repo/report", (_req, res) => {
-    res.status(401).json({ error: "sign in with the repository owner's GitHub account to view private repositories" });
-  });
-
-  app.get("/api/public/repos", async (_req, res) => {
-    try {
-      const repositories = (await store.listPublicRepositories()).filter(
-        (repo) => repo.isPublic && !repo.isPrivate,
-      );
-      const bounded = repositories.slice(0, 100);
-      const [latestEntries, scanEntries] = await Promise.all([
-        Promise.all(
-          bounded.map(
-            async (repo) => [repo.id, await store.getLatestReview(repo.id)] as const,
-          ),
-        ),
-        Promise.all(
-          bounded.map(
-            async (repo) => [repo.id, await store.getLatestScan(repo.id)] as const,
-          ),
-        ),
-      ]);
-      res.setHeader("cache-control", "public, max-age=30");
-      res.json({
-        repositories: listRepositories(
-          repositories,
-          new Map(latestEntries),
-          new Map(scanEntries),
-        ),
+      res.status(503).json({
+        ok: false,
+        version: VERSION,
+        database: "neon",
+        authEnabled: backing.authEnabled,
       });
-    } catch (error) {
-      logLine("error", `list public repos failed: ${error instanceof Error ? error.message : String(error)}`);
-      res.status(500).json({ error: "failed to read repositories" });
     }
   });
 
-  app.get("/api/public/repos/search", async (req, res) => {
-    try {
-      const rawQuery = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
-      const publicRepos = (await store.listPublicRepositories()).filter(
-        (repo) => repo.isPublic && !repo.isPrivate,
-      );
-      const matched =
-        rawQuery === ""
-          ? publicRepos
-          : publicRepos.filter(
-              (repo) =>
-                repo.fullName.toLowerCase().includes(rawQuery) ||
-                repo.name.toLowerCase().includes(rawQuery) ||
-                repo.owner.toLowerCase().includes(rawQuery),
-            );
-      matched.sort((a, b) => {
-        if (rawQuery !== "") {
-          const aExact = a.fullName.toLowerCase() === rawQuery || a.name.toLowerCase() === rawQuery ? 0 : 1;
-          const bExact = b.fullName.toLowerCase() === rawQuery || b.name.toLowerCase() === rawQuery ? 0 : 1;
-          if (aExact !== bExact) return aExact - bExact;
-          const aPrefix =
-            a.name.toLowerCase().startsWith(rawQuery) || a.fullName.toLowerCase().startsWith(rawQuery) ? 0 : 1;
-          const bPrefix =
-            b.name.toLowerCase().startsWith(rawQuery) || b.fullName.toLowerCase().startsWith(rawQuery) ? 0 : 1;
-          if (aPrefix !== bPrefix) return aPrefix - bPrefix;
-        }
-        return a.fullName.localeCompare(b.fullName);
-      });
-      const limited = matched.slice(0, 50);
-      const [latestEntries, scanEntries] = await Promise.all([
-        Promise.all(
-          limited.map(
-            async (repo) => [repo.id, await store.getLatestReview(repo.id)] as const,
-          ),
-        ),
-        Promise.all(
-          limited.map(
-            async (repo) => [repo.id, await store.getLatestScan(repo.id)] as const,
-          ),
-        ),
-      ]);
-      res.setHeader("cache-control", "public, max-age=30");
-      res.json({
-        query: rawQuery,
-        repositories: listRepositories(limited, new Map(latestEntries), new Map(scanEntries)),
-      });
-    } catch (error) {
-      logLine("error", `search public repos failed: ${error instanceof Error ? error.message : String(error)}`);
-      res.status(500).json({ error: "failed to search repositories" });
-    }
-  });
-
-  app.get("/api/public/repos/:owner/:repo", async (req, res) => {
-    const owner = req.params.owner ?? "";
-    const name = req.params.repo ?? "";
-    if (!isSafeName(owner) || !isSafeName(name)) {
-      res.status(404).json({ error: "not found" });
-      return;
-    }
-
-    try {
-      const repository = await store.findRepository(`${owner}/${name}`);
-      if (repository === null || !repository.isPublic || repository.isPrivate) {
-        res.status(404).json({ error: "not found" });
-        return;
-      }
-      const reviews = await store.listReviews(repository.id, 30);
-      res.setHeader("cache-control", "public, max-age=30");
-      res.json(summarizeRepository(repository, reviews));
-    } catch (error) {
-      logLine("error", `summary failed: ${error instanceof Error ? error.message : String(error)}`);
-      res.status(500).json({ error: "failed to read repository summary" });
-    }
-  });
-
-  app.get("/api/public/repos/:owner/:repo/report", async (req, res) => {
-    const owner = req.params.owner ?? "";
-    const name = req.params.repo ?? "";
-    if (!isSafeName(owner) || !isSafeName(name)) {
-      res.status(404).json({ error: "not found" });
-      return;
-    }
-
-    try {
-      const repository = await store.findRepository(`${owner}/${name}`);
-      if (repository === null || !repository.isPublic || repository.isPrivate) {
-        res.status(404).json({ error: "not found" });
-        return;
-      }
-      const reviews = await store.listReviews(repository.id, REPORT_LIMIT);
-      res.setHeader("cache-control", "public, max-age=30");
-      res.json(reportFor(repository, reviews, new Date().toISOString()));
-    } catch (error) {
-      logLine("error", `report failed: ${error instanceof Error ? error.message : String(error)}`);
-      res.status(500).json({ error: "failed to read repository report" });
-    }
-  });
-
-  app.post("/api/ingest/scan", async (req, res) => {
-    const secret = process.env.INGEST_SECRET?.trim() ?? "";
-    if (secret === "") {
-      res.status(501).json({ error: "scan ingest is not configured" });
-      return;
-    }
-
-    const authorized = await verifyBearerSecret(secret, req.header("authorization"));
-    if (!authorized) {
-      res.status(401).json({ error: "unauthorized" });
-      return;
-    }
-
-    const parsed = ingestScanSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: "invalid scan ingest payload" });
-      return;
-    }
-
-    const data = parsed.data;
-    if (data.status === "failed") {
-      res.json({ ok: true, status: "failed" });
-      return;
-    }
-
-    try {
-      const fullName = `${data.owner}/${data.repo}`;
-      const existing = await store.findRepository(fullName).catch(() => null);
-      const isPrivate = data.isPrivate ?? existing?.isPrivate ?? false;
-
-      await store.upsertRepository({
-        id: data.repositoryId,
-        owner: data.owner,
-        name: data.repo,
-        fullName,
-        installationId: data.installationId,
-        isPrivate,
-        isPublic: !isPrivate,
-      });
-
-      const review: StoredReview = {
-        repositoryId: data.repositoryId,
-        installationId: data.installationId,
-        owner: data.owner,
-        repo: data.repo,
-        pullNumber: null,
-        headSha: data.commitSha,
-        pass: data.pass,
-        ref: data.ref,
-        commitSha: data.commitSha,
-        agentAuthored: false,
-        score: Math.round(data.score),
-        conclusion: data.conclusion,
-        counts: data.counts,
-        findings: data.findings,
-        createdAt: data.createdAt ?? new Date().toISOString(),
-        ...(data.runUrl === undefined ? {} : { runUrl: data.runUrl }),
-      };
-
-      await store.saveReview(review);
-      res.json({ ok: true, status: "completed", score: review.score, findings: data.findings.length });
-    } catch (error) {
-      logLine("error", `ingest failed: ${error instanceof Error ? error.message : String(error)}`);
-      res.status(500).json({ error: "failed to store scan" });
-    }
-  });
-
-  // Never serve HTML for unknown API endpoints.
-  app.use("/api", (_req, res) => {
-    res.status(404).json({ error: "not found" });
-  });
+  // Preserve raw bytes for webhook HMAC verification and forward all `/api/*` + `/webhook` traffic to Hono.
+  const rawBodyParser = express.raw({ type: () => true, limit: "10mb" });
+  const handleApi: express.RequestHandler = (req, res, next) => {
+    bridgeToHono(apiApp, runtimeEnv, req, res).catch(next);
+  };
+  app.all("/webhook", rawBodyParser, handleApi);
+  app.all("/api", rawBodyParser, handleApi);
+  app.all("/api/{*splat}", rawBodyParser, handleApi);
 
   if (IS_PROD) {
     const distDir = resolve(process.cwd(), "apps", "dashboard", "dist");
@@ -320,8 +381,13 @@ async function start(): Promise<void> {
     const vite = await createServer({
       root: resolve(process.cwd(), "apps", "dashboard"),
       configFile: resolve(process.cwd(), "apps", "dashboard", "vite.config.ts"),
-      server: { middlewareMode: true, hmr: false, proxy: undefined },
+      server: { middlewareMode: true, hmr: false, ws: false, proxy: undefined },
       appType: "spa",
+    });
+
+    // Serve the WebSocket-free `/@vite/client` shim so Vite 6 never opens a failing WebSocket.
+    app.get("/@vite/client", (_req, res) => {
+      res.type("application/javascript").setHeader("cache-control", "no-store").send(VITE_CLIENT_NO_WS_SHIM);
     });
 
     app.use((req, _res, next) => {
@@ -335,7 +401,7 @@ async function start(): Promise<void> {
   app.listen(PORT, "0.0.0.0", () => {
     logLine(
       "info",
-      `repo-doctor server listening on http://0.0.0.0:${PORT} (db=${hasNeon ? "neon" : "memory"}, mode=${IS_PROD ? "prod" : "dev"})`,
+      `repo-doctor v${VERSION} listening on http://0.0.0.0:${PORT} (db=${backing.hasNeon ? "neon" : "memory"}, auth=${backing.authEnabled ? "on" : "off"}, mode=${IS_PROD ? "prod" : "dev"})`,
     );
   });
 }
