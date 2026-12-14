@@ -1,0 +1,59 @@
+name = "repo-doctor"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+# Serve the built dashboard from this same Worker origin so one `wrangler deploy` ships both the
+# UI and the API (`/api/*`, `/webhook`, `/healthz`) with zero cross-origin drift.
+[assets]
+directory = "../dashboard/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[vars]
+ENVIRONMENT = "production"
+GITHUB_APP_SLUG = "repo-doctor-app"
+SCAN_RUNNER_REPO = "Jivaansh-Yadav/repo-doctor"
+SCAN_RUNNER_WORKFLOW = "scan-runner.yml"
+SCAN_RUNNER_REF = "main"
+
+# Neon Postgres (`DATABASE_URL` secret) stores repositories, reviews, ignores, sessions/dedupe
+# (`kv_entries`), and live scan status (`scan_runs`), while GitHub Actions (`scan-runner.yml`)
+# executes whole-repo scans and retains logs.
+#
+# Required Worker secrets (`npx wrangler secret put <NAME> --config apps/worker/wrangler.toml`):
+#   DATABASE_URL           - Neon Postgres pooled connection string (`postgresql://...`)
+#   GITHUB_APP_ID          - GitHub App numeric ID
+#   GITHUB_PRIVATE_KEY     - GitHub App private key (.pem)
+#   GITHUB_WEBHOOK_SECRET  - Webhook HMAC secret
+#   SESSION_SECRET         - HMAC key for dashboard sign-in cookies (optional; enables sign-in)
+#   GITHUB_CLIENT_ID       - GitHub App OAuth client ID (optional)
+#   GITHUB_CLIENT_SECRET   - GitHub App OAuth client secret (optional)
+#   ACTIONS_DISPATCH_TOKEN - Fine-grained PAT (`actions: write` on SCAN_RUNNER_REPO)
+#   INGEST_SECRET          - Shared bearer token for `POST /api/ingest/scan` from GitHub Actions
+#
+# Optional Cloudflare KV / Queue bindings can also be added below if preferred over Neon KV and
+# direct GitHub Actions dispatch:
+#
+# [[kv_namespaces]]
+# binding = "DEDUPE"
+# id = "<kv-namespace-id>"
+#
+# [[kv_namespaces]]
+# binding = "AUTH"
+# id = "<kv-namespace-id>"
+#
+# [[queues.producers]]
+# binding = "REVIEW_QUEUE"
+# queue = "repo-doctor-review"
+#
+# [[queues.consumers]]
+# queue = "repo-doctor-review"
+# max_batch_size = 3
+# max_batch_timeout = 10
+# max_retries = 3
+# dead_letter_queue = "repo-doctor-review-dlq"

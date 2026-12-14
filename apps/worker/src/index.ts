@@ -11,17 +11,25 @@ import {
   postIssueComment,
   type GhClient,
 } from "@repo-doctor/github";
+import { dispatchScanWorkflow } from "./actions-dispatch.js";
 import { isSafeName, listRepositories, reportFor, summarizeRepository, REPORT_LIMIT } from "./api.js";
 import { registerAuthRoutes, type AuthDeps } from "./auth-routes.js";
 import { checkRateLimit } from "./commands.js";
 import { readAppSetup, type Env } from "./env.js";
 import { registerIngestRoutes } from "./ingest.js";
+import type { QueueJob } from "./jobs.js";
 import { errorMessage, log } from "./log.js";
 import { forgetListing } from "./listing.js";
 import { handleQueue } from "./queue.js";
 import { readScanStatus } from "./scan-status.js";
 import { createStore, fetchLatestMaps, type Store } from "./store.js";
-import type { ScanStatusStore } from "./neon-kv.js";
+import {
+  createMemoryKv,
+  createNeonKv,
+  createNeonScanStatusStore,
+  type ScanStatusStore,
+} from "./neon-kv.js";
+import { createNeonStore, createPgPool } from "./neon-store.js";
 import { verifySignature } from "./verify.js";
 import { decide } from "./webhook.js";
 
@@ -349,7 +357,153 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
 
 export const app = createApp();
 
+/**
+ * Fallback queue used inside Cloudflare Workers when `[[queues.producers]]` is not bound:
+ * whole-repo scans dispatch straight to GitHub Actions (`scan-runner.yml`) and record live status
+ * in Neon Postgres (`scan_runs`), while PR/commit/command jobs run inside `ctx.waitUntil`.
+ */
+function buildWorkerFallbackQueue(
+  getEnv: () => Env,
+  scanStatus: ScanStatusStore | null,
+  ctx?: ExecutionContext,
+): Queue<QueueJob> {
+  const dispatch = async (job: QueueJob): Promise<void> => {
+    const env = getEnv();
+    if (job.kind === "scan") {
+      await scanStatus
+        ?.record({
+          repositoryId: job.repositoryId,
+          owner: job.owner,
+          repo: job.repo,
+          status: "queued",
+          message: `Queued scan for ${job.owner}/${job.repo}.`,
+          requestedBy: job.requestedBy,
+        })
+        .catch(() => undefined);
+
+      if ((env.ACTIONS_DISPATCH_TOKEN?.trim() ?? "") !== "") {
+        try {
+          await dispatchScanWorkflow(env, job);
+          await scanStatus
+            ?.record({
+              repositoryId: job.repositoryId,
+              owner: job.owner,
+              repo: job.repo,
+              status: "running",
+              message: `Dispatched scan to GitHub Actions (${env.SCAN_RUNNER_REPO ?? "repo-doctor"}).`,
+              requestedBy: job.requestedBy,
+            })
+            .catch(() => undefined);
+          return;
+        } catch (error) {
+          const msg = errorMessage(error);
+          await scanStatus
+            ?.record({
+              repositoryId: job.repositoryId,
+              owner: job.owner,
+              repo: job.repo,
+              status: "failed",
+              message: `GitHub Actions dispatch failed: ${msg}`,
+              requestedBy: job.requestedBy,
+            })
+            .catch(() => undefined);
+          log("error", "GitHub Actions scan dispatch failed", { error: msg });
+          return;
+        }
+      }
+    }
+
+    const batch = {
+      messages: [
+        {
+          id: `${job.kind}-${Date.now()}`,
+          body: job,
+          attempts: 1,
+          ack() {},
+          retry() {},
+        },
+      ],
+    } as unknown as MessageBatch<QueueJob>;
+
+    await handleQueue(batch, env);
+  };
+
+  const schedule = (job: QueueJob): void => {
+    const promise = dispatch(job).catch((error) => {
+      log("error", "worker background job failed", { kind: job.kind, error: errorMessage(error) });
+    });
+    if (ctx) {
+      ctx.waitUntil(promise);
+    }
+  };
+
+  return {
+    async send(job: QueueJob): Promise<void> {
+      schedule(job);
+    },
+    async sendBatch(messages: Iterable<{ body: QueueJob }>): Promise<void> {
+      for (const item of messages) {
+        schedule(item.body);
+      }
+    },
+  } as unknown as Queue<QueueJob>;
+}
+
+/**
+ * Cloudflare Worker entrypoint.
+ *
+ * When `DATABASE_URL` (Neon Postgres) is configured, creates a request-scoped `pg.Pool` so TCP
+ * sockets are never shared across Worker requests (closed via `ctx.waitUntil(pool.end())`), and
+ * automatically fills in `DEDUPE`, `AUTH` (when `SESSION_SECRET` is set), `scan_runs` status, and
+ * GitHub Actions dispatch if Cloudflare KV / Queue bindings are omitted.
+ */
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, rawEnv: Env, ctx?: ExecutionContext): Promise<Response> {
+    const dbUrl = rawEnv.DATABASE_URL?.trim() ?? "";
+    const pool = dbUrl !== "" ? createPgPool(dbUrl, { max: 3 }) : null;
+    const scanStatus = pool ? createNeonScanStatusStore(pool) : null;
+    const store = pool ? createNeonStore({ connectionString: dbUrl, db: pool }) : undefined;
+
+    const envHolder: { current?: Env } = {};
+    const dedupeKv = rawEnv.DEDUPE ?? (pool ? createNeonKv(pool, "dedupe") : createMemoryKv());
+    const authKv =
+      rawEnv.AUTH ??
+      ((rawEnv.SESSION_SECRET?.trim() ?? "") !== ""
+        ? pool
+          ? createNeonKv(pool, "auth")
+          : createMemoryKv()
+        : undefined);
+    const reviewQueue =
+      rawEnv.REVIEW_QUEUE ?? buildWorkerFallbackQueue(() => envHolder.current!, scanStatus, ctx);
+
+    const env: Env = {
+      ...rawEnv,
+      DEDUPE: dedupeKv,
+      REVIEW_QUEUE: reviewQueue,
+      ...(authKv ? { AUTH: authKv } : {}),
+    };
+    envHolder.current = env;
+
+    const runtimeApp =
+      store !== undefined || scanStatus !== null
+        ? createApp({
+            ...(store !== undefined ? { getStore: () => store } : {}),
+            ...(scanStatus !== null ? { getScanStatus: () => scanStatus } : {}),
+          })
+        : app;
+
+    try {
+      return await runtimeApp.fetch(request, env, ctx);
+    } finally {
+      if (pool) {
+        const cleanup = pool.end().catch(() => undefined);
+        if (ctx) {
+          ctx.waitUntil(cleanup);
+        } else {
+          await cleanup;
+        }
+      }
+    }
+  },
   queue: handleQueue,
 };

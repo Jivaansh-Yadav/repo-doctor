@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/index.js";
+import worker, { createApp } from "../src/index.js";
 import type { Env } from "../src/env.js";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -29,13 +29,19 @@ function fakeAssets(body = "<!doctype html>", contentType = "text/html") {
 const request = (path: string, init?: RequestInit) =>
   new Request(`http://app.test${path}`, init);
 
-describe("the Node + Express runtime serving the dashboard", () => {
-  it("does not depend on Cloudflare wrangler.toml", () => {
-    expect(existsSync(resolve(ROOT, "apps/worker/wrangler.toml"))).toBe(false);
-    expect(existsSync(SERVER_TS)).toBe(true);
+describe("the Cloudflare Worker and local Express runtimes serving the dashboard", () => {
+  it("configures Cloudflare Worker wrangler.toml with nodejs_compat and SPA dashboard assets", () => {
+    const wranglerPath = resolve(ROOT, "apps/worker/wrangler.toml");
+    expect(existsSync(wranglerPath)).toBe(true);
+    const toml = readFileSync(wranglerPath, "utf8");
+    expect(toml).toContain('compatibility_flags = ["nodejs_compat"]');
+    expect(toml).toContain('directory = "../dashboard/dist"');
+    expect(toml).toContain('not_found_handling = "single-page-application"');
+    expect(toml).toContain("run_worker_first = true");
   });
 
-  it("mounts API routes before the SPA shell and serves apps/dashboard/dist in production", () => {
+  it("mounts API routes before the SPA shell in server.ts for local development", () => {
+    expect(existsSync(SERVER_TS)).toBe(true);
     const source = readFileSync(SERVER_TS, "utf8");
     expect(source).toContain('resolve(process.cwd(), "apps", "dashboard", "dist")');
     expect(source).toContain('app.all("/api/{*splat}"');
@@ -108,5 +114,23 @@ describe("the not-found handler", () => {
     const response = await createApp().fetch(request("/"), envWith(undefined));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not found" });
+  });
+
+  it("handles requests via the default Worker entrypoint without optional KV or Queue bindings", async () => {
+    const assets = fakeAssets();
+    const waitUntilPromises: Promise<unknown>[] = [];
+    const ctx = {
+      waitUntil: (p: Promise<unknown>) => void waitUntilPromises.push(p),
+      passThroughOnException: () => undefined,
+    } as unknown as ExecutionContext;
+
+    const health = await worker.fetch(request("/healthz"), envWith(assets.binding), ctx);
+    expect(health.status).toBe(200);
+    expect(await health.json()).toMatchObject({ ok: true });
+
+    const spa = await worker.fetch(request("/portfolio"), envWith(assets.binding), ctx);
+    expect(spa.status).toBe(200);
+    expect(assets.seen).toEqual(["/portfolio"]);
+    await Promise.all(waitUntilPromises);
   });
 });
