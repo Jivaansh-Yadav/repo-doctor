@@ -2,12 +2,23 @@ name: Release
 
 # Two jobs, one run, in this order. release-please keeps a pull request open from conventional
 # commits; merging it tags `vX.Y.Z` and creates the release, and the job after it publishes the CLI
-# with that same version. They have to be one workflow: a release created by release-please uses
-# `GITHUB_TOKEN`, and GitHub starts no workflow from an event that token caused — a separate
-# `on: release` publish workflow compiles, reviews cleanly and never runs.
+# whenever the version in `packages/cli/package.json` is not yet live on npm (including manual
+# `workflow_dispatch` runs). They have to be one workflow: a release created by release-please uses
+# `GITHUB_TOKEN`, and GitHub starts no workflow from an event that token caused.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Pack and verify without publishing to npm
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -16,13 +27,14 @@ permissions:
 jobs:
   release-please:
     name: release-please
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@v4
         with:
           # Opens a release PR from conventional commits; merging it tags the version.
           config-file: release-please-config.json
@@ -31,8 +43,11 @@ jobs:
   npm:
     name: npm
     needs: release-please
-    # Only on the merge that released something, not on every push to main.
-    if: needs.release-please.outputs.releases_created == 'true'
+    # Runs on manual dispatch, on a newly created release, or on any push to main whose CLI version
+    # is not yet published on npm (e.g. after a manual version bump to 0.7.0).
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'workflow_dispatch' || needs.release-please.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -41,26 +56,55 @@ jobs:
       # to the commit and the run that produced it.
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
 
+      - name: Check whether CLI version needs publishing
+        id: check
+        shell: bash
+        run: |
+          NAME=$(node -p "require('./packages/cli/package.json').name")
+          VERSION=$(node -p "require('./packages/cli/package.json').version")
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          if npm view "${NAME}@${VERSION}" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=npm up to date::${NAME}@${VERSION} is already published on npm."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install
+        if: steps.check.outputs.published == 'false' || inputs.dry_run == true
         run: npm ci
 
-      - name: Typecheck the CLI
-        run: npm run typecheck --workspace=repo-doctor-cli
+      - name: Typecheck and verify CLI package
+        if: steps.check.outputs.published == 'false' || inputs.dry_run == true
+        run: |
+          npm run typecheck --workspace=repo-doctor-cli
+          npx vitest run packages/cli/test/package.test.ts
 
-      # `npm run publish`, not `npm publish`: it rewrites the `workspace:*` specifiers as it packs, so a
-      # consumer never sees a protocol npm cannot resolve. `prepack` builds `dist/index.cjs` first.
-      # `--no-git-checks` because the release commit is checked out detached at the tag.
-      - name: Publish
+      # `prepack` bundles `dist/index.cjs` so the published package has zero runtime dependencies.
+      # Uses a Granular Access Token with 2FA bypass in `NPM_TOKEN` plus GitHub OIDC `--provenance`.
+      - name: Dry-run publish
+        if: inputs.dry_run == true
         working-directory: packages/cli
-        run: npm publish --access public --provenance
+        run: npm publish --access public --dry-run
+
+      - name: Publish to npm
+        if: steps.check.outputs.published == 'false' && inputs.dry_run != true
+        working-directory: packages/cli
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error title=Missing NPM_TOKEN::Add an npm Granular Access Token (with 2FA bypass) as the NPM_TOKEN repository secret."
+            exit 1
+          fi
+          npm publish --access public --provenance
