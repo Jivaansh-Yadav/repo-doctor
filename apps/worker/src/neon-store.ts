@@ -306,7 +306,7 @@ export function createNeonStore(config: NeonStoreConfig): Store {
     },
 
     async getLatestReviewsForRepositories(repositoryIds) {
-      const result = new Map<number, StoredReview | null>(repositoryIds.map((id) => [id, null]));
+      const result = new Map<number, StoredReview>();
       if (repositoryIds.length === 0) return result;
       const { rows } = await db.query<ReviewRow>(
         `SELECT DISTINCT ON (repository_id) ${REVIEW_COLUMNS}
@@ -322,7 +322,7 @@ export function createNeonStore(config: NeonStoreConfig): Store {
     },
 
     async getLatestScansForRepositories(repositoryIds) {
-      const result = new Map<number, StoredReview | null>(repositoryIds.map((id) => [id, null]));
+      const result = new Map<number, StoredReview>();
       if (repositoryIds.length === 0) return result;
       const { rows } = await db.query<ReviewRow>(
         `SELECT DISTINCT ON (repository_id) ${REVIEW_COLUMNS}

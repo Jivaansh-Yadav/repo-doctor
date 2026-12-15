@@ -34,7 +34,7 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
         with:
           # Opens a release PR from conventional commits; merging it tags the version.
           config-file: release-please-config.json
@@ -56,12 +56,11 @@ jobs:
       # to the commit and the run that produced it.
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
           registry-url: https://registry.npmjs.org
 
       - name: Check whether CLI version needs publishing
@@ -82,7 +81,12 @@ jobs:
 
       - name: Install
         if: steps.check.outputs.published == 'false' || inputs.dry_run == true
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Typecheck and verify CLI package
         if: steps.check.outputs.published == 'false' || inputs.dry_run == true

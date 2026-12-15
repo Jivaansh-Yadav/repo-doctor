@@ -377,7 +377,7 @@ function buildWorkerFallbackQueue(
           repo: job.repo,
           status: "queued",
           message: `Queued scan for ${job.owner}/${job.repo}.`,
-          requestedBy: job.requestedBy,
+          requestedBy: job.requestedBy ?? "system",
         })
         .catch(() => undefined);
 
@@ -391,7 +391,7 @@ function buildWorkerFallbackQueue(
               repo: job.repo,
               status: "running",
               message: `Dispatched scan to GitHub Actions (${env.SCAN_RUNNER_REPO ?? "repo-doctor"}).`,
-              requestedBy: job.requestedBy,
+              requestedBy: job.requestedBy ?? "system",
             })
             .catch(() => undefined);
           return;
@@ -404,7 +404,7 @@ function buildWorkerFallbackQueue(
               repo: job.repo,
               status: "failed",
               message: `GitHub Actions dispatch failed: ${msg}`,
-              requestedBy: job.requestedBy,
+              requestedBy: job.requestedBy ?? "system",
             })
             .catch(() => undefined);
           log("error", "GitHub Actions scan dispatch failed", { error: msg });
@@ -493,7 +493,7 @@ export default {
         : app;
 
     try {
-      return await runtimeApp.fetch(request, env, ctx);
+      return await runtimeApp.fetch(request, env, ctx as Parameters<typeof runtimeApp.fetch>[2]);
     } finally {
       if (pool) {
         const cleanup = pool.end().catch(() => undefined);
